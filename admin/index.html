@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LC Edu | Quản trị</title>
+    <link rel="icon" href="/assets/images/logo.png" type="image/png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/assets/icons/favicon-16x16.png">
+
+    <!-- PWA & Mobile Web App Manifest -->
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="CL Edu">
+    <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <!-- Core Platform Scripts -->
+    <script src="/font/font.js"></script>
+    <script src="/assets/js/nd-accounts.js"></script>
+    <script src="/assets/js/config.js"></script>
+    <script type="module" src="/assets/js/firebase-init.js"></script>
+    <script src="/assets/js/canonical-auth.js"></script>
+    <script src="/assets/js/nd-ban-overlay.js" defer></script>
+    <script src="/assets/js/test-environment-guard.js" defer></script>
+    <script src="/assets/js/version.js" defer></script>
+
+    <!-- React App CSS Bundle -->
+    <link rel="stylesheet" href="/assets/admin-edu-dist/style.css">
+</head>
+
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+    <div id="root">
+        <div id="nd-splash-screen" style="position: fixed; inset: 0; background: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 99999; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;">
+            <div style="position: relative; display: flex; align-items: center; justify-content: center; margin-bottom: 22px;">
+                <div style="position: absolute; width: 112px; height: 112px; border-radius: 50%; background: radial-gradient(circle, rgba(37,99,235,0.14) 0%, rgba(37,99,235,0) 70%); animation: ndPulse 2.4s ease-in-out infinite;"></div>
+                <img src="/assets/icons/icon-192x192.png" alt="CL Edu" style="width: 84px; height: 84px; border-radius: 50%; object-fit: contain; filter: drop-shadow(0 12px 28px rgba(37,99,235,0.22)); position: relative; z-index: 1;" />
+            </div>
+            <h1 style="font-size: 24px; font-weight: 800; color: #0f172a; letter-spacing: -0.03em; margin: 0 0 6px 0;">CL Edu</h1>
+            <p style="font-size: 13px; font-weight: 600; color: #475569; margin: 0 0 16px 0; letter-spacing: 0.05em; text-transform: uppercase;">Quản trị hệ thống</p>
+            <div style="width: 130px; height: 3px; background: #f1f5f9; border-radius: 99px; overflow: hidden; position: relative;">
+                <div style="position: absolute; top: 0; left: 0; bottom: 0; width: 45%; background: linear-gradient(90deg, #3b82f6, #06b6d4); border-radius: 99px; animation: ndBarSlide 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;"></div>
+            </div>
+            <style>
+                @keyframes ndPulse { 0%, 100% { transform: scale(0.95); opacity: 0.45; } 50% { transform: scale(1.22); opacity: 0.85; } }
+                @keyframes ndBarSlide { 0% { left: -45%; } 100% { left: 100%; } }
+            </style>
+        </div>
+    </div>
+
+    <!-- React App JS Bundle -->
+    <script type="module" src="/assets/admin-edu-dist/bundle.js"></script>
+</body>
+
+</html>

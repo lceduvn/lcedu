@@ -1,0 +1,93 @@
+{
+  "name": "LC Edu",
+  "short_name": "LC Edu",
+  "description": "Hệ thống Quản lý & Học tập thông minh LC Edu.",
+  "start_url": "/",
+  "id": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#f0f7ff",
+  "theme_color": "#3b82f6",
+  "lang": "vi",
+  "dir": "ltr",
+  "categories": [
+    "education",
+    "productivity",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "/assets/images/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/favicon-16x16.png",
+      "sizes": "16x16",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/icons/favicon-32x32.png",
+      "sizes": "32x32",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "LC Edu Khảo thí",
+      "short_name": "LC Edu",
+      "description": "Cổng khảo thí & ôn luyện trực tuyến LC Edu",
+      "url": "/",
+      "icons": [
+        {
+          "src": "/assets/icons/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Thời khóa biểu",
+      "short_name": "Thời khóa biểu",
+      "description": "Thời khóa biểu học tập thông minh",
+      "url": "/edu/timetable/",
+      "icons": [
+        {
+          "src": "/assets/icons/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Cài đặt tài khoản",
+      "short_name": "Cài đặt",
+      "description": "Quản lý tài khoản và tùy chọn bảo mật",
+      "url": "/auth/settings/",
+      "icons": [
+        {
+          "src": "/assets/icons/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "prefer_related_applications": false
+}

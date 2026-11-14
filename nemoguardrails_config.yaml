@@ -1,0 +1,22 @@
+# Minimal Nemoguardrails configuration
+# This config is used by the `nemoguardrails server` script.
+# Adjust paths and model settings as needed for your project.
+
+rails:
+  # Define a simple rail with a prompt and a response action.
+  - name: default
+    prompt: |
+      You are an assistant for the LC Edu platform. Follow the project rules.
+    actions:
+      - type: python
+        name: echo
+        description: Echo back the user input.
+        code: |
+          def run(message):
+              return {"response": message}
+
+# Model configuration (using Gemini API via @google/genai). Adjust as required.
+model:
+  type: gemini
+  name: gemini-1.5-flash
+  api_key: "YOUR_GEMINI_API_KEY"

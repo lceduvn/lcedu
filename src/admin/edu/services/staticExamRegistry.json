@@ -1,0 +1,1214 @@
+{
+  "/edu/congnghe/10/ck1-2526-v1/": {
+    "id": "C104",
+    "title": "Kiểm tra Cuối Học Kì I – Công nghệ 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/congnghe/10/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe/10/gk1-2526-v1/": {
+    "id": "C106",
+    "title": "Kiểm tra Giữa Học Kì I – Công nghệ 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/congnghe/10/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe/10/on-tap-gk2-2526-cncn-v1/": {
+    "id": "C101",
+    "title": "ÔN TẬP GIỮA HỌC KÌ II - MÔN: THIẾT KẾ VÀ CÔNG NGHỆ 10 (2025-2026)",
+    "dataPath": "/edu/congnghe/10/on-tap-gk2-2526-cncn-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe/10/tx1-2526-v1/": {
+    "id": "C107",
+    "title": "Kiểm tra Thường xuyên – Công nghệ 10 (KNTT) – HK I",
+    "dataPath": "/edu/congnghe/10/tx1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe/10/tx2-2526-v1/": {
+    "id": "C105",
+    "title": "Kiểm tra Thường xuyên – Công nghệ 10 (KNTT) – HK II",
+    "dataPath": "/edu/congnghe/10/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe/11/ck1-2526-v1/": {
+    "id": "C113",
+    "title": "Kiểm tra Cuối Học Kì I – Công nghệ 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/congnghe/11/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe/11/gk1-2526-v1/": {
+    "id": "C115",
+    "title": "Kiểm tra Giữa Học Kì I – Công nghệ 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/congnghe/11/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe/11/tx1-2526-v1/": {
+    "id": "C116",
+    "title": "Kiểm tra Thường xuyên – Công nghệ 11 (KNTT) – HK I",
+    "dataPath": "/edu/congnghe/11/tx1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe/11/tx2-2526-v1/": {
+    "id": "C114",
+    "title": "Kiểm tra Thường xuyên – Công nghệ 11 (KNTT) – HK II",
+    "dataPath": "/edu/congnghe/11/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe/12/ck1-2526-v1/": {
+    "id": "C126",
+    "title": "Kiểm tra Cuối Học Kì I – Công nghệ 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/congnghe/12/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe/12/gk1-2526-v1/": {
+    "id": "C128",
+    "title": "Kiểm tra Giữa Học Kì I – Công nghệ 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/congnghe/12/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe/12/tx1-2526-v1/": {
+    "id": "C129",
+    "title": "Kiểm tra Thường xuyên – Công nghệ 12 (KNTT) – HK I",
+    "dataPath": "/edu/congnghe/12/tx1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe/12/tx2-2526-v1/": {
+    "id": "C127",
+    "title": "Kiểm tra Thường xuyên – Công nghệ 12 (KNTT) – HK II",
+    "dataPath": "/edu/congnghe/12/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe-congnghiep/10/ck2-2526-v1/": {
+    "id": "C103",
+    "title": "Kiểm tra Cuối Học Kì II – Công nghệ 10 (Thiết kế và Công nghệ) 2025-2026",
+    "dataPath": "/edu/congnghe-congnghiep/10/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe-congnghiep/11/ck2-2526-v1/": {
+    "id": "C112",
+    "title": "Kiểm tra Cuối Học Kì II – Công nghệ 11 Cơ khí động lực (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/congnghe-congnghiep/11/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe-congnghiep/12/ck2-2526-v1/": {
+    "id": "C125",
+    "title": "Kiểm tra Cuối Học Kì II – Công nghệ 12 Điện - Điện tử (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/congnghe-congnghiep/12/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe-nongnghiep/10/ck2-2526-v1/": {
+    "id": "C102",
+    "title": "Kiểm tra Cuối Học Kì II – Công nghệ 10 Nông nghiệp (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/congnghe-nongnghiep/10/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe-nongnghiep/11/ck2-2526-v1/": {
+    "id": "C111",
+    "title": "Kiểm tra Cuối Học Kì II – Công nghệ 11 Chăn nuôi (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/congnghe-nongnghiep/11/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe-nongnghiep/12/ck2-2526-v1/": {
+    "id": "C124",
+    "title": "Kiểm tra Cuối Học Kì II – Công nghệ 12 Lâm nghiệp - Thủy sản (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/congnghe-nongnghiep/12/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe-nongnghiep/12/thptqg-2026-v1/": {
+    "id": "C121",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Công Nghệ Nông Nghiệp (Bản 1)",
+    "dataPath": "/edu/congnghe-nongnghiep/12/thptqg-2026-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe-nongnghiep/12/thptqg-2026-v2/": {
+    "id": "C122",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Công Nghệ Nông Nghiệp (Bản 2)",
+    "dataPath": "/edu/congnghe-nongnghiep/12/thptqg-2026-v2/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/congnghe-nongnghiep/12/thptqg-2026-v3/": {
+    "id": "C123",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Công Nghệ Nông Nghiệp (Bản 3)",
+    "dataPath": "/edu/congnghe-nongnghiep/12/thptqg-2026-v3/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/diali/10/ck1-2526-v1/": {
+    "id": "D102",
+    "title": "Kiểm tra Cuối Học Kì I – Địa lí 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/diali/10/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/diali/10/gk1-2526-v1/": {
+    "id": "D104",
+    "title": "Kiểm tra Giữa Học Kì I – Địa lí 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/diali/10/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/diali/10/on-tap-hk1-2526-v1/": {
+    "id": "D101",
+    "title": "Ôn tập đầy đủ - Kiểm tra cuối Học kì I Địa lý 10 (2025-2026)",
+    "dataPath": "/edu/diali/10/on-tap-hk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/diali/10/tx2-2526-v1/": {
+    "id": "D103",
+    "title": "Kiểm tra Thường xuyên – Địa lí 10 (KNTT) – HK II",
+    "dataPath": "/edu/diali/10/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/diali/11/ck1-2526-v1/": {
+    "id": "D111",
+    "title": "Kiểm tra Cuối Học Kì I – Địa lí 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/diali/11/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/diali/11/gk1-2526-v1/": {
+    "id": "D113",
+    "title": "Kiểm tra Giữa Học Kì I – Địa lí 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/diali/11/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/diali/11/tx1-2526-v1/": {
+    "id": "D114",
+    "title": "Kiểm tra Thường xuyên – Địa lí 11 (KNTT) – HK I",
+    "dataPath": "/edu/diali/11/tx1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/diali/11/tx2-2526-v1/": {
+    "id": "D112",
+    "title": "Kiểm tra Thường xuyên – Địa lí 11 (KNTT) – HK II",
+    "dataPath": "/edu/diali/11/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/diali/12/ck1-2526-v1/": {
+    "id": "D124",
+    "title": "Kiểm tra Cuối Học Kì I – Địa lí 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/diali/12/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/diali/12/gk1-2526-v1/": {
+    "id": "D126",
+    "title": "Kiểm tra Giữa Học Kì I – Địa lí 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/diali/12/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/diali/12/thptqg-2026-v1/": {
+    "id": "D121",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Địa Lý (Bản 1)",
+    "dataPath": "/edu/diali/12/thptqg-2026-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/diali/12/thptqg-2026-v2/": {
+    "id": "D122",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Địa Lý (Bản 2)",
+    "dataPath": "/edu/diali/12/thptqg-2026-v2/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/diali/12/thptqg-2026-v3/": {
+    "id": "D123",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Địa Lý (Bản 3)",
+    "dataPath": "/edu/diali/12/thptqg-2026-v3/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/diali/12/tx2-2526-v1/": {
+    "id": "D125",
+    "title": "Kiểm tra Thường xuyên – Địa lí 12 (KNTT) – HK II",
+    "dataPath": "/edu/diali/12/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/gdqp/10/on-tap-hk1-2526-v1/": {
+    "id": "Q101",
+    "title": "gdqp / 10 / on-tap-hk1-2526-v1",
+    "dataPath": "/edu/gdqp/10/on-tap-hk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/10/ck1-2526-v1/": {
+    "id": "H102",
+    "title": "Kiểm tra Cuối Học Kì I – Hóa học 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/hoahoc/10/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/10/ck2-2526-v1/": {
+    "id": "H101",
+    "title": "Kiểm tra Cuối Học Kì II – Hóa Học 10 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/hoahoc/10/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/10/gk1-2526-v1/": {
+    "id": "H104",
+    "title": "Kiểm tra Giữa Học Kì I – Hóa học 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/hoahoc/10/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/10/tx2-2526-v1/": {
+    "id": "H103",
+    "title": "Kiểm tra Thường xuyên – Hóa học 10 (KNTT) – HK II",
+    "dataPath": "/edu/hoahoc/10/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/11/ck1-2526-v1/": {
+    "id": "H112",
+    "title": "Kiểm tra Cuối Học Kì I – Hóa học 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/hoahoc/11/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/11/ck2-2526-v1/": {
+    "id": "H111",
+    "title": "Kiểm tra Cuối Học Kì II – Hóa Học 11 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/hoahoc/11/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/11/gk1-2526-v1/": {
+    "id": "H114",
+    "title": "Kiểm tra Giữa Học Kì I – Hóa học 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/hoahoc/11/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/11/tx1-2526-v1/": {
+    "id": "H115",
+    "title": "Kiểm tra Thường xuyên – Hóa học 11 (KNTT) – HK I",
+    "dataPath": "/edu/hoahoc/11/tx1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/11/tx2-2526-v1/": {
+    "id": "H113",
+    "title": "Kiểm tra Thường xuyên – Hóa học 11 (KNTT) – HK II",
+    "dataPath": "/edu/hoahoc/11/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/12/ck1-2526-v1/": {
+    "id": "H125",
+    "title": "Kiểm tra Cuối Học Kì I – Hóa học 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/hoahoc/12/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/12/ck2-2526-v1/": {
+    "id": "H124",
+    "title": "Kiểm tra Cuối Học Kì II – Hóa Học 12 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/hoahoc/12/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/12/gk1-2526-v1/": {
+    "id": "H127",
+    "title": "Kiểm tra Giữa Học Kì I – Hóa học 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/hoahoc/12/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/12/thptqg-2026-v1/": {
+    "id": "H121",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Hóa Học (Bản 1)",
+    "dataPath": "/edu/hoahoc/12/thptqg-2026-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/12/thptqg-2026-v2/": {
+    "id": "H122",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Hóa Học (Bản 2)",
+    "dataPath": "/edu/hoahoc/12/thptqg-2026-v2/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/12/thptqg-2026-v3/": {
+    "id": "H123",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Hóa Học (Bản 3)",
+    "dataPath": "/edu/hoahoc/12/thptqg-2026-v3/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/hoahoc/12/tx2-2526-v1/": {
+    "id": "H126",
+    "title": "Kiểm tra Thường xuyên – Hóa học 12 (KNTT) – HK II",
+    "dataPath": "/edu/hoahoc/12/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/ktpl/10/ck1-2526-v1/": {
+    "id": "CK1-2526-V1",
+    "title": "Kiểm tra Cuối Học Kì I – GDKT-PL 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/ktpl/10/ck1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/ktpl/10/ck2-2526-v1/": {
+    "id": "K102",
+    "title": "Kiểm tra Cuối Học Kì II – Kinh tế và Pháp luật 10 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/ktpl/10/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/ktpl/10/gk1-2526-v1/": {
+    "id": "GK1-2526-V1",
+    "title": "Kiểm tra Giữa Học Kì I – GDKT-PL 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/ktpl/10/gk1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/ktpl/10/hk1/on-tap-1/": {
+    "id": "K101",
+    "title": "KTPL 10 - Ôn tập học kì 1",
+    "dataPath": "/edu/ktpl/10/hk1/on-tap-1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/ktpl/10/tx2-2526-v1/": {
+    "id": "TX2-2526-V1",
+    "title": "Kiểm tra Thường xuyên – GDKT-PL 10 (KNTT) – HK II",
+    "dataPath": "/edu/ktpl/10/tx2-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/ktpl/11/ck1-2526-v1/": {
+    "id": "CK1-2526-V1",
+    "title": "Kiểm tra Cuối Học Kì I – GDKT-PL 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/ktpl/11/ck1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/ktpl/11/ck2-2526-v1/": {
+    "id": "K111",
+    "title": "Kiểm tra Cuối Học Kì II – Kinh tế và Pháp luật 11 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/ktpl/11/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/ktpl/11/gk1-2526-v1/": {
+    "id": "GK1-2526-V1",
+    "title": "Kiểm tra Giữa Học Kì I – GDKT-PL 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/ktpl/11/gk1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/ktpl/11/tx1-2526-v1/": {
+    "id": "TX1-2526-V1",
+    "title": "Kiểm tra Thường xuyên – GDKT-PL 11 (KNTT) – HK I",
+    "dataPath": "/edu/ktpl/11/tx1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/ktpl/11/tx2-2526-v1/": {
+    "id": "TX2-2526-V1",
+    "title": "Kiểm tra Thường xuyên – GDKT-PL 11 (KNTT) – HK II",
+    "dataPath": "/edu/ktpl/11/tx2-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/ktpl/12/ck1-2526-v1/": {
+    "id": "CK1-2526-V1",
+    "title": "Kiểm tra Cuối Học Kì I – GDKT-PL 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/ktpl/12/ck1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/ktpl/12/ck2-2526-v1/": {
+    "id": "K124",
+    "title": "Kiểm tra Cuối Học Kì II – Kinh tế và Pháp luật 12 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/ktpl/12/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/ktpl/12/gk1-2526-v1/": {
+    "id": "GK1-2526-V1",
+    "title": "Kiểm tra Giữa Học Kì I – GDKT-PL 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/ktpl/12/gk1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/ktpl/12/thptqg-2026-v1/": {
+    "id": "K121",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Giáo dục KT & PL (Bản 1)",
+    "dataPath": "/edu/ktpl/12/thptqg-2026-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/ktpl/12/thptqg-2026-v2/": {
+    "id": "K122",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Giáo dục Kinh tế và Pháp luật (Bản 2)",
+    "dataPath": "/edu/ktpl/12/thptqg-2026-v2/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/ktpl/12/thptqg-2026-v3/": {
+    "id": "K123",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Giáo dục Kinh tế và Pháp luật (Bản 3)",
+    "dataPath": "/edu/ktpl/12/thptqg-2026-v3/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/ktpl/12/tx2-2526-v1/": {
+    "id": "TX2-2526-V1",
+    "title": "Kiểm tra Thường xuyên – GDKT-PL 12 (KNTT) – HK II",
+    "dataPath": "/edu/ktpl/12/tx2-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/lichsu/10/bai7-kntt/": {
+    "id": "BAI7-KNTT",
+    "title": "Kiểm tra Lịch Sử 10 bài 7 - Các cuộc Cách mạng Công nghiệp thời hiện đại - Sách Kết nối tri thức",
+    "dataPath": "/edu/lichsu/10/bai7-kntt/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/lichsu/10/ck1-2526-v1/": {
+    "id": "L107",
+    "title": "Kiểm tra Cuối Học Kì I – Lịch sử 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/lichsu/10/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/10/ck2-2526-v1/": {
+    "id": "L106",
+    "title": "Kiểm tra Cuối Học Kì II – Lịch Sử 10 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/lichsu/10/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/10/gk1-2526-v1/": {
+    "id": "L108",
+    "title": "Kiểm tra Giữa Học Kì I – Lịch sử 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/lichsu/10/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/10/on-tap-gk2-2526-v1/": {
+    "id": "L105",
+    "title": "ÔN TẬP GIỮA HỌC KÌ II - MÔN: LỊCH SỬ 10 (2025-2026)",
+    "dataPath": "/edu/lichsu/10/on-tap-gk2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/10/on-tap-hk1-2526-v1/": {
+    "id": "L102",
+    "title": "ĐỀ CƯƠNG ÔN TẬP KIỂM TRA CUỐI HỌC KÌ I - MÔN: LỊCH SỬ 10 - NĂM HỌC 2025-2026",
+    "dataPath": "/edu/lichsu/10/on-tap-hk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/10/on-tap-hk2-2526-v1/": {
+    "id": "L101",
+    "title": "ĐỀ KIỂM TRA CUỐI HỌC KÌ II - MÔN: LỊCH SỬ 10 (2025-2026)",
+    "dataPath": "/edu/lichsu/10/on-tap-hk2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/11/ck1-2526-v1/": {
+    "id": "L112",
+    "title": "Kiểm tra Cuối Học Kì I – Lịch sử 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/lichsu/11/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/11/ck2-2526-v1/": {
+    "id": "L111",
+    "title": "Kiểm tra Cuối Học Kì II – Lịch Sử 11 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/lichsu/11/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/11/gk1-2526-v1/": {
+    "id": "L114",
+    "title": "Kiểm tra Giữa Học Kì I – Lịch sử 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/lichsu/11/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/11/tx1-2526-v1/": {
+    "id": "L115",
+    "title": "Kiểm tra Thường xuyên – Lịch sử 11 (KNTT) – HK I",
+    "dataPath": "/edu/lichsu/11/tx1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/11/tx2-2526-v1/": {
+    "id": "L113",
+    "title": "Kiểm tra Thường xuyên – Lịch sử 11 (KNTT) – HK II",
+    "dataPath": "/edu/lichsu/11/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/12/ck1-2526-v1/": {
+    "id": "L125",
+    "title": "Kiểm tra Cuối Học Kì I – Lịch sử 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/lichsu/12/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/12/ck2-2526-v1/": {
+    "id": "L124",
+    "title": "Kiểm tra Cuối Học Kì II – Lịch Sử 12 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/lichsu/12/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/12/gk1-2526-v1/": {
+    "id": "L127",
+    "title": "Kiểm tra Giữa Học Kì I – Lịch sử 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/lichsu/12/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/12/thptqg-2026-v1/": {
+    "id": "L121",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Lịch Sử (Bản 1)",
+    "dataPath": "/edu/lichsu/12/thptqg-2026-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/12/thptqg-2026-v2/": {
+    "id": "L122",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Lịch Sử (Bản 2)",
+    "dataPath": "/edu/lichsu/12/thptqg-2026-v2/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/12/thptqg-2026-v3/": {
+    "id": "L123",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Lịch Sử (Bản 3)",
+    "dataPath": "/edu/lichsu/12/thptqg-2026-v3/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/12/tx2-2526-v1/": {
+    "id": "L126",
+    "title": "Kiểm tra Thường xuyên – Lịch sử 12 (KNTT) – HK II",
+    "dataPath": "/edu/lichsu/12/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/lichsu/9/on-tap-gk2-2526-v1/": {
+    "id": "L091",
+    "title": "ĐỀ KIỂM TRA GIỮA HỌC KÌ II - MÔN: LỊCH SỬ 9 (2025-2026)",
+    "dataPath": "/edu/lichsu/9/on-tap-gk2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/nguvan/10/ck1-2526-v1/": {
+    "id": "N101",
+    "title": "Kiểm tra Cuối Học Kì I – Ngữ văn 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/nguvan/10/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/nguvan/10/gk1-2526-v1/": {
+    "id": "N102",
+    "title": "Kiểm tra Giữa Học Kì I – Ngữ Văn 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/nguvan/10/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/nguvan/10/tx2-2526-v1/": {
+    "id": "N103",
+    "title": "Kiểm tra Thường xuyên - Ngữ văn 10 (KNTT) - HK II",
+    "dataPath": "/edu/nguvan/10/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/nguvan/11/ck1-2526-v1/": {
+    "id": "N111",
+    "title": "Kiểm tra Cuối Học Kì I – Ngữ văn 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/nguvan/11/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/nguvan/11/gk1-2526-v1/": {
+    "id": "N113",
+    "title": "Kiểm tra Giữa Học Kì I – Ngữ văn 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/nguvan/11/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/nguvan/11/tx1-2526-v1/": {
+    "id": "N114",
+    "title": "Kiểm tra Thường xuyên – Ngữ văn 11 (KNTT) – HK I",
+    "dataPath": "/edu/nguvan/11/tx1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/nguvan/11/tx2-2526-v1/": {
+    "id": "N112",
+    "title": "Kiểm tra Thường xuyên - Ngữ văn 11 (KNTT) - HK II",
+    "dataPath": "/edu/nguvan/11/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/nguvan/12/ck1-2526-v1/": {
+    "id": "N124",
+    "title": "Kiểm tra Cuối Học Kì I – Ngữ văn 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/nguvan/12/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/nguvan/12/gk1-2526-v1/": {
+    "id": "N126",
+    "title": "Kiểm tra Giữa Học Kì I – Ngữ văn 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/nguvan/12/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/nguvan/12/thptqg-2026-v1/": {
+    "id": "N121",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Ngữ Văn (Bản 1)",
+    "dataPath": "/edu/nguvan/12/thptqg-2026-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/nguvan/12/thptqg-2026-v2/": {
+    "id": "N122",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Ngữ Văn (Bản 2)",
+    "dataPath": "/edu/nguvan/12/thptqg-2026-v2/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/nguvan/12/thptqg-2026-v3/": {
+    "id": "N123",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Ngữ Văn (Bản 3)",
+    "dataPath": "/edu/nguvan/12/thptqg-2026-v3/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/nguvan/12/tx2-2526-v1/": {
+    "id": "N125",
+    "title": "Kiểm tra Thường xuyên - Ngữ văn 12 (KNTT) - HK II",
+    "dataPath": "/edu/nguvan/12/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/sinhhoc/10/ck1-2526-v1/": {
+    "id": "S102",
+    "title": "Kiểm tra Cuối Học Kì I – Sinh học 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/sinhhoc/10/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/sinhhoc/10/gk1-2526-v1/": {
+    "id": "S104",
+    "title": "Kiểm tra Giữa Học Kì I – Sinh học 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/sinhhoc/10/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/sinhhoc/10/on-tap-hk1-2526-v1/": {
+    "id": "S101",
+    "title": "ĐỀ CƯƠNG ÔN TẬP SINH HỌC 10 - CUỐI HỌC KÌ I TRƯỜNG THPT LỘC AN",
+    "dataPath": "/edu/sinhhoc/10/on-tap-hk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/sinhhoc/10/tx2-2526-v1/": {
+    "id": "S103",
+    "title": "Kiểm tra Thường xuyên – Sinh học 10 (KNTT) – HK II",
+    "dataPath": "/edu/sinhhoc/10/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/sinhhoc/11/ck1-2526-v1/": {
+    "id": "S111",
+    "title": "Kiểm tra Cuối Học Kì I – Sinh học 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/sinhhoc/11/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/sinhhoc/11/gk1-2526-v1/": {
+    "id": "S113",
+    "title": "Kiểm tra Giữa Học Kì I – Sinh học 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/sinhhoc/11/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/sinhhoc/11/tx1-2526-v1/": {
+    "id": "S114",
+    "title": "Kiểm tra Thường xuyên – Sinh học 11 (KNTT) – HK I",
+    "dataPath": "/edu/sinhhoc/11/tx1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/sinhhoc/11/tx2-2526-v1/": {
+    "id": "S112",
+    "title": "Kiểm tra Thường xuyên – Sinh học 11 (KNTT) – HK II",
+    "dataPath": "/edu/sinhhoc/11/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/sinhhoc/12/ck1-2526-v1/": {
+    "id": "S124",
+    "title": "Kiểm tra Cuối Học Kì I – Sinh học 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/sinhhoc/12/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/sinhhoc/12/gk1-2526-v1/": {
+    "id": "S126",
+    "title": "Kiểm tra Giữa Học Kì I – Sinh học 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/sinhhoc/12/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/sinhhoc/12/thptqg-2026-v1/": {
+    "id": "S121",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Sinh Học (Bản 1)",
+    "dataPath": "/edu/sinhhoc/12/thptqg-2026-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/sinhhoc/12/thptqg-2026-v2/": {
+    "id": "S122",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Sinh Học (Bản 2)",
+    "dataPath": "/edu/sinhhoc/12/thptqg-2026-v2/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/sinhhoc/12/thptqg-2026-v3/": {
+    "id": "S123",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Sinh Học (Bản 3)",
+    "dataPath": "/edu/sinhhoc/12/thptqg-2026-v3/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/sinhhoc/12/tx2-2526-v1/": {
+    "id": "S125",
+    "title": "Kiểm tra Thường xuyên – Sinh học 12 (KNTT) – HK II",
+    "dataPath": "/edu/sinhhoc/12/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/10/ck1-2526-v1/": {
+    "id": "A102",
+    "title": "Kiểm tra Cuối Học Kì I – Tiếng Anh 10 (Global Success) – 2025-2026",
+    "dataPath": "/edu/tienganh/10/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/10/de-viet-doan-van-hk1-2526-v1/": {
+    "id": "A101",
+    "title": "Đề kiểm tra viết Tiếng Anh 10 - Học kỳ I năm học 2025-2026",
+    "dataPath": "/edu/tienganh/10/de-viet-doan-van-hk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/10/gk1-2526-v1/": {
+    "id": "A103",
+    "title": "Kiểm tra Giữa Học Kì I - Tiếng Anh 10 (Global Success) - 2025-2026",
+    "dataPath": "/edu/tienganh/10/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/10/ts10-dak-lak-2627-v1/": {
+    "id": "A128",
+    "title": "Đề thi Tuyển sinh vào lớp 10 môn Tiếng Anh - Sở GD&ĐT Đắk Lắk - 2026-2027",
+    "dataPath": "/edu/tienganh/10/ts10-dak-lak-2627-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/10/ts10-gia-lai-2627-v1/": {
+    "id": "A127",
+    "title": "Đề thi Tuyển sinh vào lớp 10 môn Tiếng Anh - Sở GD&ĐT Gia Lai - 2026-2027",
+    "dataPath": "/edu/tienganh/10/ts10-gia-lai-2627-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/10/ts10-lai-chau-2627-v1/": {
+    "id": "A129",
+    "title": "Đề thi Tuyển sinh vào lớp 10 môn Tiếng Anh - Sở GD&ĐT Lai Châu - 2026-2027",
+    "dataPath": "/edu/tienganh/10/ts10-lai-chau-2627-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/10/tx2-2526-v1/": {
+    "id": "A104",
+    "title": "Kiểm tra Thường xuyên – Tiếng Anh 10 (KNTT) – HK II",
+    "dataPath": "/edu/tienganh/10/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/11/ck1-2526-v1/": {
+    "id": "A111",
+    "title": "Kiểm tra Cuối Học Kì I – Tiếng Anh 11 (Global Success) – 2025-2026",
+    "dataPath": "/edu/tienganh/11/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/11/gk1-2526-v1/": {
+    "id": "A113",
+    "title": "Kiểm tra Giữa Học Kì I – Tiếng Anh 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/tienganh/11/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/11/tx1-2526-v1/": {
+    "id": "A114",
+    "title": "Kiểm tra Thường xuyên – Tiếng Anh 11 (KNTT) – HK I",
+    "dataPath": "/edu/tienganh/11/tx1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/11/tx2-2526-v1/": {
+    "id": "A112",
+    "title": "Kiểm tra Thường xuyên – Tiếng Anh 11 (KNTT) – HK II",
+    "dataPath": "/edu/tienganh/11/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/12/ck1-2526-v1/": {
+    "id": "A124",
+    "title": "Kiểm tra Cuối Học Kì I – Tiếng Anh 12 (Global Success) – 2025-2026",
+    "dataPath": "/edu/tienganh/12/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/12/gk1-2526-v1/": {
+    "id": "A126",
+    "title": "Kiểm tra Giữa Học Kì I – Tiếng Anh 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/tienganh/12/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/12/thptqg-2026-v1/": {
+    "id": "A121",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Tiếng Anh (Bản 1)",
+    "dataPath": "/edu/tienganh/12/thptqg-2026-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/12/thptqg-2026-v2/": {
+    "id": "A122",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Tiếng Anh (Bản 2)",
+    "dataPath": "/edu/tienganh/12/thptqg-2026-v2/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/12/thptqg-2026-v3/": {
+    "id": "A123",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Tiếng Anh (Bản 3)",
+    "dataPath": "/edu/tienganh/12/thptqg-2026-v3/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tienganh/12/tx2-2526-v1/": {
+    "id": "A125",
+    "title": "Kiểm tra Thường xuyên – Tiếng Anh 12 (KNTT) – HK II",
+    "dataPath": "/edu/tienganh/12/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/10/ck1-2526-v1/": {
+    "id": "I102",
+    "title": "Kiểm tra Cuối Học Kì I – Tin học 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/tinhoc/10/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/10/ck2-2526-v1/": {
+    "id": "I101",
+    "title": "Kiểm tra Cuối Học Kì II – Tin Học 10 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/tinhoc/10/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/10/gk1-2526-v1/": {
+    "id": "I104",
+    "title": "Kiểm tra Giữa Học Kì I – Tin học 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/tinhoc/10/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/10/tx1-2526-v1/": {
+    "id": "I105",
+    "title": "Kiểm tra Thường xuyên – Tin học 10 (KNTT) – HK I",
+    "dataPath": "/edu/tinhoc/10/tx1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/10/tx2-2526-v1/": {
+    "id": "I103",
+    "title": "Kiểm tra Thường xuyên – Tin học 10 (KNTT) – HK II",
+    "dataPath": "/edu/tinhoc/10/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/11/ck1-2526-v1/": {
+    "id": "I112",
+    "title": "Kiểm tra Cuối Học Kì I – Tin học 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/tinhoc/11/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/11/ck2-2526-v1/": {
+    "id": "I111",
+    "title": "Kiểm tra Cuối Học Kì II – Tin Học 11 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/tinhoc/11/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/11/gk1-2526-v1/": {
+    "id": "I114",
+    "title": "Kiểm tra Giữa Học Kì I – Tin học 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/tinhoc/11/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/11/tx1-2526-v1/": {
+    "id": "I115",
+    "title": "Kiểm tra Thường xuyên – Tin học 11 (KNTT) – HK I",
+    "dataPath": "/edu/tinhoc/11/tx1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/11/tx2-2526-v1/": {
+    "id": "I113",
+    "title": "Kiểm tra Thường xuyên – Tin học 11 (KNTT) – HK II",
+    "dataPath": "/edu/tinhoc/11/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/caobang-thithu-2026/": {
+    "id": "CAOBANG-THITHU-2026",
+    "title": "Đề thi thử tốt nghiệp THPT năm 2026 môn Tin học - Cao Bằng (Mã đề 0901)",
+    "dataPath": "/edu/tinhoc/12/caobang-thithu-2026/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/tinhoc/12/ck1-2526-v1/": {
+    "id": "I12F",
+    "title": "Kiểm tra Cuối Học Kì I – Tin học 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/tinhoc/12/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/ck2-2526-v1/": {
+    "id": "I12E",
+    "title": "Kiểm tra Cuối Học Kì II – Tin Học 12 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/tinhoc/12/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/cqt-thptqg-tin-2026/": {
+    "id": "CQT-THPTQG-TIN-2026",
+    "title": "Đề thi thử tốt nghiệp THPT năm học 2025-2026 môn Tin học - THPT Chuyên Quang Trung (Mã đề 0801)",
+    "dataPath": "/edu/tinhoc/12/cqt-thptqg-tin-2026/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/tinhoc/12/daklak-cum8-2026/": {
+    "id": "I12B",
+    "title": "Đề thi thử tốt nghiệp THPT năm 2026 – Cụm chuyên môn số 8 Sở GD&ĐT Đắk Lắk",
+    "dataPath": "/edu/tinhoc/12/daklak-cum8-2026/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/danang-cum-2026/": {
+    "id": "I12C",
+    "title": "Đề thi thử tốt nghiệp THPT năm 2026 – Sở GD&ĐT Đà Nẵng (Đề 04)",
+    "dataPath": "/edu/tinhoc/12/danang-cum-2026/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/dongnai-lan1-2026/": {
+    "id": "I127",
+    "title": "Đề thi khảo sát chất lượng môn Tin học lớp 12 năm học 2025 – 2026 (Lần 1) – Sở GD&ĐT Đồng Nai",
+    "dataPath": "/edu/tinhoc/12/dongnai-lan1-2026/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/gk1-2526-v1/": {
+    "id": "I12H",
+    "title": "Kiểm tra Giữa Học Kì I – Tin học 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/tinhoc/12/gk1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/haiphong-cum7-lan2-2026/": {
+    "id": "I128",
+    "title": "Đề thi thử TN THPT 2026 – Cụm 7 trường phía Đông Hải Phòng (Đợt 2)",
+    "dataPath": "/edu/tinhoc/12/haiphong-cum7-lan2-2026/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/haiphong-lan2-2026/": {
+    "id": "I129",
+    "title": "Đề thi khảo sát tốt nghiệp THPT năm 2026 – Sở GD&ĐT Hải Phòng (Lần 2)",
+    "dataPath": "/edu/tinhoc/12/haiphong-lan2-2026/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/nghean-lan2-2026/": {
+    "id": "I126",
+    "title": "Đề thi khảo sát chất lượng lớp 12 năm học 2025 – 2026 (Đợt 2) – Sở GD&ĐT Nghệ An",
+    "dataPath": "/edu/tinhoc/12/nghean-lan2-2026/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/ninhbinh-cum5-lan1-2026/": {
+    "id": "I12A",
+    "title": "Đề thi thử tốt nghiệp THPT năm 2026 – Cụm 5 trường THPT Ninh Bình (Đợt 1)",
+    "dataPath": "/edu/tinhoc/12/ninhbinh-cum5-lan1-2026/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/thanhhoa-lan2-dapan-2026/": {
+    "id": "THANHHOA-LAN2-DAPAN-2026",
+    "title": "Đáp án thi thử tốt nghiệp THPT 2026 môn Tin học - Thanh Hóa lần 2",
+    "dataPath": "/edu/tinhoc/12/thanhhoa-lan2-dapan-2026/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/tinhoc/12/thptqg-2026-v1/": {
+    "id": "I121",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Tin Học (Bản 1)",
+    "dataPath": "/edu/tinhoc/12/thptqg-2026-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/thptqg-2026-v2/": {
+    "id": "I122",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Tin Học (Bản 2)",
+    "dataPath": "/edu/tinhoc/12/thptqg-2026-v2/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/thptqg-2026-v3/": {
+    "id": "I123",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Tin Học (Bản 3)",
+    "dataPath": "/edu/tinhoc/12/thptqg-2026-v3/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/thptqg-nghean-lan1-2026/": {
+    "id": "I124",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Sở GD&ĐT Nghệ An (Lần 1 - Đề 1)",
+    "dataPath": "/edu/tinhoc/12/thptqg-nghean-lan1-2026/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/thptqg-nghean-lan1-2026-de2/": {
+    "id": "I125",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Sở GD&ĐT Nghệ An (Lần 1 - Đề 2)",
+    "dataPath": "/edu/tinhoc/12/thptqg-nghean-lan1-2026-de2/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/tuyenquang-lan2-2026/": {
+    "id": "I12D",
+    "title": "Đề thi thử TN THPT năm 2026 – Sở GD&ĐT Tuyên Quang (Lần 2 – Đề gốc 2)",
+    "dataPath": "/edu/tinhoc/12/tuyenquang-lan2-2026/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/tx1-2526-v1/": {
+    "id": "I12I",
+    "title": "Kiểm tra Thường xuyên – Tin học 12 (KNTT) – HK I",
+    "dataPath": "/edu/tinhoc/12/tx1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/tinhoc/12/tx2-2526-v1/": {
+    "id": "I12G",
+    "title": "Kiểm tra Thường xuyên – Tin học 12 (KNTT) – HK II",
+    "dataPath": "/edu/tinhoc/12/tx2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/toan/10/ck1-2526-v1/": {
+    "id": "T102",
+    "title": "Kiểm tra Cuối Học Kì I – Toán 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/toan/10/ck1-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/toan/10/ck2-2526-v1/": {
+    "id": "T101",
+    "title": "Kiểm tra Cuối Học Kì II – Toán 10 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/toan/10/ck2-2526-v1/data.js",
+    "hasFirestoreId": true
+  },
+  "/edu/toan/10/gk1-2526-v1/": {
+    "id": "GK1-2526-V1",
+    "title": "Kiểm tra Giữa Học Kì I - Toán 10 (KNTT) - 2025-2026",
+    "dataPath": "/edu/toan/10/gk1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/toan/10/tx2-2526-v1/": {
+    "id": "TX2-2526-V1",
+    "title": "Kiểm tra Thường xuyên – Toán 10 (KNTT) – HK II",
+    "dataPath": "/edu/toan/10/tx2-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/toan/11/bai-1-gia-tri-luong-giac/": {
+    "id": "BAI-1-GIA-TRI-LUONG-GIAC",
+    "title": "Toán 11 - Bài 1: Giá trị lượng giác của góc lượng giác",
+    "dataPath": "/edu/toan/11/bai-1-gia-tri-luong-giac/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/toan/11/bai-2-cong-thuc-luong-giac/": {
+    "id": "BAI-2-CONG-THUC-LUONG-GIAC",
+    "title": "Toán 11 - Bài 2: Công thức lượng giác",
+    "dataPath": "/edu/toan/11/bai-2-cong-thuc-luong-giac/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/toan/11/ck1-2526-v1/": {
+    "id": "CK1-2526-V1",
+    "title": "Kiểm tra Cuối Học Kì I – Toán 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/toan/11/ck1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/toan/11/ck2-2526-v1/": {
+    "id": "CK2-2526-V1",
+    "title": "Kiểm tra Cuối Học Kì II – Toán 11 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/toan/11/ck2-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/toan/11/gk1-2526-v1/": {
+    "id": "GK1-2526-V1",
+    "title": "Kiểm tra Giữa Học Kì I – Toán 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/toan/11/gk1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/toan/11/tx1-2526-v1/": {
+    "id": "TX1-2526-V1",
+    "title": "Kiểm tra Thường xuyên – Toán 11 (KNTT) – HK I",
+    "dataPath": "/edu/toan/11/tx1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/toan/11/tx2-2526-v1/": {
+    "id": "TX2-2526-V1",
+    "title": "Kiểm tra Thường xuyên – Toán 11 (KNTT) – HK II",
+    "dataPath": "/edu/toan/11/tx2-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/toan/12/ck1-2526-v1/": {
+    "id": "CK1-2526-V1",
+    "title": "Kiểm tra Cuối Học Kì I – Toán 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/toan/12/ck1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/toan/12/ck2-2526-v1/": {
+    "id": "CK2-2526-V1",
+    "title": "Kiểm tra Cuối Học Kì II – Toán 12 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/toan/12/ck2-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/toan/12/gk1-2526-v1/": {
+    "id": "GK1-2526-V1",
+    "title": "Kiểm tra Giữa Học Kì I – Toán 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/toan/12/gk1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/toan/12/thptqg-2026-v1/": {
+    "id": "THPTQG-2026-V1",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Toán (Bản 1)",
+    "dataPath": "/edu/toan/12/thptqg-2026-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/toan/12/thptqg-2026-v2/": {
+    "id": "THPTQG-2026-V2",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Toán (Bản 2)",
+    "dataPath": "/edu/toan/12/thptqg-2026-v2/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/toan/12/thptqg-2026-v3/": {
+    "id": "THPTQG-2026-V3",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Toán (Bản 3)",
+    "dataPath": "/edu/toan/12/thptqg-2026-v3/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/toan/12/tx2-2526-v1/": {
+    "id": "TX2-2526-V1",
+    "title": "Kiểm tra Thường xuyên – Toán 12 (KNTT) – HK II",
+    "dataPath": "/edu/toan/12/tx2-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/10/ck1-2526-v1/": {
+    "id": "CK1-2526-V1",
+    "title": "Kiểm tra Cuối Học Kì I – Vật lí 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/vatly/10/ck1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/10/ck2-2526-v1/": {
+    "id": "CK2-2526-V1",
+    "title": "Kiểm tra Cuối Học Kì II – Vật Lý 10 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/vatly/10/ck2-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/10/gk1-2526-v1/": {
+    "id": "GK1-2526-V1",
+    "title": "Kiểm tra Giữa Học Kì I – Vật lí 10 (KNTT) – 2025-2026",
+    "dataPath": "/edu/vatly/10/gk1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/10/moment-luc/": {
+    "id": "MOMENT-LUC",
+    "title": "Kiểm tra 1 tiết: Moment lực và Cân bằng vật rắn (50 Câu)",
+    "dataPath": "/edu/vatly/10/moment-luc/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/10/on-tap-gk2-v1/": {
+    "id": "ON-TAP-GK2-V1",
+    "title": "Ôn tập Giữa Học Kì II – Vật Lý 10 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/vatly/10/on-tap-gk2-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/10/on-tap-hk1-2526-v1/": {
+    "id": "ON-TAP-HK1-2526-V1",
+    "title": "Ôn tập đầy đủ - Kiểm tra cuối Học kì I Vật lý 10 (2025)",
+    "dataPath": "/edu/vatly/10/on-tap-hk1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/10/tx2-2526-v1/": {
+    "id": "TX2-2526-V1",
+    "title": "Kiểm tra Thường xuyên – Vật lí 10 (KNTT) – HK II",
+    "dataPath": "/edu/vatly/10/tx2-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/11/ck1-2526-v1/": {
+    "id": "CK1-2526-V1",
+    "title": "Kiểm tra Cuối Học Kì I – Vật lí 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/vatly/11/ck1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/11/ck2-2526-v1/": {
+    "id": "CK2-2526-V1",
+    "title": "Kiểm tra Cuối Học Kì II – Vật Lý 11 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/vatly/11/ck2-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/11/gk1-2526-v1/": {
+    "id": "GK1-2526-V1",
+    "title": "Kiểm tra Giữa Học Kì I – Vật lí 11 (KNTT) – 2025-2026",
+    "dataPath": "/edu/vatly/11/gk1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/11/tx1-2526-v1/": {
+    "id": "TX1-2526-V1",
+    "title": "Kiểm tra Thường xuyên – Vật lí 11 (KNTT) – HK I",
+    "dataPath": "/edu/vatly/11/tx1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/11/tx2-2526-v1/": {
+    "id": "TX2-2526-V1",
+    "title": "Kiểm tra Thường xuyên – Vật lí 11 (KNTT) – HK II",
+    "dataPath": "/edu/vatly/11/tx2-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/12/ck1-2526-v1/": {
+    "id": "CK1-2526-V1",
+    "title": "Kiểm tra Cuối Học Kì I – Vật lí 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/vatly/12/ck1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/12/ck2-2526-v1/": {
+    "id": "CK2-2526-V1",
+    "title": "Kiểm tra Cuối Học Kì II – Vật Lý 12 (Kết nối tri thức) 2025-2026",
+    "dataPath": "/edu/vatly/12/ck2-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/12/gk1-2526-v1/": {
+    "id": "GK1-2526-V1",
+    "title": "Kiểm tra Giữa Học Kì I – Vật lí 12 (KNTT) – 2025-2026",
+    "dataPath": "/edu/vatly/12/gk1-2526-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/12/thptqg-2026-v1/": {
+    "id": "THPTQG-2026-V1",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Vật Lý (Bản 1)",
+    "dataPath": "/edu/vatly/12/thptqg-2026-v1/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/12/thptqg-2026-v2/": {
+    "id": "THPTQG-2026-V2",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Vật Lý (Bản 2)",
+    "dataPath": "/edu/vatly/12/thptqg-2026-v2/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/12/thptqg-2026-v3/": {
+    "id": "THPTQG-2026-V3",
+    "title": "Đề thi thử tốt nghiệp THPT 2026 - Môn Vật Lý (Bản 3)",
+    "dataPath": "/edu/vatly/12/thptqg-2026-v3/data.js",
+    "hasFirestoreId": false
+  },
+  "/edu/vatly/12/tx2-2526-v1/": {
+    "id": "TX2-2526-V1",
+    "title": "Kiểm tra Thường xuyên – Vật lí 12 (KNTT) – HK II",
+    "dataPath": "/edu/vatly/12/tx2-2526-v1/data.js",
+    "hasFirestoreId": false
+  }
+}

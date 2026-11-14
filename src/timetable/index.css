@@ -1,0 +1,17 @@
+@import "tailwindcss";
+@import "../theme.css";
+
+@layer base {
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+  }
+
+  textarea::placeholder,
+  input::placeholder {
+    white-space: normal !important;
+    word-break: break-word !important;
+    line-height: 1.25 !important;
+  }
+}

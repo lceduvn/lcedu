@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LC Edu | Ngoại tuyến</title>
+    <link rel="icon" href="/assets/images/logo.png" type="image/png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#ffffff">
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg: #f0f7ff;
+            --card-bg: rgba(255, 255, 255, 0.9);
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            position: relative;
+            overflow-x: hidden;
+        }
+        .bg-blob {
+            position: fixed;
+            border-radius: 9999px;
+            filter: blur(80px);
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.6;
+        }
+        .bg-blob-1 {
+            width: 380px;
+            height: 380px;
+            background: rgba(59, 130, 246, 0.25);
+            top: -100px;
+            left: -100px;
+        }
+        .bg-blob-2 {
+            width: 420px;
+            height: 420px;
+            background: rgba(14, 165, 233, 0.22);
+            bottom: -100px;
+            right: -100px;
+        }
+        .card {
+            position: relative;
+            z-index: 10;
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            border-radius: 28px;
+            box-shadow: 0 20px 40px -15px rgba(37, 99, 235, 0.08), 0 0 1px 1px rgba(226, 232, 240, 0.6);
+            padding: 40px 32px;
+            max-width: 460px;
+            width: 100%;
+            text-align: center;
+            animation: fadeIn 0.4s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .icon-wrap {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 20px;
+            background: linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%);
+            border: 2px solid #bfdbfe;
+            border-radius: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary);
+            box-shadow: 0 10px 20px rgba(37, 99, 235, 0.12);
+        }
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background-color: #dc2626;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+        h1 {
+            font-size: 22px;
+            font-weight: 800;
+            color: #1e293b;
+            margin-bottom: 10px;
+            letter-spacing: -0.02em;
+        }
+        p {
+            font-size: 14px;
+            color: var(--text-muted);
+            line-height: 1.6;
+            margin-bottom: 28px;
+        }
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 13px 20px;
+            border-radius: 14px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            border: none;
+            outline: none;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            color: white;
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.25);
+        }
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+        }
+        .btn-secondary {
+            background: #ffffff;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+        }
+        .btn-secondary:hover {
+            background: #f8fafc;
+            border-color: #94a3b8;
+        }
+        .quick-nav {
+            margin-top: 28px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+        }
+        .quick-link {
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            text-decoration: none;
+            transition: color 0.15s;
+        }
+        .quick-link:hover {
+            color: var(--primary);
+        }
+        footer {
+            margin-top: 24px;
+            font-size: 12px;
+            color: #94a3b8;
+            font-weight: 600;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-blob bg-blob-1" aria-hidden="true"></div>
+    <div class="bg-blob bg-blob-2" aria-hidden="true"></div>
+
+    <div class="card">
+        <div class="icon-wrap">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+                <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
+                <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+                <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
+                <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
+                <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                <line x1="12" y1="20" x2="12.01" y2="20"></line>
+            </svg>
+        </div>
+
+        <div class="status-pill" id="statusPill">
+            <span class="status-dot" id="statusDot"></span>
+            <span id="statusText">Không có kết nối mạng</span>
+        </div>
+
+        <h1>Mất kết nối Internet</h1>
+        <p>Ứng dụng không thể tải trang mới do thiết bị đang ngoại tuyến. Các tài nguyên đã được lưu trong bộ nhớ đệm vẫn sẵn sàng hoạt động.</p>
+
+        <div class="btn-group">
+            <button class="btn btn-primary" id="retryBtn" onclick="handleRetry()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+                </svg>
+                Thử kết nối lại
+            </button>
+            <a href="/" class="btn btn-secondary">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                    <polyline points="9 22 9 12 15 12 15 22"/>
+                </svg>
+                Trở về Trang chủ
+            </a>
+        </div>
+
+        <div class="quick-nav">
+            <a href="/" class="quick-link">Trang chủ</a>
+            <span style="color:#cbd5e1">•</span>
+            <a href="/edu/" class="quick-link">CL Edu</a>
+            <span style="color:#cbd5e1">•</span>
+            <a href="/auth/settings/" class="quick-link">Cài đặt</a>
+        </div>
+    </div>
+
+    <footer>CL Edu Progressive Web App</footer>
+
+    <script>
+        function updateNetworkStatus() {
+            var isOnline = navigator.onLine;
+            var pill = document.getElementById('statusPill');
+            var dot = document.getElementById('statusDot');
+            var text = document.getElementById('statusText');
+            if (isOnline) {
+                pill.style.background = '#f0fdf4';
+                pill.style.color = '#16a34a';
+                pill.style.borderColor = '#bbf7d0';
+                dot.style.backgroundColor = '#16a34a';
+                text.textContent = 'Đã có kết nối mạng';
+            } else {
+                pill.style.background = '#fef2f2';
+                pill.style.color = '#dc2626';
+                pill.style.borderColor = '#fecaca';
+                dot.style.backgroundColor = '#dc2626';
+                text.textContent = 'Không có kết nối mạng';
+            }
+        }
+
+        function handleRetry() {
+            var btn = document.getElementById('retryBtn');
+            btn.innerHTML = 'Đang kiểm tra...';
+            btn.disabled = true;
+            fetch('/', { method: 'HEAD', cache: 'no-store' })
+                .then(function() {
+                    window.location.reload();
+                })
+                .catch(function() {
+                    setTimeout(function() {
+                        btn.disabled = false;
+                        btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg> Thử kết nối lại';
+                        updateNetworkStatus();
+                    }, 800);
+                });
+        }
+
+        window.addEventListener('online', function() {
+            updateNetworkStatus();
+            setTimeout(function() { window.location.reload(); }, 1200);
+        });
+        window.addEventListener('offline', updateNetworkStatus);
+        updateNetworkStatus();
+    </script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LC Edu | Bảng điều khiển</title>
+    <link rel="icon" href="/assets/images/logo.png" type="image/png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#ffffff">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <!-- Core Platform Scripts -->
+    <script src="/font/font.js"></script>
+    <script src="/assets/js/nd-accounts.js"></script>
+    <script src="/assets/js/config.js"></script>
+    <script type="module" src="/assets/js/firebase-init.js"></script>
+    <script src="/assets/js/canonical-auth.js"></script>
+    <script src="/assets/js/nd-ban-overlay.js" defer></script>
+    <script src="/assets/js/test-environment-guard.js" defer></script>
+    <script src="/assets/js/notify.js" defer></script>
+    <script src="/assets/js/version.js" defer></script>
+
+    <!-- React App CSS Bundle -->
+    <link rel="stylesheet" href="/assets/admin-edu-dist/style.css">
+</head>
+
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+    <div id="root">
+        <div id="nd-splash-screen" style="position: fixed; inset: 0; background: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 999999; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;">
+            <div style="position: relative; display: flex; align-items: center; justify-content: center; width: 92px; height: 92px; margin-bottom: 20px;">
+                <div style="position: absolute; inset: 0; border: 3px solid #f1f5f9; border-top-color: #2563eb; border-right-color: #38bdf8; border-radius: 50%; animation: ndSpin 0.9s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;"></div>
+                <img src="/assets/images/logo.png" alt="CL Edu" style="width: 54px; height: 54px; object-fit: contain; border-radius: 50%; filter: drop-shadow(0 4px 12px rgba(37,99,235,0.15));" />
+            </div>
+            <div style="font-size: 20px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; margin-bottom: 8px;">CL Edu</div>
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #64748b;">
+                <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #2563eb; animation: ndPulse 1.4s ease-in-out infinite;"></span>
+                <span>Đang tải dữ liệu...</span>
+            </div>
+            <style>
+                @keyframes ndSpin { to { transform: rotate(360deg); } }
+                @keyframes ndPulse { 0%, 100% { transform: scale(0.85); opacity: 0.4; } 50% { transform: scale(1.25); opacity: 1; } }
+            </style>
+        </div>
+    </div>
+
+    <!-- React App JS Bundle -->
+    <script type="module" src="/assets/admin-edu-dist/bundle.js"></script>
+</body>
+
+</html>

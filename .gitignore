@@ -1,0 +1,11 @@
+node_modules
+
+# Local Admin & Private Credentials (KHÔNG DEPLOY LÊN BẤT CỨ ĐÂU)
+service-account.json
+tools/grant_owner.*
+grant_owner.bat
+HUONG_DAN_CAP_QUYEN_OWNER.md
+HUONG_DAN_*.md
+.env
+env.json
+
