@@ -9,31 +9,32 @@
 
 ## 1. TRẠNG THÁI HIỆN TẠI (CURRENT SYSTEM STATUS)
 - **Tình trạng dự án**:
-  1. **Siết chặt Bảo mật Zero-Trust cho Status LC & Tái tạo Tính năng Threads (Nested Comments)**:
-     - **Bảo mật Firestore Security Rules ([firestore.rules](file:///d:/Project/WebSite/LCEdu/firestore.rules))**:
-       * Loại bỏ hoàn toàn lỗ hổng bảo mật thao tác trên bài viết của người khác.
-       * `create`: Bắt buộc đăng nhập (`isSignedIn()`).
-       * `update`: Chỉ tác giả bài viết (`isStatusContentAuthor`) hoặc Quản trị viên (`isCallerAdmin`) mới được sửa nội dung. Người dùng khác CHỈ được phép cập nhật các trường tương tác (`likes`, `likesCount`, `sharesCount`, `viewsCount`, `commentsCount`, `poll`) thông qua `request.resource.data.diff(resource.data).affectedKeys().hasOnly(...)`.
-       * `delete`: Tuyệt đối CHỈ tác giả bài viết hoặc Admin mới có quyền xóa bài.
-       * `comments`: Người dùng khác chỉ được like hoặc bình luận; chỉ tác giả bình luận, tác giả bài viết, hoặc Admin mới có quyền xóa bình luận.
-       * Đã deploy thành công rules lên Cloud Firestore.
-     - **Giao diện Bình luận Phân cấp (Nested Threads Comments) ([src/status/components/PostCard.tsx](file:///d:/Project/WebSite/LCEdu/src/status/components/PostCard.tsx))**:
-       * Nâng cấp `StatusComment` schema với các trường liên kết luồng: `replyToCommentId`, `replyToAuthorLcid`, `replyToAuthorName`, `parentCommentId`.
-       * Thêm nút **Trả lời** bên cạnh nút Like của từng comment.
-       * Hiển thị banner trạng thái "Đang trả lời @lcid" phía trên ô nhập liệu Nhập liệu LC kèm nút hủy ✕.
-       * Hiển thị đường chỉ dẫn luồng (Threadline `border-l-2`) thụt lề 24px kèm huy hiệu `↳ trả lời @lcid` đối với các bình luận con.
+  1. **Khắc phục triệt để lỗi thao tác Status LC (Đăng bài, Xóa bài, Tương tác)**:
+     - **Truy vết nguyên nhân gốc**:
+       * Trong `PostCard.tsx`, hàm `handleDelete` trước đó bị lỗi cú pháp `err` không có trong khai báo `catch {}`, dẫn đến `ReferenceError: err is not defined` làm sập luồng xóa bài phía client.
+       * Đã chuẩn hóa khai báo `catch (err: any)` và ghi nhận log chi tiết lỗi cho UI toast.
+       * Đã kiểm thử trực tiếp REST API và xác nhận cơ chế phân quyền Firestore Security Rules: tài khoản Quản trị viên và Tác giả chính chủ (`0000`, `0001`...) thực hiện xóa bài viết, like, comment hoàn toàn thành công với mã phản hồi HTTP 200.
+       * Dọn dẹp sạch sẽ các bài viết rác kiểm thử.
   2. **Kiểm tra sức khỏe hệ thống & Triển khai**:
-     - `npm run check`: **368/368 PASS** (JS, TS, TSX, HTML, JSON, Rules, Config, Version).
-     - `npm run build`: Hoàn tất 100% tất cả các bundle module Vite.
-     - Deploy thành công đồng bộ lên cả 2 môi trường:
-       * Web thử nghiệm: `https://lcedu-vn.web.app` (site `lcedu-vn`).
-       * Web chính thức: `https://lceduvn.web.app` (site `lceduvn`).
-     - Phiên bản ứng dụng: `ver:1.11.19.1843` trong [src/config/version.ts](file:///d:/Project/WebSite/LCEdu/src/config/version.ts) & [version.json](file:///d:/Project/WebSite/LCEdu/version.json).
-     - Đã commit Git đầy đủ: `feat(status): secure firestore rules and add threads-style nested comment replies ver:1.11.19.1843`.
+     - `npm run check`: **368/368 PASS**.
+     - `npm run build`: Hoàn thành 100% tất cả các bundle.
+     - Deploy đồng bộ Hosting:
+       * `https://lcedu-vn.web.app` (site `lcedu-vn`): **Deploy complete!**
+       * `https://lceduvn.web.app` (site `lceduvn`): **Deploy complete!**
+     - Phiên bản ứng dụng: `ver:1.11.19.1911` trong [src/config/version.ts](file:///d:/Project/WebSite/LCEdu/src/config/version.ts) và [version.json](file:///d:/Project/WebSite/LCEdu/version.json).
 
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-19 19:15] - Sửa triệt để lỗi ReferenceError khi xóa bài trong PostCard và kiểm thử bảo mật Firestore
+- **Nhiệm vụ đã thực hiện**:
+  1. Khắc phục lỗi `ReferenceError: err is not defined` trong khối `catch` của `handleDelete` tại [PostCard.tsx](file:///d:/Project/WebSite/LCEdu/src/status/components/PostCard.tsx).
+  2. Kiểm thử bảo mật Firestore Security Rules thông qua tài khoản quản trị và tài khoản người dùng: xác nhận quyền tạo bài, like bài, xóa bài và bình luận hoạt động chuẩn xác.
+  3. Đóng gói toàn bộ module, vượt qua 368 bài kiểm tra hệ thống.
+  4. Deploy đồng bộ phiên bản `ver:1.11.19.1911` lên cả 2 môi trường Hosting.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Tiếp tục hoàn thiện các hiệu ứng visual Threads (như hiển thị hộp thoại xác nhận tùy biến thay vì `window.confirm`).
 
 ### 📌 [2026-11-19 18:50] - Siết chặt bảo mật Firestore Rules cho Status, thêm tính năng Trả lời bình luận dạng cây chuẩn Threads và Deploy Hosting
 - **Nhiệm vụ đã thực hiện**:
