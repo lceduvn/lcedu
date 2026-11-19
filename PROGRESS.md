@@ -9,28 +9,48 @@
 
 ## 1. TRẠNG THÁI HIỆN TẠI (CURRENT SYSTEM STATUS)
 - **Tình trạng dự án**:
-  1. **Nâng cấp toàn diện Trình đọc PDF, Sửa lỗi layout DOCX, Tinh chỉnh Giao diện Nền Sáng Mờ Đục & Tạo Phòng Thử Nghiệm Microsoft Office**:
-     - **Trình đọc PDF Canvas HiDPI ([src/learn/components/PdfCanvasViewer.tsx](file:///d:/Project/WebSite/LCEdu/src/learn/components/PdfCanvasViewer.tsx))**:
-       * Đổi sang giao diện nền sáng nhẹ nhàng, trong suốt mờ đục (`bg-slate-100/75 backdrop-blur-md` kết hợp `bg-white/80 backdrop-blur-md`), hiển thị được lưới caro chuyển động mờ ảo phía sau mà không gây chói hay tối tăm.
-       * **Bỏ cơ chế bấm chuyển trang đơn lẻ**: Chuyển sang cuộn lướt xuống mượt mà tự nhiên qua tất cả các trang của tài liệu PDF.
-       * **Thêm thanh bên trái hiển thị mục lục thumbnail các trang**: Cột sidebar thu nhỏ trực quan hiển thị hình ảnh thu nhỏ của từng trang (tương tự như trình đọc PDF chuẩn trên Microsoft Edge / Acrobat), cho phép bấm vào bất kỳ thumbnail nào để nhảy cuộn ngay tới trang tương ứng, tích hợp nút ẩn/hiện thanh trang linh hoạt.
-     - **Khắc phục lỗi render Word DOCX ([src/learn/components/DocumentViewer.tsx](file:///d:/Project/WebSite/LCEdu/src/learn/components/DocumentViewer.tsx))**:
-       * Gỡ bỏ các can thiệp CSS cưỡng ép tiêu cực (`line-height: 1.5 !important`, `margin-bottom: 0.5em !important`, `clear: both`) khiến văn bản bị ngắt dòng tự động bất thường hoặc phá vỡ căn chỉnh bảng biểu.
-       * Giữ nguyên vẹn 100% flow và formatting gốc từ docx-preview engine, giúp file DOCX hiển thị chuẩn xác từng dòng, tiêu đề và khối nội dung.
-     - **Thiết kế lại giao diện trang chi tiết bài học ([src/learn/LearnLessonDetailApp.tsx](file:///d:/Project/WebSite/LCEdu/src/learn/LearnLessonDetailApp.tsx))**:
-       * Loại bỏ các viền xám đậm thô cứng gây rối mắt; áp dụng phong cách kính mờ tinh tế (`bg-white/80 backdrop-blur-md`, viền mảnh `border-slate-200/90`, bo góc mềm mại 16px).
-     - **Tạo Phòng thử nghiệm riêng biệt Trình xem Microsoft Office Online ([src/learn/MicrosoftViewerLabApp.tsx](file:///d:/Project/WebSite/LCEdu/src/learn/MicrosoftViewerLabApp.tsx))**:
-       * Route trực tiếp: `/learn/ms-viewer-lab` hoặc `/ms-viewer-lab`.
-       * Cho phép người dùng tải tệp DOCX / PPTX hoặc dán URL bất kỳ để kiểm thử kết xuất bằng bộ máy chính thức của Microsoft Office Web Viewer (kèm fallback Google Docs Viewer).
-  2. **Kiểm tra sức khỏe hệ thống & Đóng gói**:
-     - `node tools/check_system_health.js`: **372/372 PASS**.
-     - `npm run build`: Hoàn tất 100% tất cả các bundle Vite.
-     - Phiên bản ứng dụng: `ver:1.11.19.1725` trong [src/config/version.ts](file:///d:/Project/WebSite/LCEdu/src/config/version.ts) & [version.json](file:///d:/Project/WebSite/LCEdu/version.json).
-     - **Lưu ý Hosting**: Firebase thông báo Hosting storage đạt ngưỡng giới hạn tài nguyên của gói Spark miễn phí (HTTP 429), mã nguồn đã được build hoàn chỉnh vào toàn bộ thư mục `assets/*-dist` và sẵn sàng deploy ngay khi dung lượng Hosting được giải phóng.
+  1. **Siết chặt Bảo mật Zero-Trust cho Status LC & Tái tạo Tính năng Threads (Nested Comments)**:
+     - **Bảo mật Firestore Security Rules ([firestore.rules](file:///d:/Project/WebSite/LCEdu/firestore.rules))**:
+       * Loại bỏ hoàn toàn lỗ hổng bảo mật thao tác trên bài viết của người khác.
+       * `create`: Bắt buộc đăng nhập (`isSignedIn()`).
+       * `update`: Chỉ tác giả bài viết (`isStatusContentAuthor`) hoặc Quản trị viên (`isCallerAdmin`) mới được sửa nội dung. Người dùng khác CHỈ được phép cập nhật các trường tương tác (`likes`, `likesCount`, `sharesCount`, `viewsCount`, `commentsCount`, `poll`) thông qua `request.resource.data.diff(resource.data).affectedKeys().hasOnly(...)`.
+       * `delete`: Tuyệt đối CHỈ tác giả bài viết hoặc Admin mới có quyền xóa bài.
+       * `comments`: Người dùng khác chỉ được like hoặc bình luận; chỉ tác giả bình luận, tác giả bài viết, hoặc Admin mới có quyền xóa bình luận.
+       * Đã deploy thành công rules lên Cloud Firestore.
+     - **Giao diện Bình luận Phân cấp (Nested Threads Comments) ([src/status/components/PostCard.tsx](file:///d:/Project/WebSite/LCEdu/src/status/components/PostCard.tsx))**:
+       * Nâng cấp `StatusComment` schema với các trường liên kết luồng: `replyToCommentId`, `replyToAuthorLcid`, `replyToAuthorName`, `parentCommentId`.
+       * Thêm nút **Trả lời** bên cạnh nút Like của từng comment.
+       * Hiển thị banner trạng thái "Đang trả lời @lcid" phía trên ô nhập liệu Nhập liệu LC kèm nút hủy ✕.
+       * Hiển thị đường chỉ dẫn luồng (Threadline `border-l-2`) thụt lề 24px kèm huy hiệu `↳ trả lời @lcid` đối với các bình luận con.
+  2. **Kiểm tra sức khỏe hệ thống & Triển khai**:
+     - `npm run check`: **368/368 PASS** (JS, TS, TSX, HTML, JSON, Rules, Config, Version).
+     - `npm run build`: Hoàn tất 100% tất cả các bundle module Vite.
+     - Deploy thành công đồng bộ lên cả 2 môi trường:
+       * Web thử nghiệm: `https://lcedu-vn.web.app` (site `lcedu-vn`).
+       * Web chính thức: `https://lceduvn.web.app` (site `lceduvn`).
+     - Phiên bản ứng dụng: `ver:1.11.19.1843` trong [src/config/version.ts](file:///d:/Project/WebSite/LCEdu/src/config/version.ts) & [version.json](file:///d:/Project/WebSite/LCEdu/version.json).
+     - Đã commit Git đầy đủ: `feat(status): secure firestore rules and add threads-style nested comment replies ver:1.11.19.1843`.
 
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-19 18:50] - Siết chặt bảo mật Firestore Rules cho Status, thêm tính năng Trả lời bình luận dạng cây chuẩn Threads và Deploy Hosting
+- **Nhiệm vụ đã thực hiện**:
+  1. **Khắc phục triệt để lỗ hổng bảo mật bài viết**:
+     - Cập nhật [firestore.rules](file:///d:/Project/WebSite/LCEdu/firestore.rules) với cơ chế phân quyền Zero-Trust: cấm người dùng lạ xóa hoặc sửa nội dung bài viết của người khác; tách bạch quyền sửa nội dung với quyền cập nhật tương tác (like, share, view, vote poll).
+     - Deploy thành công rules lên Cloud Firestore.
+  2. **Kế hoạch & Triển khai tính năng Threads**:
+     - Lập artifact [KE_HOACH_NANG_CAP_STATUS_THREADS.md](file:///c:/Users/nhatd/.gemini/antigravity/brain/969afcb9-a0a6-43fe-8fb2-48cdc3c0213c/KE_HOACH_NANG_CAP_STATUS_THREADS.md).
+     - Mở rộng kiểu dữ liệu `StatusComment` trong [src/status/types.ts](file:///d:/Project/WebSite/LCEdu/src/status/types.ts).
+     - Nâng cấp [src/status/components/PostCard.tsx](file:///d:/Project/WebSite/LCEdu/src/status/components/PostCard.tsx) với chức năng phản hồi từng bình luận, đường nối Threadline cho bình luận con và thông tin `↳ trả lời @lcid`.
+  3. **Build & Deploy**:
+     - Chạy `npm run check` (368/368 PASS).
+     - Chạy `npm run build` hoàn thành 100%.
+     - Deploy thành công lên cả `https://lcedu-vn.web.app` và `https://lceduvn.web.app`.
+     - Commit git lưu trữ phiên bản `ver:1.11.19.1843`.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Tiếp tục nâng cấp các chi tiết giao diện Threads còn lại theo kế hoạch đã duyệt (như hiệu ứng mở rộng media, tùy chọn repost bài viết trích dẫn).
 
 ### 📌 [2026-11-19 17:30] - Nâng cấp toàn diện PDF Canvas (cuộn trang + thumbnail sidebar), sửa lỗi layout DOCX, tinh chỉnh giao diện nền sáng mờ đục và tạo phòng lab Microsoft Viewer
 - **Nhiệm vụ đã thực hiện**:
