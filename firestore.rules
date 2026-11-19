@@ -24,8 +24,7 @@ service cloud.firestore {
         (('fbUid' in content) && content.fbUid == request.auth.uid) ||
         (('authorCodeId' in content) && (
           content.authorCodeId == request.auth.uid ||
-          content.authorCodeId == getCodeIdByUid(request.auth.uid) ||
-          content.authorCodeId in ['0000', 'lcedu']
+          content.authorCodeId == getCodeIdByUid(request.auth.uid)
         )) ||
         (
           ('authorCodeId' in content) &&
@@ -96,22 +95,21 @@ service cloud.firestore {
     // Comprehensive Admin & Owner Detection:
     // 1. Email whitelist (Bootstrap Super Admins / Owners)
     // 2. Custom claims: adminLevel ('owner', 'admin') or role ('admin', 'ADMIN')
-    // 3. Direct CodeID: auth.uid == '0000' (Owner root account)
-    // 4. Firestore user doc by uid: users/{request.auth.uid} has role == 'admin' or adminLevel == 'owner'
-    // 5. Firestore user doc for root account '0000': if users/0000 has matching fbUid or uid
+    // 3. Direct CodeID: auth.uid in ['0000', '0001'] (Owner / Root accounts)
+    // 4. Firestore user doc by uid: users/{request.auth.uid} has role == 'admin' or adminLevel in ['owner', 'admin']
+    // 5. Firestore user doc for root accounts '0000' & '0001': if matching fbUid or uid
+    // 6. Firestore user doc by resolved codeId: users/{getCodeIdByUid(request.auth.uid)}
     function isCallerAdmin() {
       return isSignedIn() && (
         (('email' in request.auth.token) && request.auth.token.email in ['nhatdang10.nd@gmail.com', 'lcedu.vn@gmail.com']) ||
         (('adminLevel' in request.auth.token) && request.auth.token.adminLevel in ['owner', 'admin']) ||
         (('role' in request.auth.token) && (request.auth.token.role == 'admin' || request.auth.token.role == 'ADMIN')) ||
-        request.auth.uid == '0000' ||
+        request.auth.uid in ['0000', '0001'] ||
         (
           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
           (
-            getUserDoc(request.auth.uid).role == 'admin' ||
-            getUserDoc(request.auth.uid).role == 'ADMIN' ||
-            getUserDoc(request.auth.uid).adminLevel == 'owner' ||
-            getUserDoc(request.auth.uid).adminLevel == 'admin'
+            getUserDoc(request.auth.uid).role in ['admin', 'ADMIN'] ||
+            getUserDoc(request.auth.uid).adminLevel in ['owner', 'admin']
           )
         ) ||
         (
@@ -119,6 +117,20 @@ service cloud.firestore {
           (
             (('fbUid' in getUserDoc('0000')) && getUserDoc('0000').fbUid == request.auth.uid) ||
             (('uid' in getUserDoc('0000')) && getUserDoc('0000').uid == request.auth.uid)
+          )
+        ) ||
+        (
+          exists(/databases/$(database)/documents/users/0001) &&
+          (
+            (('fbUid' in getUserDoc('0001')) && getUserDoc('0001').fbUid == request.auth.uid) ||
+            (('uid' in getUserDoc('0001')) && getUserDoc('0001').uid == request.auth.uid)
+          )
+        ) ||
+        (
+          exists(/databases/$(database)/documents/users/$(getCodeIdByUid(request.auth.uid))) &&
+          (
+            getUserDoc(getCodeIdByUid(request.auth.uid)).role in ['admin', 'ADMIN'] ||
+            getUserDoc(getCodeIdByUid(request.auth.uid)).adminLevel in ['owner', 'admin']
           )
         )
       );

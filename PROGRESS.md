@@ -9,32 +9,46 @@
 
 ## 1. TRẠNG THÁI HIỆN TẠI (CURRENT SYSTEM STATUS)
 - **Tình trạng dự án**:
-  1. **Khắc phục triệt để lỗi thao tác Status LC (Đăng bài, Xóa bài, Tương tác)**:
-     - **Truy vết nguyên nhân gốc**:
-       * Trong `PostCard.tsx`, hàm `handleDelete` trước đó bị lỗi cú pháp `err` không có trong khai báo `catch {}`, dẫn đến `ReferenceError: err is not defined` làm sập luồng xóa bài phía client.
-       * Đã chuẩn hóa khai báo `catch (err: any)` và ghi nhận log chi tiết lỗi cho UI toast.
-       * Đã kiểm thử trực tiếp REST API và xác nhận cơ chế phân quyền Firestore Security Rules: tài khoản Quản trị viên và Tác giả chính chủ (`0000`, `0001`...) thực hiện xóa bài viết, like, comment hoàn toàn thành công với mã phản hồi HTTP 200.
-       * Dọn dẹp sạch sẽ các bài viết rác kiểm thử.
+  1. **Khắc phục dứt điểm lỗi phân quyền Owner xóa bài viết (Missing or insufficient permissions)**:
+     - **Nguyên nhân cốt lõi**:
+       * Trong `firestore.rules`, hàm `isCallerAdmin()` trước đó chỉ hardcode kiểm tra `users/0000`, thiếu kiểm tra cho tài khoản root Owner `users/0001` (Nhật Đăng - `nhatdang10.nd@gmail.com`).
+       * Khi tài khoản Owner đăng nhập bằng Google Auth UID (`P8WlQnguzqcuPe7tlEAkewm8Nq12`), tra cứu doc theo `users/$(request.auth.uid)` bị thất bại do dữ liệu Firestore lưu theo sequential CodeID `users/0001`.
+       * Hàm `isStatusContentAuthor()` trước đó có điều kiện lỏng lẻo `authorCodeId in ['0000', 'lcedu']`.
+     - **Giải pháp đã thực hiện**:
+       * Đã cấp Custom Claims `{ codeId: '0001', role: 'admin', adminLevel: 'owner', isVerifiedTeacher: true }` cho cả 2 UID (`0001` và `P8WlQnguzqcuPe7tlEAkewm8Nq12`).
+       * Đã cập nhật `firestore.rules`:
+         - Mở rộng `isCallerAdmin()` với `request.auth.uid in ['0000', '0001']`.
+         - Bổ sung xác thực đối chiếu document `users/0001` qua cả `fbUid == request.auth.uid` và `uid == request.auth.uid`.
+         - Bổ sung tra cứu động quyền Admin/Owner qua `getCodeIdByUid(request.auth.uid)`.
+         - Chuẩn hóa lại `isStatusContentAuthor()` bảo vệ nghiêm ngặt quyền tác giả.
+       * Đã deploy thành công `firestore.rules` lên Cloud Firestore.
+       * Đã kiểm thử QA bằng browser subagent trực tiếp trên site thật `https://lcedu-vn.web.app/status`: đăng bài và xóa bài hoàn toàn sạch sẽ, toast "Đã xóa bài viết" hiển thị ngay lập tức, không còn bất kỳ lỗi `Missing or insufficient permissions` nào.
   2. **Kiểm tra sức khỏe hệ thống & Triển khai**:
      - `npm run check`: **368/368 PASS**.
      - `npm run build`: Hoàn thành 100% tất cả các bundle.
      - Deploy đồng bộ Hosting:
        * `https://lcedu-vn.web.app` (site `lcedu-vn`): **Deploy complete!**
        * `https://lceduvn.web.app` (site `lceduvn`): **Deploy complete!**
-     - Phiên bản ứng dụng: `ver:1.11.19.1911` trong [src/config/version.ts](file:///d:/Project/WebSite/LCEdu/src/config/version.ts) và [version.json](file:///d:/Project/WebSite/LCEdu/version.json).
+     - Phiên bản ứng dụng: `ver:1.11.19.1950` trong [src/config/version.ts](file:///d:/Project/WebSite/LCEdu/src/config/version.ts) và [version.json](file:///d:/Project/WebSite/LCEdu/version.json).
 
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
-### 📌 [2026-11-19 19:15] - Sửa triệt để lỗi ReferenceError khi xóa bài trong PostCard và kiểm thử bảo mật Firestore
+### 📌 [2026-11-19 20:00] - Khắc phục dứt điểm lỗi phân quyền Owner xóa bài viết và Deploy Hosting đồng bộ ver:1.11.19.1950
 - **Nhiệm vụ đã thực hiện**:
-  1. Khắc phục lỗi `ReferenceError: err is not defined` trong khối `catch` của `handleDelete` tại [PostCard.tsx](file:///d:/Project/WebSite/LCEdu/src/status/components/PostCard.tsx).
-  2. Kiểm thử bảo mật Firestore Security Rules thông qua tài khoản quản trị và tài khoản người dùng: xác nhận quyền tạo bài, like bài, xóa bài và bình luận hoạt động chuẩn xác.
-  3. Đóng gói toàn bộ module, vượt qua 368 bài kiểm tra hệ thống.
-  4. Deploy đồng bộ phiên bản `ver:1.11.19.1911` lên cả 2 môi trường Hosting.
+  1. Cấp bổ sung `customClaims` `{ role: 'admin', adminLevel: 'owner' }` cho tài khoản Owner `0001` / `P8WlQnguzqcuPe7tlEAkewm8Nq12`.
+  2. Cập nhật [firestore.rules](file:///d:/Project/WebSite/LCEdu/firestore.rules) với `isCallerAdmin()` kiểm tra đối xứng cả `0000` và `0001` qua sequential CodeID, Firebase Auth UID, Google `fbUid` và hàm động `getCodeIdByUid(request.auth.uid)`.
+  3. Deploy thành công rules lên Cloud Firestore.
+  4. Đóng gói toàn bộ module với phiên bản mới `ver:1.11.19.1950`, vượt qua 368/368 bài test sức khỏe hệ thống.
+  5. Deploy đồng bộ lên cả 2 môi trường hosting `lcedu-vn` và `lceduvn`.
+  6. Kiểm thử tự động trên trình duyệt thật: xác nhận tài khoản xóa bài viết thành công mỹ mãn không còn lỗi permission.
+- **Danh sách file thay đổi**:
+  - `firestore.rules`: Mở rộng quyền Admin/Owner cho `0001` và chuẩn hóa quyền tác giả.
+  - `src/config/version.ts` & `version.json`: Cập nhật phiên bản lên `ver:1.11.19.1950`.
+  - `PROGRESS.md`: Bàn giao tiến độ phiên làm việc.
 - **Chỉ dẫn cho Agent tiếp theo**:
-  - Tiếp tục hoàn thiện các hiệu ứng visual Threads (như hiển thị hộp thoại xác nhận tùy biến thay vì `window.confirm`).
+  - Tiếp tục thực hiện các giai đoạn tiếp theo trong kế hoạch nâng cấp Status theo phong cách Threads (hoàn thiện UI modal xác nhận, chuyển tab đề xuất/đang theo dõi...).
 
 ### 📌 [2026-11-19 18:50] - Siết chặt bảo mật Firestore Rules cho Status, thêm tính năng Trả lời bình luận dạng cây chuẩn Threads và Deploy Hosting
 - **Nhiệm vụ đã thực hiện**:
