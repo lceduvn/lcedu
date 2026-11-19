@@ -1206,7 +1206,7 @@ QUY TẮC BẮT BUỘC:
     setIsSaving(true);
     try {
       const quiz: LCQuiz = {
-        id: initialQuiz?.id || `quiz-lc-${Date.now()}`,
+        id: initialQuiz?.id || quizRealtimeService.generateShortQuizId(),
         title: title.trim(),
         description: description.trim(),
         subject,
@@ -1256,7 +1256,7 @@ QUY TẮC BẮT BUỘC:
   }, [questions]);
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900 text-slate-100 flex flex-col font-sans select-none overflow-hidden h-screen max-h-screen">
+    <div className="fixed top-[54px] inset-x-0 bottom-0 z-40 bg-slate-900 text-slate-100 flex flex-col font-sans select-none overflow-hidden h-[calc(100vh-54px)] max-h-[calc(100vh-54px)]">
       {/* ẨN INPUT FILES */}
       <input
         ref={docxInputRef}

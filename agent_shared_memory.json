@@ -1,0 +1,8 @@
+{
+  "description": "Shared memory configuration for agents (Antigravity, Codex, Claude Code, etc.). Allows tools to store and retrieve common state.",
+  "memory": {},
+  "tools": {
+    "shared": []
+  },
+  "lastUpdated": "2026-11-16T21:46:35+07:00"
+}

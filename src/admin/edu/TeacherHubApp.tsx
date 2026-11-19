@@ -57,6 +57,23 @@ export const TeacherHubApp: React.FC = () => {
 
   const teacherTools = [
     {
+      id: 'teacher-learn',
+      title: 'Biên Soạn Tài Liệu & Bài Giảng Trực Tuyến',
+      badge: 'Bố cục Docx & AI Studio',
+      badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      desc: 'Soạn thảo bài học trực quan dạng trang giấy Word A4, hỗ trợ hình ảnh, video, âm thanh, bảng biểu, công thức LaTeX, vẽ hình đồ thị LaTeX/SVG và AI chuyển đổi từ tệp Word (.docx), PowerPoint (.pptx), PDF.',
+      icon: BookOpen,
+      iconBg: 'bg-emerald-500/10 text-emerald-600',
+      actionText: 'Mở Studio Bài Giảng',
+      actionUrl: '/teacher/learn',
+      features: [
+        'Trình soạn thảo trực quan dạng trang giấy A4 Word (WYSIWYG)',
+        'Vẽ đồ thị hàm số và sơ đồ hình học bằng mã LaTeX / SVG trực tiếp',
+        'Trợ lý AI bóc tách bài học từ tệp Word (.docx), PowerPoint (.pptx) và PDF',
+        'Tích hợp đa phương tiện (Video YouTube/MP4, Audio bài giảng, Bảng biểu)',
+      ],
+    },
+    {
       id: 'teacher-quiz',
       title: 'Đấu Trí Trực Tiếp (Quiz LC)',
       badge: 'Gamified tương tác',
@@ -208,9 +225,9 @@ export const TeacherHubApp: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 pb-16">
+    <div className="h-full w-full bg-slate-50 text-slate-800 flex flex-col overflow-hidden min-h-0">
       {/* Header Banner */}
-      <div className="bg-white border-b border-slate-200">
+      <div className="shrink-0 bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 py-8 md:px-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2">
@@ -261,11 +278,11 @@ export const TeacherHubApp: React.FC = () => {
 
               {isAdmin && (
                 <a
-                  href="/admin/edu"
+                  href="/admin/exam"
                   className="px-3.5 py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-extrabold text-xs rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-xs"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Admin Edu</span>
+                  <span>Duyệt Đề Thi</span>
                 </a>
               )}
             </div>
@@ -273,9 +290,10 @@ export const TeacherHubApp: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Tools Container */}
-      <div className="max-w-7xl mx-auto px-4 py-8 md:px-8 space-y-8">
-        {/* Verification Alert if not teacher/admin */}
+      {/* Main Tools Container - Scrollable */}
+      <div className="flex-1 min-h-0 w-full overflow-y-auto px-4 py-8 md:px-8">
+        <div className="max-w-7xl mx-auto space-y-8 pb-20">
+          {/* Verification Alert if not teacher/admin */}
         {!isTeacher && (
           <div className="bg-amber-50 border border-amber-200 rounded-3xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
@@ -390,6 +408,7 @@ export const TeacherHubApp: React.FC = () => {
               Khám phá lớp học
             </a>
           </div>
+        </div>
         </div>
       </div>
 

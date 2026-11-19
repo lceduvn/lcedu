@@ -34,7 +34,9 @@ if (!admin.apps.length) {
 
 const ALLOWED_ORIGINS = [
     "https://lcedu-vn.web.app",
+    "https://lceduvn.web.app",
     "https://lcedu-vn.firebaseapp.com",
+    "https://lceduvn.firebaseapp.com",
     "https://nd-site.github.io",
     "http://localhost",
     "http://127.0.0.1",
@@ -1498,12 +1500,51 @@ exports.verifyEmail = onRequest(
                 success: false,
                 error: {
                     code: err.code || "INVALID_REQUEST",
-                    message: err.message || "KhĂ´ng thá»ƒ xĂ¡c thá»±c email",
+                    message: err.message || "Không thể xác thực email",
                 },
             });
         }
     }
 );
+
+/**
+ * Endpoint sinh ảnh xem trước OG Banner Vector cho link mạng xã hội
+ * URL: /api/og hoặc https://<region>-<project>.cloudfunctions.net/ogBanner
+ * Query params: type, title, code, codeLabel, subInfo, url
+ */
+const { generateOgSvg } = require("./ogBannerService");
+
+exports.ogBanner = onRequest(
+    {
+        cors: true,
+        maxInstances: 10,
+        memory: "256MiB",
+        timeoutSeconds: 15,
+    },
+    async (req, res) => {
+        try {
+            setCORSHeaders(req, res);
+            const { type, title, code, codeLabel, subInfo, url } = req.query;
+
+            const svg = await generateOgSvg({
+                type: type || "home",
+                title: title || "LC Edu - Khảo Thí & Ôn Luyện",
+                code: code || "",
+                codeLabel: codeLabel || "",
+                subInfo: subInfo || "",
+                url: url || "https://lcedu-vn.web.app",
+            });
+
+            res.set("Content-Type", "image/svg+xml; charset=utf-8");
+            res.set("Cache-Control", "public, max-age=86400, s-maxage=86400, stale-while-revalidate=3600");
+            res.status(200).send(svg);
+        } catch (err) {
+            console.error("Lỗi tạo ảnh ogBanner:", err);
+            res.status(500).send("<svg><text>Error generating banner</text></svg>");
+        }
+    }
+);
+
 
 
 

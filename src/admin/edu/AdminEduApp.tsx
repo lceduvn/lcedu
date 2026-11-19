@@ -605,6 +605,7 @@ export const AdminEduApp: React.FC = () => {
     try {
       addToast('Đang xóa đề thi...', false, 'info');
       await deleteQuizFromFirestore(id);
+      setQuizzes((prev) => prev.filter((q) => q.id !== id && q.id?.toUpperCase() !== id.toUpperCase()));
       addToast(`Đã xóa đề thi mã "${id}" thành công.`);
     } catch (err: any) {
       addToast('Lỗi xóa đề: ' + (err?.message || err), true);
@@ -751,14 +752,12 @@ export const AdminEduApp: React.FC = () => {
   }, [questions, structPoints]);
 
   const handleOpenNDAI = () => {
-    if (typeof (window as any).EduAI_Assistant?.toggle === 'function') {
-      (window as any).EduAI_Assistant.toggle();
-    } else if (typeof (window as any).NDAI_Assistant?.toggle === 'function') {
-      (window as any).NDAI_Assistant.toggle();
-    } else if (typeof (window as any).ndAI_open === 'function') {
-      (window as any).ndAI_open();
+    if (typeof (window as any).LCAI_Assistant?.toggle === 'function') {
+      (window as any).LCAI_Assistant.toggle();
+    } else if (typeof (window as any).lcai_open === 'function') {
+      (window as any).lcai_open();
     } else {
-      addToast('Đang kết nối trợ lý học tập NDAI...', false, 'info');
+      addToast('Đang kết nối trợ lý học tập LCAI...', false, 'info');
     }
   };
 

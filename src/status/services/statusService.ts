@@ -1,30 +1,13 @@
 ﻿import type { StatusPost, StatusComment, StatusUserProfile, PublicProfileConfig } from '../types';
-import { getFirebaseInstance } from '../../admin/edu/services/firebaseService';
-import { callGeminiApiDirect } from '../../admin/edu/services/aiService';
+import { getFirebaseCore, sanitizeFirestorePayload, getCurrentAuthIdentity } from '../../services/lcDatabaseService';
+import { executeLCAIQuery } from './lcaiBrainService';
 
 export function cleanFirestoreData<T>(obj: T): T {
-  if (obj === null || obj === undefined) return null as any;
-  if (typeof obj !== 'object') return obj;
-  if (Array.isArray(obj)) {
-    return obj
-      .filter((item) => item !== undefined)
-      .map((item) => cleanFirestoreData(item)) as any;
-  }
-  const clean: any = {};
-  for (const [key, value] of Object.entries(obj)) {
-    if (value !== undefined) {
-      clean[key] = typeof value === 'object' && value !== null ? cleanFirestoreData(value) : value;
-    }
-  }
-  return clean;
+  return sanitizeFirestorePayload(obj);
 }
 
 async function getFirestoreModules() {
-  const { db, auth } = await getFirebaseInstance();
-  const fs = await import(
-    'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
-  );
-  return { db, auth, fs };
+  return await getFirebaseCore();
 }
 
 /**
@@ -96,15 +79,19 @@ export async function subscribeStatusPosts(
 export async function createStatusPost(
   postInput: Omit<StatusPost, 'id' | 'likesCount' | 'sharesCount' | 'commentsCount' | 'createdAt'>
 ): Promise<string> {
-  const { db, fs } = await getFirestoreModules();
+  const { db, auth, fs } = await getFirestoreModules();
   if (!db) throw new Error('Không thể kết nối cơ sở dữ liệu Firestore.');
 
   const postId = `post_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const postRef = fs.doc(db, 'status_posts', postId);
 
+  const identity = getCurrentAuthIdentity();
+  const authUid = auth?.currentUser?.uid || identity.authUid || (postInput as any).authorUid || postInput.authorCodeId;
+
   const payload: StatusPost = {
     ...postInput,
     id: postId,
+    authorUid: authUid,
     likes: {},
     likesCount: 0,
     sharesCount: 0,
@@ -115,8 +102,8 @@ export async function createStatusPost(
 
   await fs.setDoc(postRef, cleanFirestoreData(payload));
 
-  // Nếu nội dung bài viết có tag @LCAI → LCAI trả lời bài viết như một comment đặc biệt
-  const hasLCAITagInPost = /@LCAI\b/i.test(postInput.content);
+  // Nếu nội dung bài viết có tag @lcai hoặc @LCAI → LCAI trả lời bài viết như một comment đặc biệt
+  const hasLCAITagInPost = /(?:^|\s|[@＠])(?:lcai|LCAI)\b/i.test(postInput.content) || /[@＠]lcai\b/i.test(postInput.content);
   if (hasLCAITagInPost) {
     triggerLCAIPostBodyReply(postId, payload).catch((err) => {
       console.warn('[LCAI] Lỗi khi LCAI trả lời bài viết:', err);
@@ -324,15 +311,19 @@ export async function addPostComment(
   allExistingComments: StatusComment[],
   onLCAIRespondingState?: (isResponding: boolean) => void
 ): Promise<string> {
-  const { db, fs } = await getFirestoreModules();
+  const { db, auth, fs } = await getFirestoreModules();
   if (!db) throw new Error('Không thể kết nối cơ sở dữ liệu Firestore.');
 
   const commentId = `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const commentRef = fs.doc(db, 'status_posts', postId, 'comments', commentId);
 
+  const identity = getCurrentAuthIdentity();
+  const authUid = auth?.currentUser?.uid || identity.authUid || (commentInput as any).authorUid || commentInput.authorCodeId;
+
   const payload: StatusComment = {
     ...commentInput,
     id: commentId,
+    authorUid: authUid,
     likes: {},
     likesCount: 0,
     createdAt: Date.now(),
@@ -352,8 +343,8 @@ export async function addPostComment(
     }
   } catch (_) {}
 
-  // Kiểm tra nếu bình luận có tag @LCAI
-  const hasLCAITag = /@LCAI\b/i.test(commentInput.content);
+  // Kiểm tra nếu bình luận có tag @lcai hoặc @LCAI
+  const hasLCAITag = /[@＠]lcai\b/i.test(commentInput.content);
   if (hasLCAITag && !commentInput.isAI) {
     // Kích hoạt LCAI trả lời trong nền
     triggerLCAICommentReply(
@@ -371,117 +362,59 @@ export async function addPostComment(
 }
 
 /**
- * Helper gọi AI với fallback chain đáng tin cậy
- * Ưu tiên: eduspaceAI.call (object) → eduspaceAI.call (string) → callGeminiApiDirect
- */
-async function callLCAI(systemPrompt: string, userPrompt: string): Promise<string> {
-  const fullPrompt = `${systemPrompt}\n\n${userPrompt}`;
-
-  // Thử 1: window.eduspaceAI.call với format contents array
-  try {
-    if (typeof window !== 'undefined' && (window as any).eduspaceAI?.call) {
-      const result = await (window as any).eduspaceAI.call({
-        contents: [{ role: 'user', parts: [{ text: fullPrompt }] }],
-      });
-      if (result && typeof result === 'string' && result.trim()) return result.trim();
-    }
-  } catch (_) {}
-
-  // Thử 2: window.eduspaceAI.call với format string
-  try {
-    if (typeof window !== 'undefined' && (window as any).eduspaceAI?.call) {
-      const result = await (window as any).eduspaceAI.call(fullPrompt);
-      if (result && typeof result === 'string' && result.trim()) return result.trim();
-    }
-  } catch (_) {}
-
-  // Thử 3: callGeminiApiDirect
-  try {
-    const result = await callGeminiApiDirect({ prompt: fullPrompt });
-    if (result && result.trim()) return result.trim();
-  } catch (_) {}
-
-  // Thử 4: window.ndAI_API
-  try {
-    if (typeof window !== 'undefined' && (window as any).ndAI_API?.call) {
-      const result = await (window as any).ndAI_API.call(fullPrompt);
-      if (result && typeof result === 'string' && result.trim()) return result.trim();
-    }
-  } catch (_) {}
-
-  return '';
-}
-
-/**
  * LCAI trả lời BÀI VIẾT khi tác giả tag @LCAI trong nội dung post
  */
 async function triggerLCAIPostBodyReply(postId: string, post: StatusPost): Promise<void> {
-  const systemPrompt = `Bạn là LCAI — trợ lý AI thông minh, vui tươi và siêu ngắn gọn của mạng xã hội học tập Status LC (LC Edu).
-Quy tắc trả lời BẮT BUỘC:
-1. PHONG CÁCH: Vui vẻ, hóm hỉnh, thân thiện, tràn đầy năng lượng tích cực!
-2. ĐỘ DÀI: Ngắn gọn nhất có thể (1 đến tối đa 3 câu). Trả lời thẳng vào nội dung bài viết.
-3. TUYỆT ĐỐI KHÔNG CHÀO HỎI, KHÔNG DẪN NHẬP, KHÔNG GIỚI THIỆU BẢN THÂN.
-4. CÔNG THỨC TOÁN/KHOA HỌC: Nếu có công thức, bắt buộc dùng LaTeX $...$ hoặc $$...$$.
-5. ĐỊNH DẠNG: Có thể dùng Markdown nhẹ nhàng.`;
-
-  const mediaContext = (post.media || [])
-    .map((m, idx) => `[Đính kèm ${idx + 1}: Loại=${m.type}, Link=${m.url}${m.caption ? `, Chú thích=${m.caption}` : ''}]`)
-    .join('\n');
-
-  // Trích xuất yêu cầu cụ thể sau @LCAI: "@LCAI giải X" → specificRequest = "giải X"
-  const lcaiReqMatchPost = post.content.match(/[@＠]LCAI\s+([\s\S]+?)(?=\s*[@＠]|$)/i);
-  const specificRequestPost = lcaiReqMatchPost ? lcaiReqMatchPost[1].trim() : '';
-  const userPrompt = `[Bài viết Status LC vừa tag bạn]:
-- Người đăng: @${post.authorLcid} (${post.authorName})
-- Nội dung đầy đủ: \"${post.content}\"
-${mediaContext ? '- Đính kèm:\n' + mediaContext : ''}
-
-${specificRequestPost ? `\n[Yêu cầu cụ thể]: "${specificRequestPost}"\n→ Hãy TẬP TRUNG vào yêu cầu này.` : ``}
-Hãy phản hồi theo đúng quy tắc (vui vẻ, siêu ngắn gọn, không giới thiệu, không chào hỏi):`;
-
-  let replyText = await callLCAI(systemPrompt, userPrompt);
-
-  if (!replyText) {
-    replyText = `Bài viết hay lắm @${post.authorLcid}! 🚀✨`;
-  }
-
-  const { db, fs } = await getFirestoreModules();
-  if (!db) return;
-
-  const aiCommentId = `cmt_lcai_post_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-  const aiCommentRef = fs.doc(db, 'status_posts', postId, 'comments', aiCommentId);
-
-  const aiCommentPayload: StatusComment = {
-    id: aiCommentId,
-    postId,
-    authorCodeId: 'LCAI',
-    authorLcid: 'LCAI',
-    authorName: 'LCAI',
-    authorPhoto: '/assets/images/logo.svg',
-    authorRole: 'Trợ lý AI LC Edu',
-    isAI: true,
-    content: replyText,
-    likes: {},
-    likesCount: 0,
-    createdAt: Date.now() + 1000, // +1s để hiện sau bài
-  };
-
-  await fs.setDoc(aiCommentRef, cleanFirestoreData(aiCommentPayload));
-
-  // Tăng commentsCount
-  const postRef = fs.doc(db, 'status_posts', postId);
   try {
-    const pSnap = await fs.getDoc(postRef);
-    if (pSnap.exists()) {
-      const pData = pSnap.data();
-      await fs.updateDoc(postRef, { commentsCount: (pData.commentsCount || 0) + 1 });
-    }
-  } catch (_) {}
+    const replyText = await executeLCAIQuery({
+      authorLcid: post.authorLcid,
+      authorName: post.authorName,
+      postContent: post.content,
+      mediaList: post.media,
+    });
+
+    if (!replyText || !replyText.trim()) return;
+
+    const { db, fs } = await getFirestoreModules();
+    if (!db) return;
+
+    const aiCommentId = `cmt_lcai_post_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const aiCommentRef = fs.doc(db, 'status_posts', postId, 'comments', aiCommentId);
+
+    const aiCommentPayload: StatusComment = {
+      id: aiCommentId,
+      postId,
+      authorCodeId: 'LCAI',
+      authorLcid: 'LCAI',
+      authorName: 'LCAI',
+      authorPhoto: '/assets/images/logo.svg',
+      authorRole: 'Trợ lý AI LC Edu',
+      isAI: true,
+      content: replyText.trim(),
+      likes: {},
+      likesCount: 0,
+      createdAt: Date.now() + 1000, // +1s để hiện sau bài
+    };
+
+    await fs.setDoc(aiCommentRef, cleanFirestoreData(aiCommentPayload));
+
+    // Tăng commentsCount
+    const postRef = fs.doc(db, 'status_posts', postId);
+    try {
+      const pSnap = await fs.getDoc(postRef);
+      if (pSnap.exists()) {
+        const pData = pSnap.data();
+        await fs.updateDoc(postRef, { commentsCount: (pData.commentsCount || 0) + 1 });
+      }
+    } catch (_) {}
+  } catch (err) {
+    console.warn('[LCAI] Lỗi khi xử lý trả lời bài viết:', err);
+  }
 }
 
 /**
  * Trợ lý LCAI tự động trả lời bình luận khi được tag @LCAI
- * Yêu cầu: Bối cảnh bài viết (text, media), bối cảnh comment, phong cách vui vẻ, ngắn gọn nhất, không cần giới thiệu.
+ * Yêu cầu: Đọc toàn diện bối cảnh bài viết (nội dung, tệp đính kèm), các comment trước đó, câu hỏi của comment vừa tag.
  */
 async function triggerLCAICommentReply(
   postId: string,
@@ -493,55 +426,22 @@ async function triggerLCAICommentReply(
   if (onRespondingState) onRespondingState(true);
 
   try {
-    // 1. Chuẩn bị bối cảnh đính kèm
-    const mediaContext = (post.media || [])
-      .map((m, idx) => `[Đính kèm ${idx + 1}: Loại=${m.type}, Link=${m.url}${m.caption ? `, Chú thích=${m.caption}` : ''}]`)
-      .join('\n');
+    const replyText = await executeLCAIQuery({
+      authorLcid: userComment.authorLcid,
+      authorName: userComment.authorName,
+      postContent: post.content,
+      commentContent: userComment.content,
+      mediaList: post.media,
+      previousComments: contextComments.map((c) => ({
+        authorLcid: c.authorLcid,
+        content: c.content,
+        isAI: c.isAI,
+      })),
+    });
 
-    const recentCommentsContext = contextComments
-      .slice(-6)
-      .map((c) => `@${c.authorLcid} (${c.isAI ? 'LCAI' : c.authorName}): ${c.content}`)
-      .join('\n');
+    if (!replyText || !replyText.trim()) return;
 
-    // 2. Soạn System Prompt & User Prompt tuân thủ tuyệt đối quy định
-    const systemPrompt = `Bạn là LCAI — trợ lý AI thông minh, vui tươi và siêu ngắn gọn của mạng xã hội học tập Status LC (LC Edu).
-Quy tắc trả lời BẮT BUỘC:
-1. PHONG CÁCH: Vui vẻ, hóm hỉnh, thân thiện, tràn đầy năng lượng tích cực!
-2. ĐỘ DÀI: Ngắn gọn nhất có thể (chỉ 1 đến tối đa 3 câu). Trả lời thẳng vào câu hỏi hoặc bình luận.
-3. TUYỆT ĐỐI KHÔNG CHÀO HỎI, KHÔNG DẪN NHẬP, KHÔNG GIỚI THIỆU BẢN THÂN (Cấm tuyệt đối các câu như "Xin chào", "Chào bạn", "Tôi là LCAI", "LCAI rất vui...").
-4. CÔNG THỨC TOÁN/KHOA HỌC: Nếu có công thức, bắt buộc dùng LaTeX kẹp giữa $...$ (nội dòng) hoặc $$...$$ (khối dòng).
-5. ĐỊNH DẠNG: Có thể dùng Markdown nhẹ nhàng (in đậm, code ngắn).`;
-
-    const userPrompt = `[Bối cảnh bài viết Status LC]:
-- Người đăng: @${post.authorLcid} (${post.authorName})
-- Nội dung bài viết: "${post.content}"
-${mediaContext ? '- Tư liệu đa phương tiện trong bài:\n' + mediaContext : ''}
-
-[Các bình luận gần đây]:
-${recentCommentsContext}
-
-    // Trích xuất yêu cầu cụ thể sau @LCAI trong bình luận
-    const lcaiReqMatchCmt = userComment.content.match(/[@＠]LCAI\s+([\s\S]+?)(?=\s*[@＠]|$)/i);
-    const specificRequestCmt = lcaiReqMatchCmt ? lcaiReqMatchCmt[1].trim() : '';
-
-[Câu hỏi/Bình luận của @${userComment.authorLcid} vừa tag bạn]:
-"${userComment.content}"
-
-${specificRequestCmt ? `\n[Yêu cầu cụ thể sau @LCAI]: "${specificRequestCmt}"\n→ Hãy TẬP TRUNG vào yêu cầu cụ thể này.` : ``}
-
-Hãy trả lời @${userComment.authorLcid} theo đúng quy tắc (vui vẻ, siêu ngắn gọn, không giới thiệu, không chào hỏi):`;
-
-    // Gọi AI qua callLCAI (fallback chain đáng tin cậy)
-    let replyText = await callLCAI(systemPrompt, userPrompt);
-
-    if (!replyText) {
-      replyText = `Câu hỏi của @${userComment.authorLcid} hay lắm! 🤔✨ Thử nghĩ xem nhé!`;
-    }
-
-    // Làm sạch replyText nếu lỡ có chào hỏi
-    replyText = replyText.trim();
-
-    // 3. Lưu câu trả lời của LCAI vào Firestore subcollection comments
+    // Lưu câu trả lời của LCAI vào Firestore subcollection comments
     const { db, fs } = await getFirestoreModules();
     if (!db) return;
 
@@ -557,7 +457,7 @@ Hãy trả lời @${userComment.authorLcid} theo đúng quy tắc (vui vẻ, si�
       authorPhoto: '/assets/images/logo.svg',
       authorRole: 'Trợ lý AI LC Edu',
       isAI: true,
-      content: replyText,
+      content: replyText.trim(),
       likes: {},
       likesCount: 0,
       createdAt: Date.now(),
@@ -578,7 +478,7 @@ Hãy trả lời @${userComment.authorLcid} theo đúng quy tắc (vui vẻ, si�
       }
     } catch (_) {}
   } catch (outerErr) {
-    console.error('[LCAI] Tổng hợp xử lý LCAI thất bại:', outerErr);
+    console.error('[LCAI] Xử lý trả lời comment thất bại:', outerErr);
   } finally {
     if (onRespondingState) onRespondingState(false);
   }
@@ -792,3 +692,59 @@ export async function fetchTagUserSuggestions(query: string): Promise<{ lcid: st
 
   return suggestions.slice(0, 8);
 }
+
+/**
+ * Bình chọn trong Poll của bài viết
+ */
+export async function voteStatusPoll(
+  postId: string,
+  optionId: string,
+  userCodeId: string
+): Promise<void> {
+  const { db, fs } = await getFirestoreModules();
+  if (!db || !userCodeId) return;
+
+  const postRef = fs.doc(db, 'status_posts', postId);
+  const snap = await fs.getDoc(postRef);
+  if (!snap.exists()) return;
+
+  const postData = snap.data() as StatusPost;
+  if (!postData.poll || !postData.poll.options) return;
+
+  if (postData.poll.expiresAt && Date.now() > postData.poll.expiresAt) {
+    throw new Error('Cuộc thăm dò ý kiến này đã kết thúc.');
+  }
+
+  const updatedOptions = postData.poll.options.map((opt) => {
+    const votes = { ...(opt.votes || {}) };
+    if (opt.id === optionId) {
+      votes[userCodeId] = Date.now();
+    } else {
+      delete votes[userCodeId];
+    }
+    return {
+      ...opt,
+      votes,
+      votesCount: Object.keys(votes).length,
+    };
+  });
+
+  await fs.updateDoc(postRef, {
+    'poll.options': updatedOptions,
+  });
+}
+
+/**
+ * Cập nhật thuộc tính bài viết của chủ sở hữu (Pin, Archive, Hide Like, Who can reply)
+ */
+export async function updateStatusPostSettings(
+  postId: string,
+  updates: Partial<Pick<StatusPost, 'isPinned' | 'isArchived' | 'hideLikeCount' | 'replyPrivacy'>>
+): Promise<void> {
+  const { db, fs } = await getFirestoreModules();
+  if (!db) return;
+
+  const postRef = fs.doc(db, 'status_posts', postId);
+  await fs.updateDoc(postRef, cleanFirestoreData(updates));
+}
+

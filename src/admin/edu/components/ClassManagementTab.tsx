@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import {
   Users,
   BookOpen,
+  BookMarked,
+  GraduationCap,
   Plus,
   Trash2,
   Edit,
@@ -31,9 +33,14 @@ import {
   fetchSubmissionsByExam,
   lookupUserByNdid,
   computeCheatSuspicionAnalysis,
+  subscribeLiveExamProgress,
 } from '../services/firebaseService';
 import { StudentTelemetryModal } from './modals/StudentTelemetryModal';
 import type { AdminUser, ClassGroupRecord, QuizRecord, StudentSubmissionRecord } from '../types';
+import type { LearnLesson } from '../../../learn/types';
+import type { LCQuiz } from './quiz/types';
+import { fetchLearnLessons } from '../../../learn/services/learnService';
+import { quizRealtimeService } from './quiz/quizRealtimeService';
 
 interface ClassManagementTabProps {
   user: AdminUser | null;
@@ -41,6 +48,14 @@ interface ClassManagementTabProps {
   isTeacherView?: boolean;
   onToast: (msg: string, isError?: boolean) => void;
 }
+
+const getMonitorTimestamp = (value: any): number => {
+  if (!value) return 0;
+  if (typeof value.toMillis === 'function') return value.toMillis();
+  if (typeof value.seconds === 'number') return value.seconds * 1000;
+  const parsed = typeof value === 'number' ? value : Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
 
 export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
   user,
@@ -51,6 +66,10 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
   const [classes, setClasses] = useState<ClassGroupRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedClass, setSelectedClass] = useState<ClassGroupRecord | null>(null);
+  const [availableLessons, setAvailableLessons] = useState<LearnLesson[]>([]);
+  const [availableQuizzes, setAvailableQuizzes] = useState<LCQuiz[]>([]);
+  const [selectedLessonToAssign, setSelectedLessonToAssign] = useState('');
+  const [selectedQuizToAssign, setSelectedQuizToAssign] = useState('');
 
   // Student portal tabs: 'my_classes' | 'find_classes'
   const [studentTab, setStudentTab] = useState<'my_classes' | 'find_classes'>('my_classes');
@@ -88,6 +107,15 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
   const [selectedExamForRank, setSelectedExamForRank] = useState<string>('');
   const [submissions, setSubmissions] = useState<StudentSubmissionRecord[]>([]);
   const [loadingSubmissions, setLoadingSubmissions] = useState(false);
+  const [liveExamSessions, setLiveExamSessions] = useState<any[]>([]);
+  const [monitorMode, setMonitorMode] = useState<'realtime' | 'submitted'>('realtime');
+  const [monitorNow, setMonitorNow] = useState(Date.now());
+
+  useEffect(() => {
+    if (monitorMode !== 'realtime' || !selectedExamForRank) return;
+    const timer = window.setInterval(() => setMonitorNow(Date.now()), 5000);
+    return () => window.clearInterval(timer);
+  }, [monitorMode, selectedExamForRank]);
 
   // Weak questions analysis & cheat detection
   const [analyzingResults, setAnalyzingResults] = useState(false);
@@ -157,6 +185,8 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
           ...activeClass,
           studentNdids: Array.isArray(activeClass.studentNdids) ? activeClass.studentNdids : [],
           assignedExamIds: Array.isArray(activeClass.assignedExamIds) ? activeClass.assignedExamIds : [],
+          assignedLessonIds: Array.isArray(activeClass.assignedLessonIds) ? activeClass.assignedLessonIds : [],
+          assignedQuizIds: Array.isArray(activeClass.assignedQuizIds) ? activeClass.assignedQuizIds : [],
         });
       } else {
         setSelectedClass(null);
@@ -173,13 +203,32 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
     loadClasses();
   }, [user?.ndid, isTeacherView]);
 
-  // Load submissions when an exam is selected in the leaderboard view
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    Promise.all([fetchLearnLessons(), quizRealtimeService.fetchQuizzes(user.codeId || user.uid)])
+      .then(([lessons, quizList]) => {
+        if (!active) return;
+        const myCodeId = user.codeId || user.uid;
+        setAvailableLessons(lessons.filter((lesson) => !lesson.isHidden && (lesson.isPublic || lesson.authorCodeId === myCodeId)));
+        setAvailableQuizzes(quizList.filter((quiz) => !quiz.isDraft && quiz.status !== 'draft'));
+      })
+      .catch((error) => console.warn('Không thể tải thư viện bài học/quiz:', error));
+    return () => { active = false; };
+  }, [user?.codeId, user?.uid]);
+
+  // Load submissions and listen to live realtime proctoring
   useEffect(() => {
     if (!selectedExamForRank) {
       setSubmissions([]);
+      setLiveExamSessions([]);
       setAiAnalysisResult(null);
       return;
     }
+
+    let unsubLive: (() => void) | null = null;
+    let cancelled = false;
+
     const loadRank = async () => {
       setLoadingSubmissions(true);
       setAiAnalysisResult(null);
@@ -190,14 +239,33 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
           selectedClass && selectedClass.studentNdids.length > 0
             ? subs.filter((s) => selectedClass.studentNdids.includes(s.studentNdid))
             : subs;
-        setSubmissions(classSubs);
+        if (!cancelled) setSubmissions(classSubs);
       } catch (err) {
         console.error(err);
       } finally {
-        setLoadingSubmissions(false);
+        if (!cancelled) setLoadingSubmissions(false);
       }
     };
+
     loadRank();
+
+    // Lắng nghe trạng thái trực tiếp của các thí sinh đang thi theo thời gian thực
+    subscribeLiveExamProgress(selectedExamForRank, (liveList) => {
+      if (cancelled) return;
+      const filtered =
+        selectedClass && selectedClass.studentNdids.length > 0
+          ? liveList.filter((s) => selectedClass.studentNdids.includes(s.studentNdid))
+          : liveList;
+      setLiveExamSessions(filtered);
+    }).then((unsub) => {
+      if (cancelled) unsub();
+      else unsubLive = unsub;
+    });
+
+    return () => {
+      cancelled = true;
+      if (unsubLive) unsubLive();
+    };
   }, [selectedExamForRank, selectedClass]);
 
   const handleSaveClass = async (e: React.FormEvent) => {
@@ -227,6 +295,8 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
         visibility: classVisibility,
         studentNdids: editingClassId && selectedClass ? selectedClass.studentNdids : [],
         assignedExamIds: editingClassId && selectedClass ? selectedClass.assignedExamIds : [],
+        assignedLessonIds: editingClassId && selectedClass ? (selectedClass.assignedLessonIds || []) : [],
+        assignedQuizIds: editingClassId && selectedClass ? (selectedClass.assignedQuizIds || []) : [],
       };
 
       const savedId = await saveClassGroup(payload, targetId);
@@ -370,6 +440,48 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
     } catch (err: any) {
       onToast('Lỗi: ' + (err.message || err), true);
     }
+  };
+
+  const handleAssignLesson = async () => {
+    if (!selectedClass || !selectedLessonToAssign) return;
+    const ids = [...(selectedClass.assignedLessonIds || []), selectedLessonToAssign];
+    try {
+      await saveClassGroup({ assignedLessonIds: ids }, selectedClass.id);
+      setSelectedClass({ ...selectedClass, assignedLessonIds: ids });
+      setSelectedLessonToAssign('');
+      onToast('Đã giao bài học cho lớp.');
+    } catch (error: any) { onToast('Lỗi giao bài học: ' + (error.message || error), true); }
+  };
+
+  const handleUnassignLesson = async (lessonId: string) => {
+    if (!selectedClass) return;
+    const ids = (selectedClass.assignedLessonIds || []).filter((id) => id !== lessonId);
+    try {
+      await saveClassGroup({ assignedLessonIds: ids }, selectedClass.id);
+      setSelectedClass({ ...selectedClass, assignedLessonIds: ids });
+      onToast('Đã thu hồi bài học khỏi lớp.');
+    } catch (error: any) { onToast('Lỗi thu hồi bài học: ' + (error.message || error), true); }
+  };
+
+  const handleAssignQuiz = async () => {
+    if (!selectedClass || !selectedQuizToAssign) return;
+    const ids = [...(selectedClass.assignedQuizIds || []), selectedQuizToAssign];
+    try {
+      await saveClassGroup({ assignedQuizIds: ids }, selectedClass.id);
+      setSelectedClass({ ...selectedClass, assignedQuizIds: ids });
+      setSelectedQuizToAssign('');
+      onToast('Đã giao Quiz LC cho lớp.');
+    } catch (error: any) { onToast('Lỗi giao Quiz: ' + (error.message || error), true); }
+  };
+
+  const handleUnassignQuiz = async (quizId: string) => {
+    if (!selectedClass) return;
+    const ids = (selectedClass.assignedQuizIds || []).filter((id) => id !== quizId);
+    try {
+      await saveClassGroup({ assignedQuizIds: ids }, selectedClass.id);
+      setSelectedClass({ ...selectedClass, assignedQuizIds: ids });
+      onToast('Đã thu hồi Quiz LC khỏi lớp.');
+    } catch (error: any) { onToast('Lỗi thu hồi Quiz: ' + (error.message || error), true); }
   };
 
   // Analyze class exam results (phổ điểm, học sinh yếu phần nào, dấu hiệu vi phạm)
@@ -718,7 +830,7 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
                       {cls.description || 'Chưa có mô tả cho lớp học này.'}
                     </p>
 
-                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs text-slate-600 font-semibold">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 text-xs text-slate-600 font-semibold">
                       <div className="flex items-center gap-1.5 bg-slate-50 p-2 rounded-xl">
                         <Users className="w-4 h-4 text-blue-600" />
                         <span>{cls.studentNdids?.length || 0} Học sinh</span>
@@ -727,6 +839,14 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
                         <BookOpen className="w-4 h-4 text-emerald-600" />
                         <span>{cls.assignedExamIds?.length || 0} Đề đã giao</span>
                   </div>
+                      <div className="flex items-center gap-1.5 bg-slate-50 p-2 rounded-xl">
+                        <BookMarked className="w-4 h-4 text-teal-600" />
+                        <span>{cls.assignedLessonIds?.length || 0} Bài học</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 bg-slate-50 p-2 rounded-xl">
+                        <GraduationCap className="w-4 h-4 text-violet-600" />
+                        <span>{cls.assignedQuizIds?.length || 0} Quiz LC</span>
+                      </div>
                 </div>
               </div>
 
@@ -880,6 +1000,46 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
                 )}
           </div>
 
+              {/* Class learning resources: Learn lessons and Quiz LC */}
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                <section className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div className="flex items-center gap-2"><BookMarked className="w-5 h-5 text-emerald-600" /><h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">Bài học được giao ({selectedClass.assignedLessonIds?.length || 0})</h3></div>
+                  </div>
+                  {isTeacherView && <div className="flex gap-2">
+                    <select value={selectedLessonToAssign} onChange={(e) => setSelectedLessonToAssign(e.target.value)} className="min-w-0 flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold">
+                      <option value="">-- Chọn bài học từ /learn --</option>
+                      {availableLessons.filter((lesson) => !(selectedClass.assignedLessonIds || []).includes(lesson.id)).map((lesson) => <option key={lesson.id} value={lesson.id}>[{lesson.subject}] {lesson.title}</option>)}
+                    </select>
+                    <button type="button" onClick={handleAssignLesson} disabled={!selectedLessonToAssign} className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold"><Plus className="w-3.5 h-3.5 inline mr-1" />Giao</button>
+                  </div>}
+                  {(selectedClass.assignedLessonIds || []).length === 0 ? <p className="py-4 text-center text-xs text-slate-400">Chưa giao bài học nào.</p> : <div className="space-y-2">
+                    {(selectedClass.assignedLessonIds || []).map((lessonId) => {
+                      const lesson = availableLessons.find((item) => item.id === lessonId);
+                      return <div key={lessonId} className="flex items-center gap-2 p-3 rounded-xl bg-slate-50 border border-slate-100"><BookOpen className="w-4 h-4 text-emerald-600 shrink-0" /><div className="min-w-0 flex-1"><p className="text-xs font-extrabold text-slate-800 truncate">{lesson?.title || `Bài học ${lessonId}`}</p><p className="text-[10px] text-slate-400">{lesson?.subject || 'Tài liệu học tập'}</p></div><a href={`/learn/${encodeURIComponent(lessonId)}?classId=${encodeURIComponent(selectedClass.id)}`} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-emerald-700 hover:underline">Mở</a>{isTeacherView && <button type="button" onClick={() => handleUnassignLesson(lessonId)} className="p-1 text-slate-400 hover:text-rose-600" title="Thu hồi"><Trash2 className="w-3.5 h-3.5" /></button>}</div>;
+                    })}
+                  </div>}
+                  <p className="text-[10px] text-slate-400">Học sinh mở bài giảng trực tiếp trong thư viện /learn.</p>
+                </section>
+
+                <section className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm space-y-4">
+                  <div className="flex items-center gap-2 border-b border-slate-100 pb-3"><GraduationCap className="w-5 h-5 text-violet-600" /><h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">Quiz LC được giao ({selectedClass.assignedQuizIds?.length || 0})</h3></div>
+                  {isTeacherView && <div className="flex gap-2">
+                    <select value={selectedQuizToAssign} onChange={(e) => setSelectedQuizToAssign(e.target.value)} className="min-w-0 flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold">
+                      <option value="">-- Chọn Quiz LC --</option>
+                      {availableQuizzes.filter((quiz) => !(selectedClass.assignedQuizIds || []).includes(quiz.id)).map((quiz) => <option key={quiz.id} value={quiz.id}>[{quiz.subject}] {quiz.title}</option>)}
+                    </select>
+                    <button type="button" onClick={handleAssignQuiz} disabled={!selectedQuizToAssign} className="px-3 py-2 bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold"><Plus className="w-3.5 h-3.5 inline mr-1" />Giao</button>
+                  </div>}
+                  {(selectedClass.assignedQuizIds || []).length === 0 ? <p className="py-4 text-center text-xs text-slate-400">Chưa giao Quiz LC nào.</p> : <div className="space-y-2">
+                    {(selectedClass.assignedQuizIds || []).map((quizId) => {
+                      const quiz = availableQuizzes.find((item) => item.id === quizId);
+                      return <div key={quizId} className="flex items-center gap-2 p-3 rounded-xl bg-slate-50 border border-slate-100"><GraduationCap className="w-4 h-4 text-violet-600 shrink-0" /><div className="min-w-0 flex-1"><p className="text-xs font-extrabold text-slate-800 truncate">{quiz?.title || `Quiz ${quizId}`}</p><p className="text-[10px] text-slate-400">{quiz?.subject || 'Quiz LC'} · {quiz?.questions?.length || 0} câu hỏi</p></div><a href={isTeacherView ? `/teacher/quiz/${encodeURIComponent(quizId)}` : '/quiz/'} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-violet-700 hover:underline">{isTeacherView ? 'Mở điều khiển' : 'Vào phòng quiz'}</a>{isTeacherView && <button type="button" onClick={() => handleUnassignQuiz(quizId)} className="p-1 text-slate-400 hover:text-rose-600" title="Thu hồi"><Trash2 className="w-3.5 h-3.5" /></button>}</div>;
+                    })}
+                  </div>}
+                </section>
+              </div>
+
               {/* Assigned Exams Section */}
               <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -999,26 +1159,58 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
                       <Award className="w-5 h-5 text-amber-500" />
                       <div>
                         <h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">
-                          Bảng xếp hạng &amp; Kết quả nộp bài
+                          Giám sát thi & Bảng xếp hạng kết quả
                         </h3>
                         <p className="text-[11px] text-slate-400 font-medium">
                           Mã đề: {selectedExamForRank} • Lớp {selectedClass.name}
                         </p>
-                  </div>
-                </div>
+                      </div>
+                    </div>
 
-                    {isTeacherView && (
-                      <button
-                        type="button"
-                        onClick={handleAnalyzeClassPerformance}
-                        disabled={analyzingResults || submissions.length === 0}
-                        className="px-3.5 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 disabled:opacity-50 text-white rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 shadow-xs"
-                      >
-                        <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                        <span>{analyzingResults ? 'Đang phân tích...' : 'Phân tích AI & Phổ điểm'}</span>
-                      </button>
-                    )}
-              </div>
+                    <div className="flex items-center gap-2">
+                      {/* Switch Monitor Mode */}
+                      <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+                        <button
+                          type="button"
+                          onClick={() => setMonitorMode('realtime')}
+                          className={`px-3 py-1 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
+                            monitorMode === 'realtime'
+                              ? 'bg-rose-600 text-white shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <span className="w-2 h-2 rounded-full bg-rose-300 animate-ping inline-block"></span>
+                          <span>Đang thi trực tiếp ({liveExamSessions.filter((s) => {
+                            const heartbeat = getMonitorTimestamp(s.lastHeartbeatAt || s.updatedAt);
+                            return !s.isSubmitted && heartbeat > 0 && monitorNow - heartbeat <= 20000;
+                          }).length})</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMonitorMode('submitted')}
+                          className={`px-3 py-1 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                            monitorMode === 'submitted'
+                              ? 'bg-blue-600 text-white shadow-xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          Đã nộp ({submissions.length})
+                        </button>
+                      </div>
+
+                      {isTeacherView && (
+                        <button
+                          type="button"
+                          onClick={handleAnalyzeClassPerformance}
+                          disabled={analyzingResults || submissions.length === 0}
+                          className="px-3.5 py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 disabled:opacity-50 text-white rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 shadow-xs"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                          <span>{analyzingResults ? 'Đang phân tích...' : 'Phân tích AI'}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
 
                   {/* AI Analysis Result Card */}
                   {aiAnalysisResult && (
@@ -1067,92 +1259,226 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
                 </div>
                   )}
 
-                  {/* Submission Table */}
-                  {loadingSubmissions ? (
-                    <div className="py-8 text-center text-slate-400 font-bold text-xs">
-                      Đang tải bài thi đã nộp...
-                </div>
-                  ) : submissions.length === 0 ? (
-                    <div className="py-8 text-center text-slate-400 font-medium text-xs">
-                      Chưa có học sinh nào nộp bài cho đề thi này.
-                </div>
-                  ) : (
-                    <div className="overflow-x-auto rounded-2xl border border-slate-200">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-extrabold text-[10px]">
-                          <tr>
-                            <th className="px-4 py-3">Hạng</th>
-                            <th className="px-4 py-3">Học sinh (NDID)</th>
-                            <th className="px-4 py-3">Điểm số</th>
-                            <th className="px-4 py-3">Số câu đúng</th>
-                            <th className="px-4 py-3">Thời gian</th>
-                            <th className="px-4 py-3">Tỉ lệ gian lận AI</th>
-                            <th className="px-4 py-3 text-right">Chi tiết thao tác</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 font-medium">
-                          {submissions.map((sub, idx) => {
-                            const rank = idx + 1;
-                            const badge =
-                              rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `${rank}`;
-                            const analysis = computeCheatSuspicionAnalysis(
-                              sub.proctoringLogs,
-                              sub.timeSpentSecs,
-                              sub.score10,
-                              sub.totalQuestions
-                            );
+                  {/* Live Proctoring vs Submission Table */}
+                  {monitorMode === 'realtime' ? (
+                    <div className="space-y-4">
+                      {liveExamSessions.length === 0 ? (
+                        <div className="py-8 text-center text-slate-400 font-medium text-xs bg-slate-50 rounded-2xl border border-slate-200">
+                          Chưa có thí sinh nào đang mở làm bài thi này.
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                          <table className="w-full text-left text-xs">
+                            <thead className="bg-rose-50/70 border-b border-rose-100 text-rose-900 uppercase font-extrabold text-[10px]">
+                              <tr>
+                                <th className="px-4 py-3">Trạng thái</th>
+                                <th className="px-4 py-3">Thí sinh (NDID)</th>
+                                <th className="px-4 py-3">Thời gian còn lại</th>
+                                <th className="px-4 py-3">Tiến độ câu</th>
+                                <th className="px-4 py-3">Cảnh báo vi phạm gần nhất</th>
+                                <th className="px-4 py-3">Tỉ lệ nghi vấn AI</th>
+                                <th className="px-4 py-3 text-right">Theo dõi</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-medium">
+                              {liveExamSessions.map((sess, sIdx) => {
+                                const lastHeartbeat = getMonitorTimestamp(sess.lastHeartbeatAt || sess.updatedAt);
+                                const isLive = !sess.isSubmitted && lastHeartbeat > 0 && monitorNow - lastHeartbeat <= 20000;
+                                const isDisconnected = !sess.isSubmitted && !isLive;
+                                const analysis = computeCheatSuspicionAnalysis(
+                                  sess.logs || [],
+                                  sess.timeSpentSecs || 0,
+                                  sess.score10 || 0,
+                                  sess.activeQuestions?.length || 20
+                                );
+                                const hasRecentViolation =
+                                  sess.lastViolationSeverity === 'high' ||
+                                  (sess.logs &&
+                                    sess.logs.length > 0 &&
+                                    sess.logs[sess.logs.length - 1].severity === 'high');
 
-                            return (
-                              <tr key={sub.id || idx} className="hover:bg-slate-50/70">
-                                <td className="px-4 py-3 font-black text-slate-700">{badge}</td>
-                                <td className="px-4 py-3 font-bold text-slate-900">
-                                  {sub.studentNdid}
-                                </td>
-                                <td className="px-4 py-3 font-black text-blue-600 text-sm">
-                                  {sub.score10} / 10
-                                </td>
-                                <td className="px-4 py-3 text-slate-700">
-                                  {sub.correctCount} / {sub.totalQuestions}
-                                </td>
-                                <td className="px-4 py-3 text-slate-500 font-mono text-[11px]">
-                                  {Math.floor(sub.timeSpentSecs / 60)}p {sub.timeSpentSecs % 60}s
-                                </td>
-                                <td className="px-4 py-3">
-                                  <span
-                                    className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${
-                                      analysis.suspicionRate >= 50
-                                        ? 'bg-rose-100 text-rose-800'
-                                        : analysis.suspicionRate >= 20
-                                        ? 'bg-amber-100 text-amber-800'
-                                        : 'bg-emerald-100 text-emerald-800'
+                                return (
+                                  <tr
+                                    key={sess.id || sIdx}
+                                    className={`hover:bg-slate-50/70 ${
+                                      hasRecentViolation ? 'bg-rose-50/40' : ''
                                     }`}
                                   >
-                                    {analysis.suspicionRate}% (
-                                    {analysis.riskLevel === 'critical'
-                                      ? 'Rất cao'
-                                      : analysis.riskLevel === 'high'
-                                      ? 'Cao'
-                                      : analysis.riskLevel === 'medium'
-                                      ? 'TB'
-                                      : 'Thấp'}
-                                    )
-                                  </span>
-                                </td>
-                                <td className="px-4 py-3 text-right">
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelectedTelemetrySub(sub)}
-                                    className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold text-[11px] rounded-lg border border-indigo-200 transition-all cursor-pointer"
-                                  >
-                                    Phân tích AI &amp; Nhật ký
-                                  </button>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                </div>
+                                    <td className="px-4 py-3">
+                                      {sess.isSubmitted ? (
+                                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">
+                                          Đã nộp bài
+                                        </span>
+                                      ) : isDisconnected ? (
+                                        <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-bold" title={lastHeartbeat ? `Cập nhật lần cuối ${new Date(lastHeartbeat).toLocaleTimeString('vi-VN')}` : 'Chưa nhận được tín hiệu hoạt động'}>
+                                          Mất kết nối
+                                        </span>
+                                      ) : (
+                                        <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-black flex items-center gap-1 w-fit">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                          Đang thi
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="px-4 py-3 font-bold text-slate-900">
+                                      {sess.studentNdid}
+                                    </td>
+                                    <td className="px-4 py-3 font-mono text-[11px] text-slate-600">
+                                      {isDisconnected ? '—' : `${Math.floor((sess.secondsRemaining || 0) / 60)}p ${(sess.secondsRemaining || 0) % 60}s`}
+                                    </td>
+                                    <td className="px-4 py-3 text-slate-700">
+                                      {Array.isArray(sess.answers)
+                                        ? sess.answers.filter((a: any) => a !== null && a !== '' && (Array.isArray(a) ? a.length > 0 : true)).length
+                                        : 0}{' '}
+                                      / {sess.activeQuestions?.length || 20} câu
+                                    </td>
+                                    <td className="px-4 py-3">
+                                      {sess.lastViolationDetail ? (
+                                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-700">
+                                          <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
+                                          <span className="line-clamp-1">{sess.lastViolationDetail}</span>
+                                        </div>
+                                      ) : (
+                                        <span className="text-[11px] text-slate-400 font-medium">Bình thường</span>
+                                      )}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                      <span
+                                        className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${
+                                          analysis.suspicionRate >= 50
+                                            ? 'bg-rose-100 text-rose-800'
+                                            : analysis.suspicionRate >= 20
+                                            ? 'bg-amber-100 text-amber-800'
+                                            : 'bg-emerald-100 text-emerald-800'
+                                        }`}
+                                      >
+                                        {analysis.suspicionRate}% ({analysis.riskLevel.toUpperCase()})
+                                      </span>
+                                    </td>
+                                    <td className="px-4 py-3 text-right">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setSelectedTelemetrySub({
+                                            id: sess.id,
+                                            examId: selectedExamForRank,
+                                            examTitle: selectedClass.name,
+                                            studentNdid: sess.studentNdid,
+                                            score10: sess.score10 || 0,
+                                            achievedPoints: 0,
+                                            totalPoints: 10,
+                                            correctCount: 0,
+                                            totalQuestions: sess.activeQuestions?.length || 20,
+                                            mode: (sess.runnerMode as any) || 'exam',
+                                            samplingMode: (sess.testSamplingMode as any) || 'matrix',
+                                            timeSpentSecs: sess.timeSpentSecs || 0,
+                                            submittedAt: sess.updatedAt || new Date().toISOString(),
+                                            userAnswers: sess.answers || [],
+                                            proctoringLogs: sess.logs || [],
+                                            attemptNumber: 1,
+                                          })
+                                        }
+                                        className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-[11px] rounded-lg border border-rose-200 transition-all cursor-pointer shadow-2xs"
+                                      >
+                                        Giám sát trực tiếp
+                                      </button>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    /* Submission Table */
+                    loadingSubmissions ? (
+                      <div className="py-8 text-center text-slate-400 font-bold text-xs">
+                        Đang tải bài thi đã nộp...
+                      </div>
+                    ) : submissions.length === 0 ? (
+                      <div className="py-8 text-center text-slate-400 font-medium text-xs">
+                        Chưa có học sinh nào nộp bài cho đề thi này.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-extrabold text-[10px]">
+                            <tr>
+                              <th className="px-4 py-3">Hạng</th>
+                              <th className="px-4 py-3">Học sinh (NDID)</th>
+                              <th className="px-4 py-3">Điểm số</th>
+                              <th className="px-4 py-3">Số câu đúng</th>
+                              <th className="px-4 py-3">Thời gian</th>
+                              <th className="px-4 py-3">Tỉ lệ gian lận AI</th>
+                              <th className="px-4 py-3 text-right">Chi tiết thao tác</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 font-medium">
+                            {submissions.map((sub, idx) => {
+                              const rank = idx + 1;
+                              const badge =
+                                rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `${rank}`;
+                              const analysis = computeCheatSuspicionAnalysis(
+                                sub.proctoringLogs,
+                                sub.timeSpentSecs,
+                                sub.score10,
+                                sub.totalQuestions
+                              );
+
+                              return (
+                                <tr key={sub.id || idx} className="hover:bg-slate-50/70">
+                                  <td className="px-4 py-3 font-black text-slate-700">{badge}</td>
+                                  <td className="px-4 py-3 font-bold text-slate-900">
+                                    {sub.studentNdid}
+                                  </td>
+                                  <td className="px-4 py-3 font-black text-blue-600 text-sm">
+                                    {sub.score10} / 10
+                                  </td>
+                                  <td className="px-4 py-3 text-slate-700">
+                                    {sub.correctCount} / {sub.totalQuestions}
+                                  </td>
+                                  <td className="px-4 py-3 text-slate-500 font-mono text-[11px]">
+                                    {Math.floor(sub.timeSpentSecs / 60)}p {sub.timeSpentSecs % 60}s
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <span
+                                      className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${
+                                        analysis.suspicionRate >= 50
+                                          ? 'bg-rose-100 text-rose-800'
+                                          : analysis.suspicionRate >= 20
+                                          ? 'bg-amber-100 text-amber-800'
+                                          : 'bg-emerald-100 text-emerald-800'
+                                      }`}
+                                    >
+                                      {analysis.suspicionRate}% (
+                                      {analysis.riskLevel === 'critical'
+                                        ? 'Rất cao'
+                                        : analysis.riskLevel === 'high'
+                                        ? 'Cao'
+                                        : analysis.riskLevel === 'medium'
+                                        ? 'TB'
+                                        : 'Thấp'}
+                                      )
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 text-right">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedTelemetrySub(sub)}
+                                      className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold text-[11px] rounded-lg border border-indigo-200 transition-all cursor-pointer"
+                                    >
+                                      Phân tích AI &amp; Nhật ký
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )
                   )}
             </div>
               )}

@@ -17,12 +17,16 @@ import {
   KeyRound,
   Home,
   CheckCircle2,
+  GraduationCap,
+  ExternalLink,
 } from 'lucide-react';
 import { resolveExamStructure, type QuizRecord } from '../types';
+import { LCPreviewBanner } from '../../../components/LCPreviewBanner';
+import { updatePageOpenGraphMeta } from '../../../services/bannerGenerator';
 
 interface ExamStartScreenProps {
   quiz: QuizRecord;
-  onStartExam: (mode: 'practice' | 'exam', sampling: 'matrix' | 'full') => void;
+  onStartExam: (mode: 'practice' | 'exam', sampling: 'matrix' | 'full', variantCode?: string) => void;
   onEnterNewCode: () => void;
 }
 
@@ -42,6 +46,24 @@ export const ExamStartScreen: React.FC<ExamStartScreenProps> = ({
   const [step, setStep] = useState<'start' | 'sampling-select' | 'mode-select'>('start');
   const [selectedSampling, setSelectedSampling] = useState<'matrix' | 'full'>('matrix');
   const [selectedMode, setSelectedMode] = useState<'practice' | 'exam'>('practice');
+
+  // Multi-variant & Display mode
+  const qDataRaw = quiz.quizData || (quiz as any) || {};
+  const examVariants = quiz.examVariants || qDataRaw.examVariants || [];
+  const variantShuffleMode = quiz.variantShuffleMode || qDataRaw.variantShuffleMode || 'fixed_variants';
+  const attachedDoc = quiz.attachedDocument || qDataRaw.attachedDocument;
+  const examDisplayMode = quiz.examDisplayMode || qDataRaw.examDisplayMode || (attachedDoc ? 'file_only' : 'interactive_only');
+
+  const [selectedVariantCode, setSelectedVariantCode] = useState<string>(() => {
+    if (examVariants.length > 0) {
+      if (variantShuffleMode === 'fixed_variants') {
+        const rand = examVariants[Math.floor(Math.random() * examVariants.length)];
+        return rand?.code || examVariants[0].code;
+      }
+      return examVariants[0].code;
+    }
+    return '';
+  });
 
   // Modals state
   const [showHistoryModal, setShowHistoryModal] = useState(false);
@@ -168,6 +190,18 @@ export const ExamStartScreen: React.FC<ExamStartScreenProps> = ({
     });
   };
 
+  // Cập nhật động thẻ Open Graph Meta cho bài thi
+  useEffect(() => {
+    const examTitle = quiz.title || qData.title || 'Đề kiểm tra trực tuyến';
+    const examCode = quiz.code || (quiz as any).id || '';
+    const shareUrl = typeof window !== 'undefined' ? window.location.href : 'https://lcedu-vn.web.app/exam';
+    updatePageOpenGraphMeta({
+      title: `${examTitle} - #${examCode}`,
+      description: quiz.description || qData.description || `Đề thi khảo thí trực tuyến môn ${subject || 'học'} trên LC Edu.`,
+      url: shareUrl,
+    });
+  }, [quiz.title, quiz.code, qData.title, qData.description, subject]);
+
   return (
     <div className="relative min-h-[90vh] flex flex-col justify-center items-center py-6 px-4">
       {/* Background ambient decorative blobs */}
@@ -178,11 +212,65 @@ export const ExamStartScreen: React.FC<ExamStartScreenProps> = ({
       {step === 'start' && (
         <div className="w-full max-w-3xl bg-white/95 backdrop-blur-xl border border-white/80 shadow-2xl shadow-blue-500/10 rounded-3xl p-6 md:p-10 text-center relative overflow-hidden transition-all duration-300">
           {/* Badge */}
-          <div className="inline-flex items-center gap-2 bg-blue-50 px-4 py-1.5 rounded-full border border-blue-100/80 mb-5 shadow-xs">
-            <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
-            <span className="text-xs font-black text-blue-600 uppercase tracking-widest">
-              LC Edu Exam
-            </span>
+          <div className="flex flex-wrap items-center justify-center gap-2 mb-5">
+            <div className="inline-flex items-center gap-2 bg-blue-50 px-4 py-1.5 rounded-full border border-blue-100/80 shadow-xs">
+              <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+              <span className="text-xs font-black text-blue-600 uppercase tracking-widest">
+                LC Edu Exam
+              </span>
+            </div>
+
+            {examDisplayMode === 'file_only' && (
+              <div className="inline-flex items-center gap-1.5 bg-indigo-50 px-3.5 py-1.5 rounded-full border border-indigo-100 text-xs font-bold text-indigo-700 shadow-xs">
+                <span>📄 Đề thi bằng tệp + Phiếu trả lời</span>
+              </div>
+            )}
+
+            {selectedVariantCode && (
+              <div className="inline-flex items-center gap-1.5 bg-amber-50 px-3.5 py-1.5 rounded-full border border-amber-200 text-xs font-black text-amber-800 shadow-xs">
+                <span>MÃ ĐỀ: {selectedVariantCode}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Chọn Mã Đề Thi nếu giáo viên cho phép học sinh tự chọn */}
+          {examVariants.length > 0 && variantShuffleMode === 'student_choice' && (
+            <div className="w-full max-w-md mx-auto mb-5 p-3.5 bg-slate-50 rounded-2xl border border-slate-200 text-left">
+              <label className="block text-xs font-extrabold text-slate-800 mb-2">
+                Chọn mã đề thi của bạn (được phát tại phòng thi):
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                {examVariants.map((v) => (
+                  <button
+                    key={v.code}
+                    type="button"
+                    onClick={() => setSelectedVariantCode(v.code)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold border transition-all cursor-pointer ${
+                      selectedVariantCode === v.code
+                        ? 'bg-amber-600 text-white border-amber-600 shadow-xs scale-105'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    Mã {v.code}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* LC Preview Banner Vector */}
+          <div className="w-full max-w-xl mx-auto mb-6">
+            <LCPreviewBanner
+              data={{
+                subsystem: 'exam',
+                title: quiz.title || qData.title || 'Đề kiểm tra trực tuyến',
+                code: quiz.code || (quiz as any).id || '',
+                codeLabel: 'MÃ ĐỀ THI',
+                subInfo: `${matrixCount} câu hỏi • ${matrixDuration} phút ${subject ? `• Môn ${subject}` : ''}`,
+                targetUrl: typeof window !== 'undefined' ? window.location.href : 'https://lcedu-vn.web.app/exam',
+              }}
+              aspectRatio="og"
+            />
           </div>
 
           {/* Quiz Title */}
@@ -273,6 +361,35 @@ export const ExamStartScreen: React.FC<ExamStartScreenProps> = ({
               </span>
             </div>
           </div>
+
+          {/* Linked Lesson Card if available */}
+          {(quiz.linkedLessonId || qData.linkedLessonId) && (
+            <div className="w-full max-w-md mx-auto my-4 p-4 rounded-2xl border text-left bg-gradient-to-r from-emerald-50/90 to-teal-50/70 border-emerald-200 text-slate-800 shadow-xs">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <GraduationCap className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
+                      Bài học lý thuyết liên kết (/learn)
+                    </div>
+                    <div className="text-xs font-bold text-slate-900 truncate">
+                      {quiz.linkedLessonTitle || qData.linkedLessonTitle || 'Bài học lý thuyết chuẩn'}
+                    </div>
+                  </div>
+                </div>
+
+                <a
+                  href={`/learn/${encodeURIComponent(quiz.linkedLessonId || qData.linkedLessonId)}`}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs transition-all cursor-pointer ml-auto shrink-0"
+                >
+                  <span>Xem bài học</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            </div>
+          )}
 
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-6">
@@ -472,7 +589,7 @@ export const ExamStartScreen: React.FC<ExamStartScreenProps> = ({
               onClick={() => {
                 if (allowedSampling === 'full') return;
                 setSelectedSampling('matrix');
-                onStartExam(selectedMode, 'matrix');
+                onStartExam(selectedMode, 'matrix', selectedVariantCode);
               }}
               className={`p-5 rounded-3xl border-2 transition-all flex flex-col justify-between ${
                 allowedSampling === 'full'
@@ -510,7 +627,7 @@ export const ExamStartScreen: React.FC<ExamStartScreenProps> = ({
               onClick={() => {
                 if (allowedSampling === 'matrix') return;
                 setSelectedSampling('full');
-                onStartExam(selectedMode, 'full');
+                onStartExam(selectedMode, 'full', selectedVariantCode);
               }}
               className={`p-5 rounded-3xl border-2 transition-all flex flex-col justify-between ${
                 allowedSampling === 'matrix'
@@ -717,6 +834,17 @@ export const ExamStartScreen: React.FC<ExamStartScreenProps> = ({
                   <li>Sử dụng bản đồ câu hỏi bên phải để di chuyển nhanh giữa các câu.</li>
                   <li>Bấm <strong>Đặt cờ</strong> để lưu ý các câu chưa chắc chắn.</li>
                   <li>Hệ thống tự động lưu bài làm và tự động nộp bài khi hết giờ.</li>
+                </ul>
+              </div>
+
+              <div className="p-3 bg-indigo-50/70 rounded-2xl border border-indigo-100">
+                <span className="font-black text-indigo-900 block mb-1">⌨️ Phím tắt & Điều hướng nhanh</span>
+                <ul className="space-y-1 text-indigo-950">
+                  <li>• <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">←</kbd> / <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">→</kbd>: Chuyển câu trước / câu kế.</li>
+                  <li>• <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">Enter</kbd>: Chuyển nhanh sang câu kế tiếp.</li>
+                  <li>• <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">1</kbd>, <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">2</kbd>, <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">3</kbd>, <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">4</kbd>: Chọn nhanh đáp án A, B, C, D.</li>
+                  <li>• <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">F</kbd>: Đặt hoặc hủy cờ đánh dấu câu hỏi.</li>
+                  <li>• <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">Ctrl + Enter</kbd>: Mở nhanh hộp thoại nộp bài thi.</li>
                 </ul>
               </div>
             </div>

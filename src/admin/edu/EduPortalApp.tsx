@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { isTeacherOrAbove } from '../../utils/roleHierarchy';
 import {
   Search,
   BookOpen,
@@ -21,8 +22,10 @@ import {
   Compass,
   Zap,
   EyeOff,
+  Eye,
 } from 'lucide-react';
 import { Toast } from './components/Toast';
+import { ExamInspectionModal } from './components/modals/ExamInspectionModal';
 import {
   listenToAdminAuth,
   subscribeToQuizzesRealtime,
@@ -35,15 +38,7 @@ import type { QuizRecord, AdminUser, EduCategoriesConfig, ToastMessage } from '.
 
 export const EduPortalApp: React.FC = () => {
   const [user, setUser] = useState<AdminUser | null>(null);
-  const isTeacherUser = Boolean(
-    user?.adminLevel === 'owner' ||
-    user?.role === 'admin' ||
-    user?.adminLevel === 'admin' ||
-    user?.eduRole === 'teacher' ||
-    user?.role === 'teacher' ||
-    user?.isVerifiedTeacher ||
-    user?.teacherTier === 'verified'
-  );
+  const isTeacherUser = isTeacherOrAbove(user);
   const [quizzes, setQuizzes] = useState<QuizRecord[]>([]);
   const [categories, setCategories] = useState<EduCategoriesConfig>(DEFAULT_CATEGORIES);
   const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
@@ -61,8 +56,8 @@ export const EduPortalApp: React.FC = () => {
   const [quickCodeError, setQuickCodeError] = useState('');
   const [showCodeModal, setShowCodeModal] = useState(false);
 
-  // Suggested quick codes for students
-  const sampleCodes = ['toan-10-gk1', 'vatly-11-tx1', 'hoahoc-12-ck1', 'sinhhoc-11-gk2'];
+  // Modal xem chi tiết / kiểm duyệt đề thi
+  const [inspectQuiz, setInspectQuiz] = useState<QuizRecord | null>(null);
 
   const handleQuickCodeSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -77,11 +72,6 @@ export const EduPortalApp: React.FC = () => {
     } else {
       window.location.href = targetUrl;
     }
-  };
-
-  const handleSelectSampleCode = (code: string) => {
-    setQuickExamCode(code);
-    setQuickCodeError('');
   };
 
   // Sync external events for quick code modal
@@ -249,7 +239,7 @@ export const EduPortalApp: React.FC = () => {
   }, [accessibleQuizzes, selectedGrade, selectedSubject, selectedExamType, selectedTab, searchQuery, user]);
 
   return (
-    <div className="min-h-screen bg-[#f0f7ff] text-[#1e293b] font-['Nunito',sans-serif] pb-24 selection:bg-[#dbeafe] selection:text-[#1d4ed8]">
+    <div className="min-h-screen bg-transparent text-[#1e293b] font-['Nunito',sans-serif] pb-24 selection:bg-[#dbeafe] selection:text-[#1d4ed8]">
       <Toast toasts={toasts} onDismiss={dismissToast} />
 
       {/* Main Container */}
@@ -337,58 +327,6 @@ export const EduPortalApp: React.FC = () => {
                   <p className="text-xs font-black text-rose-200 mt-2 bg-rose-900/40 px-3 py-1 rounded-lg inline-block">
                     {quickCodeError}
                   </p>
-                )}
-
-                {/* Suggestions Pills */}
-                <div className="flex items-center gap-1.5 flex-wrap mt-3 pt-2 border-t border-white/20 text-[11px]">
-                  <span className="font-semibold text-white/80">Mã gợi ý:</span>
-                  {sampleCodes.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => handleSelectSampleCode(c)}
-                      className="px-2.5 py-0.5 rounded-full bg-white/20 hover:bg-white/30 text-white font-mono font-bold cursor-pointer transition-colors"
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </section>
-
-            {/* QUIZ LC LIVE BANNER */}
-            <section className="bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 rounded-[20px] p-6 text-white shadow-lg shadow-indigo-950/20 flex flex-col md:flex-row items-center justify-between gap-4 border border-indigo-700/40">
-              <div className="flex items-center gap-4 text-left">
-                <div className="w-12 h-12 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0 shadow-lg shadow-amber-400/20">
-                  <Zap className="w-6 h-6 fill-current" />
-                </div>
-                <div>
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400/20 text-amber-300 border border-amber-400/30 uppercase tracking-wider mb-1">
-                    Mới • Gamified Quiz
-                  </div>
-                  <h3 className="text-base sm:text-lg font-black text-white">
-                    Đấu Trí Trực Tiếp (Quiz LC)
-                  </h3>
-                  <p className="text-xs text-slate-300 max-w-xl">
-                    Chơi Quiz LC trực tiếp với cả lớp, đua top bảng xếp hạng thời gian thực với mã PIN 6 số hoặc quét mã QR.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5 w-full md:w-auto shrink-0">
-                <a
-                  href="/quiz"
-                  className="flex-1 md:flex-initial px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md shadow-amber-400/25 transition text-center"
-                >
-                  Tham Gia (Nhập PIN)
-                </a>
-                {isTeacherUser && (
-                  <a
-                    href="/teacher"
-                    className="flex-1 md:flex-initial px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs transition border border-white/20 text-center"
-                  >
-                    Công Cụ Giáo Viên
-                  </a>
                 )}
               </div>
             </section>
@@ -543,6 +481,16 @@ export const EduPortalApp: React.FC = () => {
                               {quiz.subject}
                             </span>
                           )}
+                          {(quiz.examDisplayMode === 'file_only' || qData.examDisplayMode === 'file_only' || quiz.attachedDocument || qData.attachedDocument) && (
+                            <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-extrabold border border-indigo-100">
+                              Đề tệp
+                            </span>
+                          )}
+                          {((quiz.examVariants && quiz.examVariants.length > 0) || (qData.examVariants && qData.examVariants.length > 0)) && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-extrabold border border-amber-100">
+                              {(quiz.examVariants || qData.examVariants).length} mã đề
+                            </span>
+                          )}
                         </div>
 
                         {/* Status Badges */}
@@ -620,7 +568,7 @@ export const EduPortalApp: React.FC = () => {
                     </div>
 
                     {/* Footer Action */}
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
                       {quiz.examType ? (
                         <span className="text-[10px] font-extrabold text-[#1e40af] bg-[#eff6ff] px-2.5 py-1 rounded-[10px] border border-[#dbeafe]">
                           {quiz.examType}
@@ -629,13 +577,36 @@ export const EduPortalApp: React.FC = () => {
                         <span />
                       )}
 
-                      <a
-                        href={`/exam/?id=${encodeURIComponent(quiz.id)}`}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-[#2563eb] to-[#3b82f6] hover:from-[#1d4ed8] hover:to-[#2563eb] text-white font-extrabold text-xs rounded-[14px] shadow-sm shadow-blue-500/25 transition-all ml-auto cursor-pointer"
-                      >
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Làm bài thi</span>
-                      </a>
+                      <div className="flex items-center gap-2 ml-auto">
+                        <button
+                          type="button"
+                          onClick={() => setInspectQuiz(quiz)}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs rounded-[14px] transition-all cursor-pointer"
+                          title="Xem chi tiết đề thi và tài liệu đính kèm"
+                        >
+                          <Eye className="w-3.5 h-3.5 text-slate-600" />
+                          <span>Chi tiết</span>
+                        </button>
+
+                        {(quiz.linkedLessonId || qData.linkedLessonId) && (
+                          <a
+                            href={`/learn/${encodeURIComponent(quiz.linkedLessonId || qData.linkedLessonId)}`}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#f0fdf4] hover:bg-[#dcfce7] text-[#15803d] font-extrabold text-xs rounded-[14px] border border-[#bbf7d0] transition-all cursor-pointer"
+                            title={`Xem bài học lý thuyết liên kết: ${quiz.linkedLessonTitle || qData.linkedLessonTitle || quiz.linkedLessonId || qData.linkedLessonId}`}
+                          >
+                            <GraduationCap className="w-3.5 h-3.5 text-[#16a34a]" />
+                            <span>Xem bài học</span>
+                          </a>
+                        )}
+
+                        <a
+                          href={`/exam/?id=${encodeURIComponent(quiz.id)}`}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-[#2563eb] to-[#3b82f6] hover:from-[#1d4ed8] hover:to-[#2563eb] text-white font-extrabold text-xs rounded-[14px] shadow-sm shadow-blue-500/25 transition-all cursor-pointer"
+                        >
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                          <span>Làm bài thi</span>
+                        </a>
+                      </div>
                     </div>
                   </div>
                 );
@@ -737,6 +708,14 @@ export const EduPortalApp: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* INSPECTION / DETAIL MODAL */}
+      <ExamInspectionModal
+        isOpen={Boolean(inspectQuiz)}
+        onClose={() => setInspectQuiz(null)}
+        quiz={inspectQuiz}
+        isAdmin={false}
+      />
     </div>
   );
 };

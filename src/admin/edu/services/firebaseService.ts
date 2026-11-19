@@ -1,5 +1,7 @@
 import type { AdminUser, QuizRecord, Question, EduCategoriesConfig } from '../types';
 import { deduplicateAndMergeUsers } from '../../userUtils';
+import { saveBlobToStore, getBlobFromStore } from '../../../utils/blobStore';
+import { uploadFileToCloudChunks, downloadFileFromCloudChunks } from '../../../utils/cloudFileStorage';
 
 declare global {
   interface Window {
@@ -7,8 +9,8 @@ declare global {
     firebaseAuth?: any;
     firebaseFirestore?: any;
     canonicalAuth?: any;
-    eduspaceAI?: any;
-    ndAI_API?: any;
+    lcai_API?: any;
+    LCAI_API?: any;
     mammoth?: any;
   }
 }
@@ -70,6 +72,43 @@ export async function getFirebaseInstance(): Promise<{
       });
     }, 2500);
   });
+}
+
+/**
+ * Đảm bảo Firebase Auth đã khôi phục phiên trước khi thao tác Firestore.
+ * Chờ authStateReady() và làm mới ID token để request.auth luôn hợp lệ.
+ */
+export async function ensureAuthReady(): Promise<any> {
+  try {
+    const { auth } = await getFirebaseInstance();
+    if (!auth) return null;
+
+    // Chờ Auth khôi phục phiên đăng nhập
+    if (typeof auth.authStateReady === 'function') {
+      await auth.authStateReady();
+    } else {
+      await new Promise<void>((resolve) => {
+        const unsub = auth.onAuthStateChanged?.(() => {
+          unsub?.();
+          resolve();
+        });
+        setTimeout(resolve, 2000);
+      });
+    }
+
+    let user = auth.currentUser;
+
+    if (user) {
+      try {
+        await user.getIdToken(true);
+      } catch (_) {}
+    }
+
+    return user;
+  } catch (err) {
+    console.warn('[FirebaseService] ensureAuthReady gặp lỗi kiểm tra phiên:', err);
+    return null;
+  }
 }
 
 /**
@@ -630,10 +669,18 @@ export async function subscribeToQuizzesRealtime(
       const records: QuizRecord[] = [];
       snapshot.forEach((docSnap: any) => {
         const data = docSnap.data();
+        const qData = data?.quizData || {};
         let item: QuizRecord = {
           id: docSnap.id,
           _docId: docSnap.id,
           ...data,
+          attachedDocument: data.attachedDocument || qData.attachedDocument || null,
+          examDisplayMode: data.examDisplayMode || qData.examDisplayMode || (data.attachedDocument || qData.attachedDocument ? 'both' : 'interactive_only'),
+          examVariants: Array.isArray(data.examVariants) ? data.examVariants : Array.isArray(qData.examVariants) ? qData.examVariants : [],
+          variantShuffleMode: data.variantShuffleMode || qData.variantShuffleMode || 'fixed_variants',
+          linkedLessonId: data.linkedLessonId || qData.linkedLessonId || '',
+          linkedLessonTitle: data.linkedLessonTitle || qData.linkedLessonTitle || '',
+          proctoring: data.proctoring || qData.proctoring || null,
         };
 
         // AUTO-HEAL: Nếu đề chưa có người tạo hoặc có nơi tạo CL Edu
@@ -707,6 +754,11 @@ export function sanitizeForFirestore<T = any>(val: T): T {
   if ((val as any)?._methodName || (val as any)?.constructor?.name === 'FieldValue') {
     return val;
   }
+  // BẢO VỆ ĐẶC BIỆT: Nếu là Blob hoặc File object từ trình duyệt, Firestore không thể serialize
+  // Chuyển thành plain object an toàn thay vì làm gãy setDoc()
+  if (typeof Blob !== 'undefined' && val instanceof Blob) {
+    return null as any;
+  }
   if (Array.isArray(val)) {
     return val.map((item) => sanitizeForFirestore(item)) as any;
   }
@@ -726,6 +778,7 @@ export async function publishQuizToFirestore(
   quizRecord: QuizRecord,
   user?: AdminUser | null
 ): Promise<void> {
+  await ensureAuthReady();
   const { db } = await getFirebaseInstance();
   if (!db) throw new Error('Firestore chưa sẵn sàng kết nối.');
 
@@ -765,6 +818,44 @@ export async function publishQuizToFirestore(
     quizRecord.school?.trim() ||
     existingData.school ||
     'LC Edu';
+
+  // LƯU TRỮ TRỰC TIẾP LÊN ĐÁM MÂY FIRESTORE DISTRIBUTED CHUNKS NẾU TỆP LỚN (> 500KB)
+  let safeAttachedDoc = quizRecord.attachedDocument || existingData.attachedDocument || null;
+  if (safeAttachedDoc?.fileUrl && safeAttachedDoc.fileUrl.startsWith('data:')) {
+    const dataLen = safeAttachedDoc.fileUrl.length;
+    if (dataLen > 500 * 1024) {
+      try {
+        const cloudMeta = await uploadFileToCloudChunks(
+          'quizzes',
+          targetId,
+          safeAttachedDoc.fileUrl,
+          safeAttachedDoc.fileName || 'tai-lieu-de-thi',
+          safeAttachedDoc.fileType || 'docx',
+          safeAttachedDoc.fileSize || dataLen
+        );
+        safeAttachedDoc = {
+          ...safeAttachedDoc,
+          fileUrl: cloudMeta.fileUrl,
+          chunkCount: cloudMeta.chunkCount,
+        };
+      } catch (cloudErr) {
+        console.warn('[FirebaseService] Không thể lưu Cloud Chunks, dùng fallback an toàn:', cloudErr);
+        try {
+          await saveBlobToStore(
+            `exam_${targetId}`,
+            safeAttachedDoc.fileUrl,
+            safeAttachedDoc.fileName || 'tai-lieu-de-thi',
+            safeAttachedDoc.fileType || 'docx',
+            safeAttachedDoc.fileSize || dataLen
+          );
+          safeAttachedDoc = {
+            ...safeAttachedDoc,
+            fileUrl: 'idb:attachedDocument',
+          };
+        } catch (_) {}
+      }
+    }
+  }
 
   const docPayload: any = {
     id: targetId,
@@ -817,6 +908,14 @@ export async function publishQuizToFirestore(
     verifiedAt: existingData.verifiedAt || (quizRecord.isVerified ? serverTimestamp() : null),
     verifiedBy: existingData.verifiedBy || (quizRecord.isVerified ? user?.ndid || 'Admin' : null),
     visibility: quizRecord.visibility || existingData.visibility || 'public',
+    allowReview: quizRecord.allowReview !== undefined ? quizRecord.allowReview : (existingData.allowReview ?? true),
+    attachedDocument: safeAttachedDoc,
+    examDisplayMode: quizRecord.examDisplayMode || existingData.examDisplayMode || (safeAttachedDoc ? 'both' : 'interactive_only'),
+    examVariants: Array.isArray(quizRecord.examVariants) ? quizRecord.examVariants : (existingData.examVariants || []),
+    variantShuffleMode: quizRecord.variantShuffleMode || existingData.variantShuffleMode || 'fixed_variants',
+    linkedLessonId: quizRecord.linkedLessonId || existingData.linkedLessonId || null,
+    linkedLessonTitle: quizRecord.linkedLessonTitle || existingData.linkedLessonTitle || null,
+    proctoring: quizRecord.proctoring || existingData.proctoring || null,
     passages: Array.isArray(quizRecord.passages) ? quizRecord.passages : [],
     quizData: {
       ...quizRecord.quizData,
@@ -834,8 +933,16 @@ export async function publishQuizToFirestore(
       status: quizRecord.status || (quizRecord.isDraft ? 'draft' : 'published'),
       examType: quizRecord.examType || '',
       isHidden: quizRecord.isHidden !== undefined ? Boolean(quizRecord.isHidden) : Boolean(existingData.isHidden),
-    hideLevel: quizRecord.hideLevel || existingData.hideLevel || 'standard',
-    allowTakeWhenHidden: quizRecord.allowTakeWhenHidden !== undefined ? Boolean(quizRecord.allowTakeWhenHidden) : Boolean(existingData.allowTakeWhenHidden),
+      hideLevel: quizRecord.hideLevel || existingData.hideLevel || 'standard',
+      allowTakeWhenHidden: quizRecord.allowTakeWhenHidden !== undefined ? Boolean(quizRecord.allowTakeWhenHidden) : Boolean(existingData.allowTakeWhenHidden),
+      allowReview: quizRecord.allowReview !== undefined ? quizRecord.allowReview : (existingData.allowReview ?? true),
+      attachedDocument: safeAttachedDoc,
+      examDisplayMode: quizRecord.examDisplayMode || existingData.examDisplayMode || (safeAttachedDoc ? 'both' : 'interactive_only'),
+      examVariants: Array.isArray(quizRecord.examVariants) ? quizRecord.examVariants : (existingData.examVariants || []),
+      variantShuffleMode: quizRecord.variantShuffleMode || existingData.variantShuffleMode || 'fixed_variants',
+      linkedLessonId: quizRecord.linkedLessonId || existingData.linkedLessonId || null,
+      linkedLessonTitle: quizRecord.linkedLessonTitle || existingData.linkedLessonTitle || null,
+      proctoring: quizRecord.proctoring || existingData.proctoring || null,
       passages: quizRecord.passages || [],
       collaborators: quizRecord.collaborators || [],
       viewers: quizRecord.viewers || [],
@@ -929,7 +1036,8 @@ export async function toggleQuizVerified(
  * Xóa đề thi khỏi Firestore
  */
 export async function deleteQuizFromFirestore(id: string): Promise<void> {
-  const { auth, db } = await getFirebaseInstance();
+  const signedInUser = await ensureAuthReady();
+  const { db } = await getFirebaseInstance();
   if (!db) throw new Error('Firestore chưa sẵn sàng.');
 
   const { doc, getDoc, deleteDoc } = await import(
@@ -941,23 +1049,28 @@ export async function deleteQuizFromFirestore(id: string): Promise<void> {
   if (!snap.exists()) {
     snap = await getDoc(doc(db, 'quizzes', id));
   }
+  if (!snap.exists()) {
+    snap = await getDoc(doc(db, 'quizzes', id.toLowerCase()));
+  }
 
   if (snap.exists() && snap.data()?.eduspaceV3) {
-    const signedInUser = auth?.currentUser;
-    if (!signedInUser) throw new Error('Vui lòng đăng nhập tài khoản quản trị.');
-    const apiBase = 'https://nd-puce.vercel.app';
-    const response = await fetch(
-      `${apiBase}/api/v3/admin/quizzes/${encodeURIComponent(snap.id)}`,
-      {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${await signedInUser.getIdToken()}` },
+    try {
+      if (signedInUser) {
+        const apiBase = 'https://nd-puce.vercel.app';
+        await fetch(
+          `${apiBase}/api/v3/admin/quizzes/${encodeURIComponent(snap.id)}`,
+          {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${await signedInUser.getIdToken()}` },
+          }
+        );
       }
-    );
-    const result = await response.json();
-    if (!response.ok || !result.success) {
-      throw new Error(result.error?.message || 'Không thể xóa đề V3.');
+    } catch (v3Err) {
+      console.warn('[FirebaseService] V3 delete warning, proceeding with Firestore doc deletion:', v3Err);
     }
-  } else if (snap.exists()) {
+  }
+
+  if (snap.exists()) {
     await deleteDoc(doc(db, 'quizzes', snap.id));
   }
 
@@ -982,12 +1095,50 @@ export async function fetchQuizById(id: string): Promise<QuizRecord | null> {
   if (!snap.exists()) {
     snap = await getDoc(doc(db, 'quizzes', id));
   }
+  if (!snap.exists()) {
+    snap = await getDoc(doc(db, 'quizzes', id.toLowerCase()));
+  }
 
   if (!snap.exists()) return null;
 
+  const data = snap.data() || {};
+  const qData = data.quizData || {};
+
+  const resolvedAttachedDoc = data.attachedDocument || qData.attachedDocument || null;
+  // Khôi phục nội dung tệp Data URL:
+  // Ưu tiên 1: Tải trực tiếp từ Đám mây Firestore Distributed Chunks (hoạt động trên mọi máy)
+  if (resolvedAttachedDoc) {
+    const rawUrl = resolvedAttachedDoc.fileUrl || '';
+    const chunkCount = resolvedAttachedDoc.chunkCount || (resolvedAttachedDoc as any).chunkCount;
+    if (rawUrl.startsWith('cloud_chunk:') || (chunkCount && chunkCount > 0 && rawUrl.includes('attachedDocument'))) {
+      try {
+        const fullDataUrl = await downloadFileFromCloudChunks('quizzes', snap.id.toUpperCase(), chunkCount || 1);
+        if (fullDataUrl) {
+          resolvedAttachedDoc.fileUrl = fullDataUrl;
+        }
+      } catch (cloudErr) {
+        console.warn('[FirebaseService] Lỗi nạp tệp từ Cloud Chunks:', cloudErr);
+      }
+    } else if (resolvedAttachedDoc.fileUrl === 'idb:attachedDocument') {
+      try {
+        const cached = await getBlobFromStore(`exam_${snap.id.toLowerCase()}`);
+        if (cached?.dataUrl) {
+          resolvedAttachedDoc.fileUrl = cached.dataUrl;
+        }
+      } catch (_) {}
+    }
+  }
+
   return {
     id: snap.id,
-    ...snap.data(),
+    ...data,
+    attachedDocument: resolvedAttachedDoc,
+    examDisplayMode: data.examDisplayMode || qData.examDisplayMode || (resolvedAttachedDoc ? 'both' : 'interactive_only'),
+    examVariants: Array.isArray(data.examVariants) ? data.examVariants : Array.isArray(qData.examVariants) ? qData.examVariants : [],
+    variantShuffleMode: data.variantShuffleMode || qData.variantShuffleMode || 'fixed_variants',
+    linkedLessonId: data.linkedLessonId || qData.linkedLessonId || '',
+    linkedLessonTitle: data.linkedLessonTitle || qData.linkedLessonTitle || '',
+    proctoring: data.proctoring || qData.proctoring || null,
   } as QuizRecord;
 }
 
@@ -1311,6 +1462,8 @@ export async function saveUserExamSessionProgress(
         activeQuestions: (sessionData.activeQuestions || []).slice(0, 100), // giới hạn dung lượng
         logs: (sessionData.logs || []).slice(-150), // giữ 150 sự kiện gần nhất
         isSubmitted: Boolean(sessionData.isSubmitted),
+        sessionStatus: sessionData.isSubmitted ? 'submitted' : 'in_progress',
+        lastHeartbeatAt: serverTimestamp(),
         score10: sessionData.score10 ?? null,
         updatedAt: serverTimestamp(),
       },
@@ -1381,12 +1534,102 @@ export async function clearUserExamSessionProgress(
   try {
     const { db } = await getFirebaseInstance();
     if (!db) return;
-    const { doc, updateDoc } = await import(
+    const { doc, updateDoc, serverTimestamp } = await import(
       'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
     );
     await updateDoc(doc(db, 'edu_exam_progress', docId), {
       isSubmitted: true,
+      sessionStatus: 'submitted',
+      submittedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     });
+  } catch (_) {}
+}
+
+/**
+ * Lắng nghe tiến trình và nhật ký giám sát thí sinh theo thời gian thực (Realtime Proctoring)
+ * Dành cho hệ thống giáo viên theo dõi trực tiếp các thí sinh đang thi
+ */
+export async function subscribeLiveExamProgress(
+  examId: string,
+  callback: (students: any[]) => void
+): Promise<() => void> {
+  if (!examId) return () => {};
+
+  try {
+    const { db } = await getFirebaseInstance();
+    if (!db) return () => {};
+
+    const { collection, query, where, onSnapshot } = await import(
+      'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+    );
+
+    const q = query(
+      collection(db, 'edu_exam_progress'),
+      where('examId', '==', examId.toUpperCase())
+    );
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot: any) => {
+        const list: any[] = [];
+        snapshot.forEach((docSnap: any) => {
+          list.push({ id: docSnap.id, ...docSnap.data() });
+        });
+        callback(list);
+      },
+      (err: any) => {
+        console.warn('Lỗi kết nối realtime giám sát thi:', err);
+      }
+    );
+
+    return unsubscribe;
+  } catch (err) {
+    console.warn('Không thể thiết lập lắng nghe realtime:', err);
+    return () => {};
+  }
+}
+
+/**
+ * Ghi nhận sự kiện vi phạm hoặc log giám sát ngay lập tức lên Realtime Cloud
+ */
+export async function appendRealtimeProctoringLog(
+  examId: string,
+  studentNdid: string,
+  logItem: {
+    timestamp: string;
+    type: string;
+    detail: string;
+    severity: 'low' | 'medium' | 'high';
+    aiAnalysis?: any;
+  }
+): Promise<void> {
+  if (!examId || !studentNdid) return;
+  const docId = getProgressDocId(examId, studentNdid);
+
+  try {
+    const { db } = await getFirebaseInstance();
+    if (!db) return;
+
+    const { doc, setDoc, arrayUnion, serverTimestamp } = await import(
+      'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+    );
+
+    const progressRef = doc(db, 'edu_exam_progress', docId);
+    await setDoc(
+      progressRef,
+      {
+        examId: examId.toUpperCase(),
+        studentNdid,
+        logs: arrayUnion(logItem),
+        lastViolationAt: serverTimestamp(),
+        lastViolationDetail: logItem.detail,
+        lastViolationSeverity: logItem.severity,
+        lastViolationType: logItem.type,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
   } catch (_) {}
 }
 
@@ -1452,6 +1695,37 @@ export function computeCheatSuspicionAnalysis(
   } else if (fullscreenExitCount > 2) {
     score += 25;
     reasons.push(`Thoát toàn màn hình nhiều lần (${fullscreenExitCount} lần).`);
+  }
+
+  // Camera & Face Tracking violations
+  const noFaceLogs = proctoringLogs.filter(
+    (l) => l.type === 'FACE_NOT_FOUND' || l.type === 'NO_CAMERA' || (l.detail && String(l.detail).toLowerCase().includes('không phát hiện khuôn mặt'))
+  );
+  const multipleFacesLogs = proctoringLogs.filter(
+    (l) => l.type === 'MULTIPLE_FACES' || (l.detail && String(l.detail).toLowerCase().includes('nhiều khuôn mặt'))
+  );
+  const lookAwayLogs = proctoringLogs.filter(
+    (l) => l.type === 'LOOKING_AWAY' || (l.detail && String(l.detail).toLowerCase().includes('quay mặt'))
+  );
+  const speakingLogs = proctoringLogs.filter(
+    (l) => l.type === 'SPEAKING_DETECTED' || (l.detail && String(l.detail).toLowerCase().includes('khẩu hình nói'))
+  );
+
+  if (multipleFacesLogs.length > 0) {
+    score += 35 + (multipleFacesLogs.length - 1) * 15;
+    reasons.push(`Phát hiện có người thứ hai xuất hiện trong khung hình camera (${multipleFacesLogs.length} lần).`);
+  }
+  if (noFaceLogs.length >= 2) {
+    score += 20 + Math.min(25, (noFaceLogs.length - 2) * 5);
+    reasons.push(`Rời khỏi tầm quan sát của camera (${noFaceLogs.length} lần).`);
+  }
+  if (lookAwayLogs.length >= 3) {
+    score += 15 + Math.min(20, (lookAwayLogs.length - 3) * 3);
+    reasons.push(`Nghi vấn liên tục quay mặt nhìn ra ngoài màn hình thi (${lookAwayLogs.length} lần).`);
+  }
+  if (speakingLogs.length >= 2) {
+    score += 20 + Math.min(20, (speakingLogs.length - 2) * 5);
+    reasons.push(`Phát hiện cử động môi hoặc nói chuyện trong phòng thi (${speakingLogs.length} lần).`);
   }
 
   // Dán nội dung từ ngoài vào

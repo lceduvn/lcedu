@@ -10,7 +10,8 @@ import {
   Compass, 
   CheckCircle2, 
   Sparkles,
-  Users
+  Users,
+  StickyNote
 } from 'lucide-react';
 
 interface UserProfile {
@@ -146,7 +147,7 @@ export default function AdminHubApp({ hideNavbar = false }: { hideNavbar?: boole
   const isTeacher = profile?.eduRole === 'teacher' || profile?.role === 'teacher';
 
   return (
-    <div className="min-h-full w-full bg-slate-50 text-slate-800 flex flex-col font-sans">
+    <div className="min-h-full w-full bg-transparent text-slate-800 flex flex-col font-sans">
       {!hideNavbar && <Navbar />}
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
@@ -333,10 +334,10 @@ export default function AdminHubApp({ hideNavbar = false }: { hideNavbar?: boole
                 </div>
               )}
 
-              {/* Card 3: Teacher Portal (/admin/edu/) */}
+              {/* Card 3: Kiểm duyệt Đề thi (/admin/exam/) */}
               {isTeacher || isAdminOrOwner ? (
                 <a
-                  href="/admin/edu/"
+                  href="/admin/exam/"
                   className="group bg-white rounded-3xl p-6 border-2 border-emerald-200/80 hover:border-emerald-500 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between"
                 >
                   <div className="space-y-4">
@@ -346,19 +347,19 @@ export default function AdminHubApp({ hideNavbar = false }: { hideNavbar?: boole
                     <div>
                       <div className="flex items-center justify-between">
                         <h2 className="text-lg font-black text-slate-900 group-hover:text-emerald-700 transition-colors">
-                          Giáo viên & Khảo thí
+                          Kiểm Duyệt Đề Thi & Khảo Thí
                         </h2>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          LC Edu
+                          /admin/exam
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-                        Quản lý lớp học, tổ chức khảo thí, ngân hàng đề kiểm tra, giám sát trực tiếp phòng thi và phân tích kết quả học tập của học sinh.
+                        Thẩm định toàn văn câu hỏi, gắn nhãn chuẩn GDPT 2018 và quản lý trạng thái hiển thị của toàn bộ ngân hàng đề thi LC Edu.
                       </p>
                     </div>
                   </div>
                   <div className="pt-6 mt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-emerald-600 group-hover:translate-x-1 transition-transform">
-                    <span>Mở Phân hệ Khảo thí & Giáo viên</span>
+                    <span>Mở Phân hệ Kiểm Duyệt Đề Thi</span>
                     <ArrowRight size={16} />
                   </div>
                 </a>
@@ -380,6 +381,37 @@ export default function AdminHubApp({ hideNavbar = false }: { hideNavbar?: boole
                     <Lock size={14} />
                   </div>
                 </div>
+              )}
+
+              {/* Card 4: Sổ Ghi Chú Tính Năng & Lỗi (Admin & Owner) */}
+              {isAdminOrOwner && (
+                <a
+                  href="/admin/notes"
+                  className="group bg-white rounded-3xl p-6 border-2 border-indigo-200/80 hover:border-indigo-500 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between"
+                >
+                  <div className="space-y-4">
+                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/20 group-hover:scale-105 transition-transform">
+                      <StickyNote size={28} />
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-lg font-black text-slate-900 group-hover:text-indigo-800 transition-colors">
+                          Sổ Ghi Chú &amp; Lỗi
+                        </h2>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          Admin / Owner
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-2 leading-relaxed">
+                        Ghi lại các ghi chú tính năng, báo bug lỗi, đường dẫn trang web, tiến độ fix và đồng bộ realtime giữa các Quản trị viên và Chủ sở hữu.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="pt-6 mt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-indigo-700 group-hover:translate-x-1 transition-transform">
+                    <span>Mở Sổ Ghi Chú &amp; Sửa Lỗi</span>
+                    <ArrowRight size={16} />
+                  </div>
+                </a>
               )}
             </div>
 

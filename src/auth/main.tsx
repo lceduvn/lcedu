@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import LoginApp from './LoginApp';
 import RegisterApp from './RegisterApp';
 import RecoveryApp from './RecoveryApp';
+import { CaroLC } from '../components/AmbientCaroBackground';
 import './index.css';
 
 const container = document.getElementById('root');
@@ -23,7 +24,12 @@ if (container) {
 
   root.render(
     <React.StrictMode>
-      <ComponentToRender />
+      <div className="min-h-screen w-full relative flex flex-col font-['Nunito',sans-serif] text-[#1e293b]">
+        <CaroLC />
+        <main className="flex-1 w-full relative z-10 overflow-y-auto">
+          <ComponentToRender />
+        </main>
+      </div>
     </React.StrictMode>
   );
 }

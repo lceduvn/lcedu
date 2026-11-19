@@ -1,6 +1,9 @@
 ﻿import React, { useState, useEffect, useRef } from 'react';
 import { AuthModal } from './AuthModal';
+import { LCAIAssistantModal } from './LCAIAssistantModal';
 import { getUserAvatarUrl } from '../utils/avatarHelper';
+import { SYSTEM_VERSION } from '../config/version';
+import { initVersionBadge } from '../platform/versionBadge';
 import { 
   Home, 
   GraduationCap, 
@@ -199,6 +202,8 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
     const [supportModalSubtitle, setSupportModalSubtitle] = useState("Chọn kênh kết nối trực tiếp với Quản trị viên LC Edu");
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+  const [lcaiModalOpen, setLcaiModalOpen] = useState(false);
+  const [lcaiInitialPrompt, setLcaiInitialPrompt] = useState<string | undefined>(undefined);
   const [supportModalNotice, setSupportModalNotice] = useState("Để đăng bài thi, giao bài tập cho lớp và quản trị học sinh, bạn vui lòng nhắn tin cho Admin kèm LCID và thông tin trường/lớp để được duyệt quyền nhanh chóng.");
   const [contactLinks, setContactLinks] = useState<any[]>([
     {
@@ -250,6 +255,8 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
 
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const notificationMenuRef = useRef<HTMLDivElement>(null);
+  const desktopNavRef = useRef<HTMLElement>(null);
+  const [desktopNavOverflow, setDesktopNavOverflow] = useState({ left: false, right: false });
 
   // Reactive current path tracking for instant SPA highlighting
   const [currentPath, setCurrentPath] = useState(() => {
@@ -257,6 +264,7 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
   });
 
   useEffect(() => {
+    initVersionBadge();
     if (propPath) {
       setCurrentPath(propPath);
     }
@@ -281,10 +289,18 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
     window.addEventListener('cl-route-changed', handleRouteSync);
     window.addEventListener('popstate', handleRouteSync);
     window.addEventListener('nd-account-switched', handleRouteSync);
+
+    const handleOpenLCAI = (e: any) => {
+      setLcaiInitialPrompt(e?.detail?.prompt);
+      setLcaiModalOpen(true);
+    };
+    window.addEventListener('lcai-open-assistant', handleOpenLCAI);
+
     return () => {
       window.removeEventListener('cl-route-changed', handleRouteSync);
       window.removeEventListener('popstate', handleRouteSync);
       window.removeEventListener('nd-account-switched', handleRouteSync);
+      window.removeEventListener('lcai-open-assistant', handleOpenLCAI);
     };
   }, []);
 
@@ -736,12 +752,13 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
     icon: any;
     exact?: boolean;
     external?: boolean;
-    tab?: 'exam' | 'timetable' | 'physics-lab' | 'quiz' | 'status';
+    tab?: 'exam' | 'timetable' | 'physics-lab' | 'quiz' | 'status' | 'learn';
     mobileLabel?: string;
   }
 
   const navLinks: NavLinkItem[] = [
     { href: '/status', label: 'Status', mobileLabel: 'Status LC', icon: Rss, tab: 'status' },
+    { href: '/learn', label: 'Tài liệu', mobileLabel: 'Tài liệu học tập', icon: BookOpen, tab: 'learn' },
     { href: '/exam', label: 'Kiểm tra', mobileLabel: 'Bài kiểm tra', icon: GraduationCap, tab: 'exam' },
     { href: '/quiz', label: 'Quiz', mobileLabel: 'Quiz LC', icon: Zap, tab: 'quiz' },
     { href: '/timetable', label: 'TKB', mobileLabel: 'Thời khóa biểu', icon: Calendar, tab: 'timetable' },
@@ -768,6 +785,7 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
           p === '/' ||
           p === '/index.html' ||
           p.startsWith('/quiz') ||
+          p.startsWith('/learn') ||
           p.startsWith('/timetable') ||
           p.startsWith('/timtable') ||
           p.startsWith('/physics-lab') ||
@@ -802,9 +820,51 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
     currentUser?.adminLevel === 'owner' ||
     (currentUser?.role === 'admin' && (currentUser?.codeId === '0000' || currentUser?.ndid === 'admin'));
   const isAdmin = isOwner || currentUser?.role === 'admin' || currentUser?.adminLevel === 'admin';
+  const isTeacherUser = Boolean(currentUser && (
+    currentUser.eduRole === 'teacher' ||
+    currentUser.isVerifiedTeacher ||
+    currentUser.teacherTier === 'verified' ||
+    isAdmin
+  ));
+  const classHref = '/class';
 
   const normalizedCurrent = (currentPath || '/').toLowerCase().replace(/\/+$/, '') || '/';
   const cleanCurrentPath = normalizedCurrent.replace(/^\/edu/, '') || '/';
+  const isTeacherManagementPath = cleanCurrentPath.startsWith('/teacher');
+
+  useEffect(() => {
+    const nav = desktopNavRef.current;
+    if (!nav) return;
+    const alignActiveTab = (behavior: ScrollBehavior = 'smooth') => {
+      const activeTab = nav.querySelector<HTMLElement>('[data-nav-active="true"]');
+      if (!activeTab) return;
+      const maxScroll = Math.max(0, nav.scrollWidth - nav.clientWidth);
+      const tabLeft = activeTab.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft;
+      const targetLeft = activeTab.offsetWidth >= nav.clientWidth
+        ? tabLeft
+        : tabLeft - (nav.clientWidth - activeTab.offsetWidth) / 2;
+      nav.scrollTo({ left: Math.max(0, Math.min(maxScroll, targetLeft)), behavior });
+    };
+    const updateOverflow = () => {
+      setDesktopNavOverflow({
+        left: nav.scrollLeft > 2,
+        right: nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2,
+      });
+    };
+    updateOverflow();
+    nav.addEventListener('scroll', updateOverflow, { passive: true });
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
+      updateOverflow();
+      requestAnimationFrame(() => alignActiveTab('auto'));
+    }) : null;
+    observer?.observe(nav);
+    nav.querySelectorAll<HTMLElement>(':scope > a').forEach((tab) => observer?.observe(tab));
+    requestAnimationFrame(() => alignActiveTab('auto'));
+    return () => {
+      nav.removeEventListener('scroll', updateOverflow);
+      observer?.disconnect();
+    };
+  }, [currentUser, currentPath]);
 
   return (
     <>
@@ -815,7 +875,7 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
         <div className="max-w-[1600px] h-full mx-auto px-3 sm:px-4 flex items-center justify-between gap-2 select-none relative">
           
           {/* Left: Brand */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 h-full">
             <a 
               href="/" 
               onClick={(e) => handleNavClick(e, '/')}
@@ -835,20 +895,26 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
             <div className="hidden md:block w-px h-5 bg-slate-200 mx-0.5 shrink-0"></div>
 
             {/* Desktop Navigation Links */}
-            <nav className="hidden md:flex items-center gap-1 shrink-0 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            <nav
+              ref={desktopNavRef}
+              style={{ maskImage: `${desktopNavOverflow.left ? 'linear-gradient(to right, transparent 0, #000 20px, ' : 'linear-gradient(to right, #000 0, '}${desktopNavOverflow.right ? '#000 calc(100% - 20px), transparent 100%)' : '#000 100%)'}` }}
+              className="hidden md:flex flex-1 min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+            >
               {navLinks.map((link) => {
                 const isExamActive = link.tab === 'exam' && (cleanCurrentPath.startsWith('/exam'));
                 const isQuizActive = link.tab === 'quiz' && cleanCurrentPath.startsWith('/quiz');
+                const isLearnActive = link.tab === 'learn' && (cleanCurrentPath.startsWith('/learn') || cleanCurrentPath.startsWith('/teacher/learn'));
                 const isTimetableActive = link.tab === 'timetable' && (cleanCurrentPath.startsWith('/timetable') || cleanCurrentPath.startsWith('/timtable'));
                 const isPhysicsLabActive = link.tab === 'physics-lab' && cleanCurrentPath.startsWith('/physics-lab');
                 const isStatusActive = link.tab === 'status' && cleanCurrentPath.startsWith('/status');
-                const isActive = link.tab === 'quiz' ? isQuizActive : (link.tab === 'timetable' ? isTimetableActive : (link.tab === 'physics-lab' ? isPhysicsLabActive : (link.tab === 'status' ? isStatusActive : isExamActive)));
+                const isActive = link.tab === 'learn' ? isLearnActive : (link.tab === 'quiz' ? isQuizActive : (link.tab === 'timetable' ? isTimetableActive : (link.tab === 'physics-lab' ? isPhysicsLabActive : (link.tab === 'status' ? isStatusActive : isExamActive))));
                 const Icon = link.icon;
 
                 return (
                   <a
                     key={link.href}
                     href={link.href}
+                    data-nav-active={isActive ? 'true' : undefined}
                     onClick={(e) => handleNavClick(e, link.href)}
                     target={link.external ? '_blank' : undefined}
                     rel={link.external ? 'noopener noreferrer' : undefined}
@@ -865,12 +931,29 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
                 );
               })}
 
+              <div className="w-px h-5 bg-slate-200 mx-1 shrink-0" aria-hidden="true" />
+              <a
+                href={classHref}
+                data-nav-active={cleanCurrentPath.startsWith('/class') ? 'true' : undefined}
+                onClick={(e) => handleNavClick(e, classHref)}
+                title="Lớp học"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-extrabold shrink-0 whitespace-nowrap transition-all ${
+                  cleanCurrentPath.startsWith('/class') || cleanCurrentPath.startsWith('/teacher/class')
+                    ? 'bg-teal-600 text-white shadow-sm shadow-teal-500/25'
+                    : 'text-teal-700 hover:text-teal-800 hover:bg-teal-50/80'
+                }`}
+              >
+                <GraduationCap size={14} className="shrink-0" />
+                <span>Lớp học</span>
+              </a>
+
               {/* Teacher link — chỉ hiện nếu là teacher hoặc admin */}
-              {currentUser && (currentUser.eduRole === 'teacher' || currentUser.isVerifiedTeacher || currentUser.teacherTier === 'verified' || isAdmin) && (
+              {isTeacherUser && (
                 <>
                   <div className="w-px h-4 bg-slate-200 mx-0.5 shrink-0" />
                   <a
                     href="/teacher"
+                    data-nav-active={isTeacherManagementPath ? 'true' : undefined}
                     onClick={(e) => handleNavClick(e, '/teacher')}
                     title="Công cụ Giáo viên"
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-extrabold shrink-0 whitespace-nowrap transition-all ${
@@ -887,8 +970,11 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
 
               {/* Admin link — chỉ hiện nếu là admin/owner */}
               {currentUser && (isAdmin || isOwner) && (
-                <a
+                <>
+                  <div className="w-px h-4 bg-slate-200 mx-0.5 shrink-0" aria-hidden="true" />
+                  <a
                     href="/admin"
+                    data-nav-active={cleanCurrentPath.startsWith('/admin') ? 'true' : undefined}
                     onClick={(e) => handleNavClick(e, '/admin')}
                     title="Trung tâm Quản trị"
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-extrabold shrink-0 whitespace-nowrap transition-all ${
@@ -900,6 +986,7 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
                     <ShieldCheck size={14} className="shrink-0" />
                     <span>Admin</span>
                   </a>
+                </>
               )}
             </nav>
           </div>
@@ -922,21 +1009,19 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
               <span className="hidden xl:inline text-[11px] whitespace-nowrap">Tiện ích</span>
             </button>
 
+            {/* Huy hiệu số phiên bản hệ thống trên thanh Navbar */}
+            <div 
+              className="hidden 2xl:flex items-center px-2.5 py-1 rounded-xl bg-slate-100/80 border border-slate-200/70 text-[10px] font-mono text-slate-500 font-bold select-none"
+              title={`Phiên bản phát hành LC Edu: ${SYSTEM_VERSION}`}
+            >
+              <span>{SYSTEM_VERSION}</span>
+            </div>
+
             {/* LCAI AI Button (Trừ khi đang ở chế độ kiểm tra exam) */}
             {!(window as any).eduAIExamModeGate && (
               <button
                 type="button"
-                onClick={() => {
-                  if (typeof (window as any).LCAI_Assistant?.toggle === 'function') {
-                    (window as any).LCAI_Assistant.toggle();
-                  } else if (typeof (window as any).EduAI_Assistant?.toggle === 'function') {
-                    (window as any).EduAI_Assistant.toggle();
-                  } else if (typeof (window as any).LCAI_Assistant?.toggle === 'function') {
-                    (window as any).LCAI_Assistant.toggle();
-                  } else if (typeof (window as any).ndAI_open === 'function') {
-                    (window as any).ndAI_open();
-                  }
-                }}
+                onClick={() => setLcaiModalOpen(true)}
                 title="Trợ lý Học tập LCAI"
                 className="p-2 rounded-xl border border-blue-200 bg-gradient-to-r from-blue-500 to-indigo-600 text-white hover:from-blue-600 hover:to-indigo-700 shadow-xs hover:shadow-md transition-all flex items-center gap-1.5 font-bold cursor-pointer shrink-0 whitespace-nowrap"
               >
@@ -1469,6 +1554,12 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
                         <LogOut size={14} />
                         <span>Đăng xuất tất cả</span>
                       </button>
+
+                      {/* Hiển thị số phiên bản hệ thống */}
+                      <div className="pt-2 mt-1 border-t border-slate-100 px-3 py-1 flex items-center justify-between text-[10px] text-slate-400 font-mono">
+                        <span>Phiên bản LC Edu</span>
+                        <span className="font-bold text-slate-500">{SYSTEM_VERSION}</span>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1528,13 +1619,15 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
         {/* Mobile Slide-down Navigation Drawer */}
         {mobileMenuOpen && (
           <div className="md:hidden bg-white/95 backdrop-blur-2xl border-b border-slate-200 shadow-xl px-4 py-3 flex flex-col gap-1.5 animate-in slide-in-from-top-2 duration-200">
+            <div className="px-3.5 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">Khám phá & học tập</div>
             {navLinks.map((link) => {
               const isExamActive = link.tab === 'exam' && (cleanCurrentPath.startsWith('/exam'));
               const isQuizActive = link.tab === 'quiz' && cleanCurrentPath.startsWith('/quiz');
+              const isLearnActive = link.tab === 'learn' && (cleanCurrentPath.startsWith('/learn') || cleanCurrentPath.startsWith('/teacher/learn'));
               const isTimetableActive = link.tab === 'timetable' && (cleanCurrentPath.startsWith('/timetable') || cleanCurrentPath.startsWith('/timtable'));
               const isPhysicsLabActive = link.tab === 'physics-lab' && cleanCurrentPath.startsWith('/physics-lab');
               const isStatusActive = link.tab === 'status' && (cleanCurrentPath.startsWith('/status') || cleanCurrentPath === '/' || cleanCurrentPath === '/index.html');
-              const isActive = link.tab === 'quiz' ? isQuizActive : (link.tab === 'timetable' ? isTimetableActive : (link.tab === 'physics-lab' ? isPhysicsLabActive : (link.tab === 'status' ? isStatusActive : isExamActive)));
+              const isActive = link.tab === 'learn' ? isLearnActive : (link.tab === 'quiz' ? isQuizActive : (link.tab === 'timetable' ? isTimetableActive : (link.tab === 'physics-lab' ? isPhysicsLabActive : (link.tab === 'status' ? isStatusActive : isExamActive))));
               const Icon = link.icon;
 
               return (
@@ -1556,23 +1649,28 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
               );
             })}
 
+            <div className="mt-2 border-t border-slate-100 pt-2">
+              <div className="px-3.5 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">Lớp học</div>
+            </div>
+            <a
+              href={classHref}
+              onClick={(e) => handleNavClick(e, classHref)}
+              className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-extrabold transition-all ${
+                cleanCurrentPath.startsWith('/class') || cleanCurrentPath.startsWith('/teacher/class')
+                  ? 'bg-teal-600 text-white'
+                  : 'text-teal-700 bg-teal-50 hover:bg-teal-100'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <GraduationCap size={16} />
+                <span>Lớp học</span>
+              </div>
+            </a>
+
             {currentUser && (
               <div className="pt-2.5 mt-1 border-t border-slate-100 flex flex-col gap-1.5">
-                {(isAdmin || isOwner) && (
-                  <a
-                    href="/admin"
-                    onClick={(e) => {
-                      setMobileMenuOpen(false);
-                      handleNavClick(e, '/admin');
-                    }}
-                    className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 transition-all border border-amber-200"
-                    title="Trung tâm Quản trị Admin"
-                  >
-                    <ShieldCheck size={16} className="text-amber-600" />
-                    <span>Admin</span>
-                  </a>
-                )}
-                {(currentUser?.eduRole === 'teacher' || currentUser?.isVerifiedTeacher || currentUser?.teacherTier === 'verified' || isAdmin) && (
+                <div className="px-3.5 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">Công cụ quản lý</div>
+                {isTeacherUser && (
                   <a
                     href="/teacher"
                     onClick={(e) => {
@@ -1583,6 +1681,20 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
                   >
                     <GraduationCap size={16} className="text-emerald-600" />
                     <span>Công cụ Giáo viên</span>
+                  </a>
+                )}
+                {(isAdmin || isOwner) && (
+                  <a
+                    href="/admin"
+                    onClick={(e) => {
+                      setMobileMenuOpen(false);
+                      handleNavClick(e, '/admin');
+                    }}
+                    className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 transition-all border border-orange-200"
+                    title="Trung tâm Quản trị Admin"
+                  >
+                    <ShieldCheck size={16} className="text-orange-600" />
+                    <span>Admin</span>
                   </a>
                 )}
                 <a
@@ -1635,6 +1747,14 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
                 </button>
               </div>
             )}
+
+            {/* Hiển thị số phiên bản hệ thống trên mobile drawer */}
+            <div className="pt-2.5 mt-1 border-t border-slate-100 flex items-center justify-between px-3.5 py-1.5 text-[11px] text-slate-400 font-mono">
+              <span>Phiên bản LC Edu</span>
+              <span className="font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200/70">
+                {SYSTEM_VERSION}
+              </span>
+            </div>
           </div>
         )}
       </header>
@@ -2058,6 +2178,15 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
         onSuccess={(user) => {
           setCurrentUser(user as any);
         }}
+      />
+      {/* Universal LCAI Assistant React Modal */}
+      <LCAIAssistantModal
+        isOpen={lcaiModalOpen}
+        onClose={() => {
+          setLcaiModalOpen(false);
+          setLcaiInitialPrompt(undefined);
+        }}
+        initialPrompt={lcaiInitialPrompt}
       />
     </>
   );

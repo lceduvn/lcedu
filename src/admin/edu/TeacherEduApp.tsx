@@ -26,6 +26,7 @@ import {
   Check,
   Layers,
   HelpCircle,
+  FileText,
 } from 'lucide-react';
 import { Toast } from './components/Toast';
 import { EditorTab } from './components/EditorTab';
@@ -59,6 +60,10 @@ import type {
   EduCategoriesConfig,
   ToastMessage,
   ExamProctoringConfig,
+  AttachedExamDocument,
+  ExamDisplayMode,
+  ExamVariant,
+  VariantShuffleMode,
 } from './types';
 
 const TEACHER_DRAFT_KEY = 'edu_teacher_editor_draft_v3';
@@ -158,6 +163,8 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
   const [fullDuration, setFullDuration] = useState<number>(90);
   const [pubTag, setPubTag] = useState<string>('');
   const [metaAuthor, setMetaAuthor] = useState<string>('');
+  const [linkedLessonId, setLinkedLessonId] = useState<string>('');
+  const [linkedLessonTitle, setLinkedLessonTitle] = useState<string>('');
   const [collaborators, setCollaborators] = useState<string[]>([]);
   const [collaboratorCodeIds, setCollaboratorCodeIds] = useState<string[]>([]);
   const [accessType, setAccessType] = useState<'all' | 'restricted'>('all');
@@ -208,6 +215,17 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
   const [passages, setPassages] = useState<PassageContext[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [isPublishing, setIsPublishing] = useState<boolean>(false);
+
+  // File đề thi & Nhiều mã đề
+  const [attachedDocument, setAttachedDocument] = useState<AttachedExamDocument | null | undefined>(null);
+  const [examDisplayMode, setExamDisplayMode] = useState<ExamDisplayMode>(() => {
+    if (typeof window !== 'undefined' && (window.location.search.includes('mode=file') || window.location.hash.includes('mode=file'))) {
+      return 'file_only';
+    }
+    return 'interactive_only';
+  });
+  const [examVariants, setExamVariants] = useState<ExamVariant[]>([]);
+  const [variantShuffleMode, setVariantShuffleMode] = useState<VariantShuffleMode>('fixed_variants');
 
   // Mandatory AI Audit state
   const [auditScore, setAuditScore] = useState<number | undefined>(undefined);
@@ -261,6 +279,12 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         if (d.pubHidden !== undefined) setPubHidden(d.pubHidden);
         if (d.pubHideLevel) setPubHideLevel(d.pubHideLevel);
         if (d.pubAllowTakeWhenHidden !== undefined) setPubAllowTakeWhenHidden(d.pubAllowTakeWhenHidden);
+        if (d.linkedLessonId) setLinkedLessonId(d.linkedLessonId);
+        if (d.linkedLessonTitle) setLinkedLessonTitle(d.linkedLessonTitle);
+        if (d.attachedDocument) setAttachedDocument(d.attachedDocument);
+        if (d.examDisplayMode) setExamDisplayMode(d.examDisplayMode);
+        if (Array.isArray(d.examVariants)) setExamVariants(d.examVariants);
+        if (d.variantShuffleMode) setVariantShuffleMode(d.variantShuffleMode);
         if (d.proctoring) setProctoring(d.proctoring);
         if (d.structure) setStructure(d.structure);
         if (d.structPoints) setStructPoints(d.structPoints);
@@ -290,6 +314,12 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
           metaSchool,
           metaBook,
           pubDesc,
+          linkedLessonId,
+          linkedLessonTitle,
+          attachedDocument,
+          examDisplayMode,
+          examVariants,
+          variantShuffleMode,
           pubHidden,
           pubHideLevel,
           pubAllowTakeWhenHidden,
@@ -326,6 +356,10 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
     pubHideLevel,
     pubAllowTakeWhenHidden,
     isDraft,
+    attachedDocument,
+    examDisplayMode,
+    examVariants,
+    variantShuffleMode,
     structure,
     structPoints,
     passages,
@@ -403,6 +437,8 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         if (pubId && pubId !== '') {
           setPubId('');
           setPubTitle('');
+          setLinkedLessonId('');
+          setLinkedLessonTitle('');
           setQuestions([]);
           setPassages([]);
           setIsDraft(true);
@@ -525,6 +561,12 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         hideLevel: pubHideLevel,
         allowTakeWhenHidden: pubAllowTakeWhenHidden,
         allowGuestExam,
+        linkedLessonId: linkedLessonId || undefined,
+        linkedLessonTitle: linkedLessonTitle || undefined,
+        attachedDocument: attachedDocument || undefined,
+        examDisplayMode,
+        examVariants: examVariants && examVariants.length > 0 ? examVariants : undefined,
+        variantShuffleMode,
         isDraft: true,
         status: 'draft' as const,
       };
@@ -583,6 +625,12 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         visibility: 'private',
         isDraft: true,
         status: 'draft',
+        linkedLessonId: linkedLessonId || undefined,
+        linkedLessonTitle: linkedLessonTitle || undefined,
+        attachedDocument: attachedDocument || undefined,
+        examDisplayMode,
+        examVariants: examVariants && examVariants.length > 0 ? examVariants : undefined,
+        variantShuffleMode,
         proctoring,
         passages,
         quizData: quizDataObj,
@@ -744,6 +792,12 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         hideLevel: pubHideLevel,
         allowTakeWhenHidden: pubAllowTakeWhenHidden,
         allowGuestExam,
+        linkedLessonId: linkedLessonId || undefined,
+        linkedLessonTitle: linkedLessonTitle || undefined,
+        attachedDocument: attachedDocument || undefined,
+        examDisplayMode,
+        examVariants: examVariants && examVariants.length > 0 ? examVariants : undefined,
+        variantShuffleMode,
         isDraft: false,
         status: 'published' as const,
       };
@@ -802,6 +856,12 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         visibility: 'public',
         isDraft: false,
         status: 'published',
+        linkedLessonId: linkedLessonId || undefined,
+        linkedLessonTitle: linkedLessonTitle || undefined,
+        attachedDocument: attachedDocument || undefined,
+        examDisplayMode,
+        examVariants: examVariants && examVariants.length > 0 ? examVariants : undefined,
+        variantShuffleMode,
         proctoring,
         passages,
         quizData: quizDataObj,
@@ -896,6 +956,12 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
       setMetaSchool(record.school || qData.school || 'LC Edu');
       setMetaBook(qData.book || '');
       setPubDesc(record.description || qData.description || '');
+      setLinkedLessonId(record.linkedLessonId || qData.linkedLessonId || '');
+      setLinkedLessonTitle(record.linkedLessonTitle || qData.linkedLessonTitle || '');
+      setAttachedDocument(record.attachedDocument || qData.attachedDocument || null);
+      setExamDisplayMode(record.examDisplayMode || qData.examDisplayMode || (record.attachedDocument || qData.attachedDocument ? 'both' : 'interactive_only'));
+      setExamVariants(Array.isArray(record.examVariants) ? record.examVariants : Array.isArray(qData.examVariants) ? qData.examVariants : []);
+      setVariantShuffleMode(record.variantShuffleMode || qData.variantShuffleMode || 'fixed_variants');
       setPubHot(Boolean(record.isHot));
       setPubComingSoon(Boolean(record.isComingSoon));
       setPubHidden(Boolean(record.isHidden || qData.isHidden));
@@ -953,7 +1019,21 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
     try {
       addToast('Đang xóa đề thi...', false, 'info');
       await deleteQuizFromFirestore(id);
+      setQuizzes((prev) => prev.filter((q) => q.id !== id && q.id?.toUpperCase() !== id.toUpperCase()));
       addToast('Đã xóa đề thi thành công.');
+
+      // Nếu đang mở trang sửa đề bị xóa, chuyển về danh sách kho đề
+      if (route.mode === 'editor' && (route.examId === id || route.examId?.toUpperCase() === id.toUpperCase())) {
+        const targetPath = '/teacher/exam';
+        if (typeof window !== 'undefined') {
+          window.history.pushState(null, '', targetPath);
+          window.dispatchEvent(
+            new CustomEvent('cl-route-changed', {
+              detail: { path: targetPath, fullUrl: targetPath },
+            })
+          );
+        }
+      }
     } catch (err: any) {
       addToast('Lỗi xóa đề: ' + (err?.message || err), true);
     }
@@ -1012,7 +1092,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
 
   if (authChecking) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 font-sans">
+      <div className="min-h-screen flex items-center justify-center bg-transparent font-sans">
         <div className="flex flex-col items-center gap-3">
           <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
           <p className="text-xs font-bold text-slate-500">Đang kiểm tra quyền truy cập Cổng Giáo viên...</p>
@@ -1024,7 +1104,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
   // Require Login
   if (!user) {
     return (
-      <div className="min-h-[75vh] flex items-center justify-center px-4 bg-slate-50 font-sans">
+      <div className="min-h-[75vh] flex items-center justify-center px-4 bg-transparent font-sans">
         <div className="bg-white rounded-3xl p-8 max-w-md w-full text-center border border-slate-200/90 shadow-sm space-y-4">
           <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto text-2xl font-black">
             🔒
@@ -1045,15 +1125,15 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
   }
 
   return (
-    <div className="min-h-screen bg-[#f0f7ff]/50 text-slate-800 font-sans h-screen overflow-hidden flex flex-col">
+    <div className="h-full w-full bg-transparent text-slate-800 font-sans overflow-hidden flex flex-col min-h-0">
       {/* Toast Feedback */}
       <Toast toasts={toasts} onDismiss={dismissToast} />
 
-      <div className="max-w-7xl mx-auto px-3 py-3 md:px-6 flex-1 overflow-y-auto">
-        {/* ========================================================= */}
-        {/* VIEW 1: KHO ĐỀ & QUẢN LÝ ĐỀ THI (/teacher/exam)           */}
-        {/* ========================================================= */}
-        {route.mode === 'list' && (
+      {/* ========================================================= */}
+      {/* VIEW 1: KHO ĐỀ & QUẢN LÝ ĐỀ THI (/teacher/exam)           */}
+      {/* ========================================================= */}
+      {route.mode === 'list' && (
+        <div className="max-w-7xl w-full mx-auto px-3 py-3 md:px-6 flex-1 min-h-0 overflow-y-auto pb-16">
           <div className="space-y-6">
             {/* Header Kho đề */}
             <header className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white/95 backdrop-blur-md p-4 rounded-2xl border border-slate-200/80 shadow-xs">
@@ -1089,20 +1169,40 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
               </div>
 
               <div className="flex items-center gap-2.5 flex-wrap">
+                {/* Nút Tạo đề bằng Tệp nổi bật */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExamDisplayMode('file_only');
+                    if (typeof (window as any).navigateTo === 'function') {
+                      (window as any).navigateTo('/teacher/exam/taode?mode=file');
+                    } else {
+                      window.location.href = '/teacher/exam/taode?mode=file';
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 hover:from-indigo-500 hover:to-blue-500 active:scale-98 text-white text-xs font-black rounded-xl shadow-md shadow-indigo-500/25 transition-all cursor-pointer"
+                  title="Tải lên tệp Word, PDF hoặc Ảnh đề thi và chấm chọn phiếu đáp án trực quan"
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>Tạo Đề Bằng Tệp (Word / PDF / Ảnh)</span>
+                </button>
+
                 {/* Nút Tạo đề mới nổi bật */}
                 <button
                   type="button"
                   onClick={() => {
+                    setExamDisplayMode('interactive_only');
                     if (typeof (window as any).navigateTo === 'function') {
                       (window as any).navigateTo('/teacher/exam/taode');
                     } else {
                       window.location.href = '/teacher/exam/taode';
                     }
                   }}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white text-xs font-black rounded-xl shadow-md shadow-blue-500/20 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 active:scale-98 text-slate-700 text-xs font-bold rounded-xl shadow-2xs transition-all cursor-pointer"
+                  title="Biên soạn từng câu hỏi tương tác"
                 >
-                  <Plus className="w-4 h-4" />
-                  <span>Tạo Đề Mới</span>
+                  <Plus className="w-4 h-4 text-slate-500" />
+                  <span>Soạn Đề Tương Tác</span>
                 </button>
 
                 {/* AI Generator Button */}
@@ -1127,10 +1227,11 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                 {/* Link to Class */}
                 <a
                   href="/teacher/class"
+                  title="Mở lớp học để theo dõi thí sinh và nhật ký thi theo thời gian thực"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-extrabold text-xs rounded-xl border border-emerald-200 transition-all shadow-xs"
                 >
                   <Users className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Lớp học</span>
+                  <span>Giám sát thi</span>
                 </a>
 
                 {/* Link to Hub */}
@@ -1155,15 +1256,16 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
               onToggleHidden={handleToggleHidden}
             />
           </div>
-        )}
+        </div>
+      )}
 
-        {/* ========================================================= */}
-        {/* VIEW 2: TRÌNH TẠO / BIÊN SOẠN ĐỀ THI (/taode hoặc /:id)   */}
-        {/* ========================================================= */}
-        {route.mode === 'editor' && (
-          <div className="space-y-4">
-            {/* Top Sticky Header phong cách Azota & LC Edu Design System */}
-            <header className="sticky top-2 z-40 bg-white/95 backdrop-blur-md border border-slate-200/90 px-3 py-2 md:px-4 rounded-xl shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-2">
+      {/* ========================================================= */}
+      {/* VIEW 2: TRÌNH TẠO / BIÊN SOẠN ĐỀ THI (/taode hoặc /:id)   */}
+      {/* ========================================================= */}
+      {route.mode === 'editor' && (
+        <div className="max-w-7xl w-full mx-auto px-3 py-2 md:px-6 flex-1 min-h-0 flex flex-col overflow-hidden space-y-2">
+          {/* Top Sticky Header phong cách Azota & LC Edu Design System */}
+            <header className="shrink-0 bg-white/95 backdrop-blur-md border border-slate-200/90 px-3 py-2 md:px-4 rounded-xl shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-2">
               {/* Bên trái: Nút Quay lại, Tiêu đề sửa inline, Mã đề, Badge trạng thái */}
               <div className="flex items-center gap-3 flex-wrap flex-1 min-w-0">
                 {/* Back to Exam List */}
@@ -1277,7 +1379,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
             </header>
 
             {/* Thanh phân nhánh chuyên nghiệp (Sub-navigation tabs chuẩn tác vụ) */}
-            <div className="flex items-center justify-between gap-2 border-b border-slate-200/90 pb-2 flex-wrap">
+            <div className="shrink-0 flex items-center justify-between gap-2 border-b border-slate-200/90 pb-2 flex-wrap">
               <div className="flex items-center gap-1.5 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/70 flex-wrap">
                 <button
                   type="button"
@@ -1393,84 +1495,98 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
             {editorSubTab === 'questions' && (
               <>
                 {editorCanvasMode === 'visual' ? (
-                  <EditorTab
-                    user={user}
-                    categories={categories}
-                    pubId={pubId}
-                    setPubId={setPubId}
-                    pubTitle={pubTitle}
-                    setPubTitle={setPubTitle}
-                    pubClass={pubClass}
-                    setPubClass={setPubClass}
-                    pubSubject={pubSubject}
-                    setPubSubject={setPubSubject}
-                    examType={examType}
-                    setExamType={setExamType}
-                    matrixDuration={matrixDuration}
-                    setMatrixDuration={setMatrixDuration}
-                    fullDuration={fullDuration}
-                    setFullDuration={setFullDuration}
-                    pubTag={pubTag}
-                    setPubTag={setPubTag}
-                    metaAuthor={metaAuthor}
-                    setMetaAuthor={setMetaAuthor}
-                    collaborators={collaborators}
-                    setCollaborators={setCollaborators}
-                    collaboratorCodeIds={collaboratorCodeIds}
-                    setCollaboratorCodeIds={setCollaboratorCodeIds}
-                    accessType={accessType}
-                    setAccessType={setAccessType}
-                    allowedCodeIds={allowedCodeIds}
-                    setAllowedCodeIds={setAllowedCodeIds}
-                    metaYear={metaYear}
-                    setMetaYear={setMetaYear}
-                    metaSchool={metaSchool}
-                    setMetaSchool={setMetaSchool}
-                    metaBook={metaBook}
-                    setMetaBook={setMetaBook}
-                    pubDesc={pubDesc}
-                    setPubDesc={setPubDesc}
-                    pubHot={pubHot}
-                    setPubHot={setPubHot}
-                    pubComingSoon={pubComingSoon}
-                    setPubComingSoon={setPubComingSoon}
-                    pubHidden={pubHidden}
-                    setPubHidden={setPubHidden}
-                    pubHideLevel={pubHideLevel}
-                    setPubHideLevel={setPubHideLevel}
-                    pubAllowTakeWhenHidden={pubAllowTakeWhenHidden}
-                    setPubAllowTakeWhenHidden={setPubAllowTakeWhenHidden}
-                    proctoring={proctoring}
-                    setProctoring={setProctoring}
-                    structure={structure}
-                    setStructure={setStructure}
-                    structPoints={structPoints}
-                    setStructPoints={setStructPoints}
-                    passages={passages}
-                    setPassages={setPassages}
-                    questions={questions}
-                    setQuestions={setQuestions}
-                    isPublishing={isPublishing}
-                    onPublish={handlePublish}
-                    onTestInRunner={() => setEditorSubTab('runner')}
-                    onExportJson={handleExportJson}
-                    onOpenAIGen={() => setIsAIGenOpen(true)}
-                    auditScore={auditScore}
-                    onOpenAIReview={() => setIsAIReviewOpen(true)}
-                    onOpenAIExplanation={() => setIsAIExplanationOpen(true)}
-                    onToast={addToast}
-                    onLoadToEditor={(id) => handleLoadPostToEditor(id, true)}
-                    quizzes={quizzes}
-                    editorViewMode={editorViewMode}
-                    setEditorViewMode={setEditorViewMode}
-                    onClearDraft={() => {
-                      try {
-                        localStorage.removeItem(TEACHER_DRAFT_KEY);
-                      } catch (_) {}
-                    }}
-                  />
+                  <div className="flex-1 min-h-0 w-full overflow-y-auto pb-16">
+                    <EditorTab
+                      user={user}
+                      categories={categories}
+                      pubId={pubId}
+                      setPubId={setPubId}
+                      pubTitle={pubTitle}
+                      setPubTitle={setPubTitle}
+                      pubClass={pubClass}
+                      setPubClass={setPubClass}
+                      pubSubject={pubSubject}
+                      setPubSubject={setPubSubject}
+                      examType={examType}
+                      setExamType={setExamType}
+                      matrixDuration={matrixDuration}
+                      setMatrixDuration={setMatrixDuration}
+                      fullDuration={fullDuration}
+                      setFullDuration={setFullDuration}
+                      pubTag={pubTag}
+                      setPubTag={setPubTag}
+                      metaAuthor={metaAuthor}
+                      setMetaAuthor={setMetaAuthor}
+                      collaborators={collaborators}
+                      setCollaborators={setCollaborators}
+                      collaboratorCodeIds={collaboratorCodeIds}
+                      setCollaboratorCodeIds={setCollaboratorCodeIds}
+                      accessType={accessType}
+                      setAccessType={setAccessType}
+                      allowedCodeIds={allowedCodeIds}
+                      setAllowedCodeIds={setAllowedCodeIds}
+                      metaYear={metaYear}
+                      setMetaYear={setMetaYear}
+                      metaSchool={metaSchool}
+                      setMetaSchool={setMetaSchool}
+                      metaBook={metaBook}
+                      setMetaBook={setMetaBook}
+                      pubDesc={pubDesc}
+                      setPubDesc={setPubDesc}
+                      pubHot={pubHot}
+                      setPubHot={setPubHot}
+                      pubComingSoon={pubComingSoon}
+                      setPubComingSoon={setPubComingSoon}
+                      pubHidden={pubHidden}
+                      setPubHidden={setPubHidden}
+                      pubHideLevel={pubHideLevel}
+                      setPubHideLevel={setPubHideLevel}
+                      pubAllowTakeWhenHidden={pubAllowTakeWhenHidden}
+                      setPubAllowTakeWhenHidden={setPubAllowTakeWhenHidden}
+                      proctoring={proctoring}
+                      setProctoring={setProctoring}
+                      linkedLessonId={linkedLessonId}
+                      setLinkedLessonId={setLinkedLessonId}
+                      linkedLessonTitle={linkedLessonTitle}
+                      setLinkedLessonTitle={setLinkedLessonTitle}
+                      attachedDocument={attachedDocument}
+                      setAttachedDocument={setAttachedDocument}
+                      examDisplayMode={examDisplayMode}
+                      setExamDisplayMode={setExamDisplayMode}
+                      examVariants={examVariants}
+                      setExamVariants={setExamVariants}
+                      variantShuffleMode={variantShuffleMode}
+                      setVariantShuffleMode={setVariantShuffleMode}
+                      structure={structure}
+                      setStructure={setStructure}
+                      structPoints={structPoints}
+                      setStructPoints={setStructPoints}
+                      passages={passages}
+                      setPassages={setPassages}
+                      questions={questions}
+                      setQuestions={setQuestions}
+                      isPublishing={isPublishing}
+                      onPublish={handlePublish}
+                      onTestInRunner={() => setEditorSubTab('runner')}
+                      onExportJson={handleExportJson}
+                      onOpenAIGen={() => setIsAIGenOpen(true)}
+                      auditScore={auditScore}
+                      onOpenAIReview={() => setIsAIReviewOpen(true)}
+                      onOpenAIExplanation={() => setIsAIExplanationOpen(true)}
+                      onToast={addToast}
+                      onLoadToEditor={(id) => handleLoadPostToEditor(id, true)}
+                      quizzes={quizzes}
+                      editorViewMode={editorViewMode}
+                      setEditorViewMode={setEditorViewMode}
+                      onClearDraft={() => {
+                        try {
+                          localStorage.removeItem(TEACHER_DRAFT_KEY);
+                        } catch (_) {}
+                      }}
+                    />
+                  </div>
                 ) : (
-                  <div className="-mx-4 -my-4 sm:-mx-6 sm:-my-6">
+                  <div className="flex-1 min-h-0 -mx-4 sm:-mx-6 flex flex-col overflow-hidden">
                     <ExamBuilderDashboard
                       questions={questions}
                       setQuestions={setQuestions}
@@ -1509,90 +1625,101 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
             )}
 
             {editorSubTab === 'settings' && (
-              <ExamSettingsSection
-                pubTitle={pubTitle}
-                setPubTitle={setPubTitle}
-                pubClass={pubClass}
-                setPubClass={setPubClass}
-                pubSubject={pubSubject}
-                setPubSubject={setPubSubject}
-                examType={examType}
-                setExamType={setExamType}
-                matrixDuration={matrixDuration}
-                setMatrixDuration={setMatrixDuration}
-                fullDuration={fullDuration}
-                setFullDuration={setFullDuration}
-                metaSchool={metaSchool}
-                setMetaSchool={setMetaSchool}
-                metaYear={metaYear}
-                setMetaYear={setMetaYear}
-                metaBook={metaBook}
-                setMetaBook={setMetaBook}
-                pubDesc={pubDesc}
-                setPubDesc={setPubDesc}
-                structure={structure}
-                setStructure={setStructure}
-                accessType={accessType}
-                setAccessType={setAccessType}
-                allowedCodeIds={allowedCodeIds}
-                setAllowedCodeIds={setAllowedCodeIds}
-                collaborators={collaborators}
-                setCollaborators={setCollaborators}
-                collaboratorCodeIds={collaboratorCodeIds}
-                setCollaboratorCodeIds={setCollaboratorCodeIds}
-                proctoring={proctoring}
-                setProctoring={setProctoring}
-                pubHidden={pubHidden}
-                setPubHidden={setPubHidden}
-                pubHideLevel={pubHideLevel}
-                setPubHideLevel={setPubHideLevel}
-                pubAllowTakeWhenHidden={pubAllowTakeWhenHidden}
-                setPubAllowTakeWhenHidden={setPubAllowTakeWhenHidden}
-                allowGuestExam={allowGuestExam}
-                setAllowGuestExam={setAllowGuestExam}
-                categories={categories}
-                onSaveDraft={handleSaveDraft}
-                onPublish={handlePublish}
-                isPublishing={isPublishing}
-                isDraft={isDraft}
-              />
+              <div className="flex-1 min-h-0 w-full overflow-y-auto pb-16">
+                <ExamSettingsSection
+                  pubTitle={pubTitle}
+                  setPubTitle={setPubTitle}
+                  pubClass={pubClass}
+                  setPubClass={setPubClass}
+                  pubSubject={pubSubject}
+                  setPubSubject={setPubSubject}
+                  examType={examType}
+                  setExamType={setExamType}
+                  matrixDuration={matrixDuration}
+                  setMatrixDuration={setMatrixDuration}
+                  fullDuration={fullDuration}
+                  setFullDuration={setFullDuration}
+                  metaSchool={metaSchool}
+                  setMetaSchool={setMetaSchool}
+                  metaYear={metaYear}
+                  setMetaYear={setMetaYear}
+                  metaBook={metaBook}
+                  setMetaBook={setMetaBook}
+                  pubDesc={pubDesc}
+                  setPubDesc={setPubDesc}
+                  structure={structure}
+                  setStructure={setStructure}
+                  accessType={accessType}
+                  setAccessType={setAccessType}
+                  allowedCodeIds={allowedCodeIds}
+                  setAllowedCodeIds={setAllowedCodeIds}
+                  collaborators={collaborators}
+                  setCollaborators={setCollaborators}
+                  collaboratorCodeIds={collaboratorCodeIds}
+                  setCollaboratorCodeIds={setCollaboratorCodeIds}
+                  proctoring={proctoring}
+                  setProctoring={setProctoring}
+                  pubHidden={pubHidden}
+                  setPubHidden={setPubHidden}
+                  pubHideLevel={pubHideLevel}
+                  setPubHideLevel={setPubHideLevel}
+                  pubAllowTakeWhenHidden={pubAllowTakeWhenHidden}
+                  setPubAllowTakeWhenHidden={setPubAllowTakeWhenHidden}
+                  allowGuestExam={allowGuestExam}
+                  setAllowGuestExam={setAllowGuestExam}
+                  categories={categories}
+                  onSaveDraft={handleSaveDraft}
+                  onPublish={handlePublish}
+                  isPublishing={isPublishing}
+                  isDraft={isDraft}
+                />
+              </div>
             )}
 
             {editorSubTab === 'audit' && (
-              <ExamAuditSection
-                auditScore={auditScore}
-                auditRemarks={auditRemarks}
-                auditPassed={auditPassed}
-                auditTimestamp={auditTimestamp}
-                auditSignature={auditSignature}
-                auditDetails={auditDetails}
-                questions={questions}
-                onOpenAIReview={() => setIsAIReviewOpen(true)}
-                onSaveDraft={handleSaveDraft}
-                onPublish={handlePublish}
-                isPublishing={isPublishing}
-                isDraft={isDraft}
-              />
+              <div className="flex-1 min-h-0 w-full overflow-y-auto pb-16">
+                <ExamAuditSection
+                  auditScore={auditScore}
+                  auditRemarks={auditRemarks}
+                  auditPassed={auditPassed}
+                  auditTimestamp={auditTimestamp}
+                  auditSignature={auditSignature}
+                  auditDetails={auditDetails}
+                  questions={questions}
+                  onOpenAIReview={() => setIsAIReviewOpen(true)}
+                  onSaveDraft={handleSaveDraft}
+                  onPublish={handlePublish}
+                  isPublishing={isPublishing}
+                  isDraft={isDraft}
+                />
+              </div>
             )}
 
             {editorSubTab === 'runner' && (
-              <RunnerTab
-                editorQuestions={questions}
-                editorTitle={pubTitle}
-                editorGrade={pubClass}
-                editorSubject={pubSubject}
-                matrixDuration={matrixDuration}
-                fullDuration={fullDuration}
-                editorStructure={structure}
-                passages={passages}
-                proctoring={proctoring}
-                onToast={addToast}
-                onBackToEditor={() => setEditorSubTab('questions')}
-              />
+              <div className="flex-1 min-h-0 w-full overflow-y-auto pb-16">
+                <RunnerTab
+                  editorQuestions={questions}
+                  editorTitle={pubTitle}
+                  editorGrade={pubClass}
+                  editorSubject={pubSubject}
+                  matrixDuration={matrixDuration}
+                  fullDuration={fullDuration}
+                  editorStructure={structure}
+                  passages={passages}
+                  proctoring={proctoring}
+                  attachedDocument={attachedDocument}
+                  examDisplayMode={examDisplayMode}
+                  examVariants={examVariants}
+                  variantShuffleMode={variantShuffleMode}
+                  linkedLessonId={linkedLessonId}
+                  linkedLessonTitle={linkedLessonTitle}
+                  onToast={addToast}
+                  onBackToEditor={() => setEditorSubTab('questions')}
+                />
+              </div>
             )}
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Modals */}
       <AIGenModal

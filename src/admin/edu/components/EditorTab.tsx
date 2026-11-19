@@ -65,6 +65,11 @@ import { RubricModal } from './modals/RubricModal';
 import { ProctoringConfigModal } from './modals/ProctoringConfigModal';
 import { EduGuideModal } from './modals/EduGuideModal';
 import { LoadExamModal } from './modals/LoadExamModal';
+import { LessonPickerModal } from './modals/LessonPickerModal';
+import { QuickAnswerSheetBuilder } from './QuickAnswerSheetBuilder';
+import { ExamVariantModal } from './modals/ExamVariantModal';
+import { DocumentViewer } from '../../../learn/components/DocumentViewer';
+import { uploadFileToImgBB } from '../../../services/storageService';
 import { saveQuestionToBank, lookupUserByNdid } from '../services/firebaseService';
 import {
   extractTextFromDocx,
@@ -80,6 +85,10 @@ import type {
   EduCategoriesConfig,
   AdminUser,
   ExamProctoringConfig,
+  AttachedExamDocument,
+  ExamDisplayMode,
+  ExamVariant,
+  VariantShuffleMode,
 } from '../types';
 
 export const ALL_QUESTION_TYPES: { key: QuestionType; label: string }[] = [
@@ -146,6 +155,18 @@ interface EditorTabProps {
   setPubAllowTakeWhenHidden?: (val: boolean) => void;
   proctoring?: ExamProctoringConfig;
   setProctoring?: React.Dispatch<React.SetStateAction<ExamProctoringConfig>>;
+  linkedLessonId?: string;
+  setLinkedLessonId?: (val: string) => void;
+  linkedLessonTitle?: string;
+  setLinkedLessonTitle?: (val: string) => void;
+  attachedDocument?: AttachedExamDocument | null;
+  setAttachedDocument?: React.Dispatch<React.SetStateAction<AttachedExamDocument | null | undefined>>;
+  examDisplayMode?: ExamDisplayMode;
+  setExamDisplayMode?: (val: ExamDisplayMode) => void;
+  examVariants?: ExamVariant[];
+  setExamVariants?: React.Dispatch<React.SetStateAction<ExamVariant[]>>;
+  variantShuffleMode?: VariantShuffleMode;
+  setVariantShuffleMode?: (val: VariantShuffleMode) => void;
 
   // Structure state
   structure: ExamStructure;
@@ -253,6 +274,18 @@ export const EditorTab: React.FC<EditorTabProps> = ({
   setPubAllowTakeWhenHidden,
   proctoring,
   setProctoring,
+  linkedLessonId,
+  setLinkedLessonId,
+  linkedLessonTitle,
+  setLinkedLessonTitle,
+  attachedDocument,
+  setAttachedDocument,
+  examDisplayMode = 'interactive_only',
+  setExamDisplayMode,
+  examVariants = [],
+  setExamVariants,
+  variantShuffleMode = 'fixed_variants',
+  setVariantShuffleMode,
   structure,
   setStructure,
   structPoints,
@@ -287,7 +320,64 @@ export const EditorTab: React.FC<EditorTabProps> = ({
   };
 
   const [isLoadExamOpen, setIsLoadExamOpen] = useState(false);
+  const [isLessonPickerOpen, setIsLessonPickerOpen] = useState(false);
   const [showLivePreview, setShowLivePreview] = useState(false);
+
+  // State Quản lý File Đề thi & Nhiều Mã Đề
+  const [isVariantModalOpen, setIsVariantModalOpen] = useState(false);
+  const [showDocPreview, setShowDocPreview] = useState(false);
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ percent: number; text: string } | null>(null);
+
+  const handleUploadExamDocument = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setIsUploadingDoc(true);
+      setUploadProgress({ percent: 10, text: `Bắt đầu xử lý "${file.name}"...` });
+      onToast(`Đang tải lên tệp "${file.name}"...`);
+      const res = await uploadFileToImgBB(file, {
+        onProgress: (percent, text) => {
+          setUploadProgress({ percent, text });
+        },
+      });
+      const cleanUrl = typeof res === 'string' ? res : (res as any)?.url || '';
+      if (!cleanUrl) {
+        throw new Error('Không nhận được địa chỉ liên kết tệp.');
+      }
+      const ext = file.name.split('.').pop()?.toLowerCase() || '';
+      let fType: 'pdf' | 'docx' | 'image' | 'pptx' | 'doc' = 'pdf';
+      if (ext === 'docx') fType = 'docx';
+      else if (ext === 'doc') fType = 'doc';
+      else if (ext === 'pptx') fType = 'pptx';
+      else if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg'].includes(ext)) fType = 'image';
+
+      const docObj: AttachedExamDocument = {
+        fileUrl: cleanUrl,
+        fileName: file.name,
+        fileType: fType,
+        fileSize: file.size,
+        allowDownload: false,
+      };
+
+      if (setAttachedDocument) {
+        setAttachedDocument(docObj);
+      }
+      if (setExamDisplayMode && examDisplayMode === 'interactive_only') {
+        setExamDisplayMode('file_only');
+      }
+      onToast(`Tải lên tệp đề thi thành công: ${file.name}`);
+    } catch (err: any) {
+      console.error('[EditorTab] Lỗi tải tệp đề thi:', err);
+      onToast('Lỗi tải tệp đề thi: ' + (err?.message || err), true);
+    } finally {
+      setIsUploadingDoc(false);
+      setUploadProgress(null);
+      // Reset input để có thể chọn lại cùng một file
+      e.target.value = '';
+    }
+  };
 
   // Apply JSON uploaded from file or backup
   const handleApplyJsonPayload = (payload: any) => {
@@ -298,6 +388,8 @@ export const EditorTab: React.FC<EditorTabProps> = ({
       if (record.grade || record.class) setPubClass(record.grade || record.class);
       if (record.subject) setPubSubject(record.subject);
       if (record.examType) setExamType(record.examType);
+      if (record.linkedLessonId && setLinkedLessonId) setLinkedLessonId(record.linkedLessonId);
+      if (record.linkedLessonTitle && setLinkedLessonTitle) setLinkedLessonTitle(record.linkedLessonTitle);
       if (record.author !== undefined) setMetaAuthor(record.author);
       if (record.school) setMetaSchool(record.school);
       if (Array.isArray(record.collaborators)) setCollaborators(record.collaborators);
@@ -637,16 +729,17 @@ export const EditorTab: React.FC<EditorTabProps> = ({
 
     setIsProcessingDocx(true);
     try {
-      onToast('Đang đọc dữ liệu từ tệp Word...', false);
+      onToast(`Đang đọc và phân tích tệp "${file.name}"...`, false);
       const text = await extractTextFromDocx(file);
       const parsed = parseQuestionsWithRegex(text);
       if (parsed.length === 0) {
-        onToast('Không bóc tách được câu hỏi nào từ tệp. Bạn có thể dùng chế độ JSON.', true);
+        onToast('Không bóc tách được câu hỏi nào từ tệp. Bạn có thể dùng chế độ JSON hoặc đính kèm tệp gốc.', true);
       } else {
         setQuestions((prev) => [...prev, ...parsed]);
         onToast(`Đã nạp thành công ${parsed.length} câu hỏi từ tệp "${file.name}"!`);
       }
     } catch (e: any) {
+      console.error('[EditorTab] Lỗi đọc tệp Word:', e);
       onToast('Lỗi đọc tệp Word: ' + (e?.message || e), true);
     } finally {
       setIsProcessingDocx(false);
@@ -1120,6 +1213,280 @@ export const EditorTab: React.FC<EditorTabProps> = ({
   }, 0);
   const roundedPoints = Math.round(totalPoints * 100) / 100;
 
+  // Render khối Chế độ đề thi & Đề bằng Tệp (Word / PDF / Ảnh) + Phiếu trả lời
+  const renderExamModeAndFileSection = () => {
+    return (
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-2xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+              <FileText className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-extrabold text-slate-900 text-xs sm:text-sm flex items-center gap-2">
+                <span>Định Dạng &amp; Chế Độ Đề Thi</span>
+                {attachedDocument && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">
+                    Đã đính kèm tệp
+                  </span>
+                )}
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Hỗ trợ ra đề bằng file Word, PDF hoặc Ảnh + Phiếu trả lời, hoặc kết hợp với câu hỏi tương tác.
+              </p>
+            </div>
+          </div>
+
+          {/* Nút Quản lý Nhiều Mã Đề (101, 102...) */}
+          <button
+            type="button"
+            onClick={() => setIsVariantModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold text-xs border border-indigo-200 shadow-2xs transition-all cursor-pointer"
+          >
+            <Layers className="w-3.5 h-3.5 text-indigo-600" />
+            <span>
+              Quản lý nhiều mã đề{' '}
+              {examVariants && examVariants.length > 0 && `(${examVariants.length} mã)`}
+            </span>
+          </button>
+        </div>
+
+        {/* 3 Lựa chọn chế độ đề thi (tương tự /learn) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {/* Chế độ 1: Đề thi bằng Tệp + Phiếu trả lời */}
+          <div
+            onClick={() => setExamDisplayMode && setExamDisplayMode('file_only')}
+            className={`p-3 rounded-xl border transition-all cursor-pointer flex flex-col justify-between ${
+              examDisplayMode === 'file_only'
+                ? 'bg-blue-50/80 border-blue-600 shadow-xs ring-2 ring-blue-400/20'
+                : 'bg-slate-50/70 border-slate-200 hover:bg-white'
+            }`}
+          >
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-base">📄</span>
+              <span className="text-xs font-bold text-slate-900">
+                Đề thi bằng Tệp + Phiếu trả lời
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 leading-snug">
+              Học sinh đọc đề qua file (Word / PDF / Ảnh) và chấm chọn đáp án trên phiếu trả lời trực quan.
+            </p>
+          </div>
+
+          {/* Chế độ 2: Đề thi Soạn thảo tương tác */}
+          <div
+            onClick={() => setExamDisplayMode && setExamDisplayMode('interactive_only')}
+            className={`p-3 rounded-xl border transition-all cursor-pointer flex flex-col justify-between ${
+              examDisplayMode === 'interactive_only'
+                ? 'bg-blue-50/80 border-blue-600 shadow-xs ring-2 ring-blue-400/20'
+                : 'bg-slate-50/70 border-slate-200 hover:bg-white'
+            }`}
+          >
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-base">📝</span>
+              <span className="text-xs font-bold text-slate-900">
+                Chỉ câu hỏi biên soạn tương tác
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 leading-snug">
+              Hiển thị từng câu hỏi độc lập với công thức toán LaTeX, đa phương tiện và barem chấm điểm.
+            </p>
+          </div>
+
+          {/* Chế độ 3: Kết hợp cả hai */}
+          <div
+            onClick={() => setExamDisplayMode && setExamDisplayMode('both')}
+            className={`p-3 rounded-xl border transition-all cursor-pointer flex flex-col justify-between ${
+              examDisplayMode === 'both'
+                ? 'bg-blue-50/80 border-blue-600 shadow-xs ring-2 ring-blue-400/20'
+                : 'bg-slate-50/70 border-slate-200 hover:bg-white'
+            }`}
+          >
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-base">🔄</span>
+              <span className="text-xs font-bold text-slate-900">
+                Kết hợp cả hai (Tệp + Tương tác)
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 leading-snug">
+              Học sinh vừa có thể xem file tài liệu đề gốc, vừa có danh sách câu hỏi tương tác để làm bài.
+            </p>
+          </div>
+        </div>
+
+        {/* Khu vực Tải lên Tệp Đề thi khi ở chế độ file_only hoặc both */}
+        {(examDisplayMode === 'file_only' || examDisplayMode === 'both' || attachedDocument) && (
+          <div className="p-4 bg-slate-50/80 rounded-2xl border border-slate-200/90 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <Upload className="w-3.5 h-3.5 text-blue-600" />
+                <span>Tệp đề thi đính kèm (DOCX, PDF, JPG, PNG, WebP)</span>
+              </span>
+
+              <div className="flex items-center gap-2">
+                {/* Nút Upload */}
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{isUploadingDoc ? 'Đang tải lên...' : attachedDocument ? 'Đổi tệp khác' : 'Tải tệp đề thi lên'}</span>
+                  <input
+                    type="file"
+                    accept=".docx,.pdf,.doc,image/*,.pptx"
+                    className="hidden"
+                    onChange={handleUploadExamDocument}
+                    disabled={isUploadingDoc}
+                  />
+                </label>
+
+                {/* Nút Xem trước */}
+                {attachedDocument?.fileUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setShowDocPreview(!showDocPreview)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 font-bold text-xs rounded-xl border border-slate-200 shadow-2xs cursor-pointer transition-all"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-slate-600" />
+                    <span>{showDocPreview ? 'Thu gọn xem trước' : 'Xem trước tệp'}</span>
+                  </button>
+                )}
+
+                {/* Nút Hủy tệp */}
+                {attachedDocument && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (setAttachedDocument) setAttachedDocument(null);
+                      setShowDocPreview(false);
+                    }}
+                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                    title="Gỡ bỏ tệp đề thi này"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Thanh Loading Tiến độ tải file */}
+            {isUploadingDoc && (
+              <div className="p-3 bg-blue-50/90 border border-blue-200 rounded-xl space-y-1.5 animate-in fade-in duration-200">
+                <div className="flex items-center justify-between text-xs font-bold text-blue-900">
+                  <span className="flex items-center gap-2">
+                    <span className="inline-block w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+                    <span>{uploadProgress?.text || 'Đang tải tệp lên hệ thống...'}</span>
+                  </span>
+                  <span>{uploadProgress?.percent ?? 0}%</span>
+                </div>
+                <div className="w-full h-2 bg-blue-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-300"
+                    style={{ width: `${uploadProgress?.percent ?? 5}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Hoặc Dán liên kết tệp trực tuyến (Google Drive, OneDrive, URL HTTPS) */}
+            <div className="flex items-center gap-2 pt-1">
+              <input
+                type="url"
+                placeholder="Hoặc dán liên kết tệp trực tuyến (Google Drive, OneDrive, URL tài liệu HTTPS...)"
+                value={attachedDocument?.fileUrl?.startsWith('http') ? attachedDocument.fileUrl : ''}
+                onChange={(e) => {
+                  const val = e.target.value.trim();
+                  if (!val) return;
+                  const lower = val.toLowerCase();
+                  let fType: 'pdf' | 'docx' | 'image' | 'pptx' | 'doc' = 'pdf';
+                  if (lower.includes('.docx')) fType = 'docx';
+                  else if (lower.includes('.doc')) fType = 'doc';
+                  else if (lower.includes('.pptx')) fType = 'pptx';
+                  else if (lower.match(/\.(jpg|jpeg|png|webp|gif|svg)/)) fType = 'image';
+
+                  const nameFromUrl = val.split('/').pop()?.split('?')[0] || 'Tài liệu đề thi trực tuyến';
+                  if (setAttachedDocument) {
+                    setAttachedDocument({
+                      fileUrl: val,
+                      fileName: attachedDocument?.fileName || nameFromUrl,
+                      fileType: fType,
+                      allowDownload: attachedDocument?.allowDownload || false,
+                    });
+                  }
+                  if (setExamDisplayMode && examDisplayMode === 'interactive_only') {
+                    setExamDisplayMode('file_only');
+                  }
+                }}
+                className="flex-1 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder:text-slate-400"
+              />
+            </div>
+
+            {/* Thông tin tệp đã tải */}
+            {attachedDocument ? (
+              <div className="flex items-center justify-between p-3 bg-white rounded-xl border border-slate-200">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs">
+                    {attachedDocument.fileType === 'pdf' ? 'PDF' : attachedDocument.fileType === 'docx' ? 'DOC' : 'IMG'}
+                  </span>
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-slate-900 block truncate">
+                      {attachedDocument.fileName || 'Tệp đề thi'}
+                    </span>
+                    <span className="text-[10px] text-slate-500">
+                      Định dạng: {attachedDocument.fileType?.toUpperCase()}
+                    </span>
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(attachedDocument.allowDownload)}
+                    onChange={(e) => {
+                      if (setAttachedDocument) {
+                        setAttachedDocument({
+                          ...attachedDocument,
+                          allowDownload: e.target.checked,
+                        });
+                      }
+                    }}
+                    className="rounded text-blue-600"
+                  />
+                  <span>Cho phép học sinh tải tệp</span>
+                </label>
+              </div>
+            ) : (
+              <div className="p-4 border border-dashed border-slate-200 rounded-xl text-center text-xs text-slate-500">
+                Chưa có tệp đề thi nào được tải lên. Nhấn nút <strong>"Tải tệp đề thi lên"</strong> ở trên để nạp tệp Word, PDF hoặc Ảnh chụp đề thi.
+              </div>
+            )}
+
+            {/* Vùng xem trước tệp tài liệu trực tiếp */}
+            {showDocPreview && attachedDocument?.fileUrl && (
+              <div className="pt-2 animate-in fade-in duration-200">
+                <DocumentViewer
+                  fileUrl={attachedDocument.fileUrl}
+                  fileName={attachedDocument.fileName}
+                  fileType={attachedDocument.fileType}
+                  allowDownload={attachedDocument.allowDownload}
+                  className="h-[460px]"
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Khi ở chế độ file_only: Nhúng trực tiếp Phiếu Trả Lời Nhanh & LCRichEditor */}
+        {examDisplayMode === 'file_only' && (
+          <div className="pt-2">
+            <QuickAnswerSheetBuilder
+              questions={questions}
+              onUpdateQuestions={setQuestions}
+              onToast={onToast}
+            />
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-4 animate-in fade-in pb-16">
       {/* Top Executive Action Bar */}
@@ -1129,15 +1496,34 @@ export const EditorTab: React.FC<EditorTabProps> = ({
           <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
             <button
               type="button"
-              onClick={() => handleToggleViewMode('visual')}
+              onClick={() => {
+                if (setExamDisplayMode) setExamDisplayMode('file_only');
+                handleToggleViewMode('visual');
+              }}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
-                activeEditorViewMode === 'visual'
+                examDisplayMode === 'file_only' && activeEditorViewMode === 'visual'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>📄 Đề bằng Tệp &amp; Phiếu</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (examDisplayMode === 'file_only' && setExamDisplayMode) setExamDisplayMode('interactive_only');
+                handleToggleViewMode('visual');
+              }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
+                activeEditorViewMode === 'visual' && examDisplayMode !== 'file_only'
                   ? 'bg-white text-blue-700 shadow-xs border border-slate-200/60'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>Soạn câu hỏi</span>
+              <span>📝 Soạn câu hỏi</span>
             </button>
 
             <button
@@ -1783,6 +2169,74 @@ export const EditorTab: React.FC<EditorTabProps> = ({
                     <span>🛡️ Cài đặt giám sát & AI riêng</span>
                   </button>
             </div>
+
+            {/* Liên kết bài học lý thuyết từ /learn */}
+            <div className="pt-3 border-t border-slate-100 space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <BookOpen className="w-3.5 h-3.5 text-violet-600" />
+                    <span>Bài học lý thuyết liên kết (/learn)</span>
+                  </span>
+                  <p className="text-[10px] text-slate-400">
+                    Liên kết đề thi này với một bài học có sẵn trên /learn để học sinh có thể ôn lại kiến thức
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsLessonPickerOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-extrabold text-xs shadow-xs transition-all cursor-pointer"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>Tìm & Chọn bài học (Khung to)</span>
+                </button>
+              </div>
+
+              {linkedLessonId ? (
+                <div className="p-3 rounded-2xl bg-violet-50/80 border border-violet-200/90 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold bg-white text-violet-700 border border-violet-200 shrink-0">
+                      #{linkedLessonId}
+                    </span>
+                    <div className="truncate">
+                      <div className="text-xs font-extrabold text-slate-800 truncate">
+                        {linkedLessonTitle || `Bài học #${linkedLessonId}`}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <a
+                      href={`/learn/${encodeURIComponent(linkedLessonId)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-2.5 py-1 text-violet-700 hover:bg-violet-100/70 rounded-lg text-xs font-bold inline-flex items-center gap-1 transition-colors"
+                      title="Xem bài học"
+                    >
+                      <span>Xem bài học</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLinkedLessonId?.('');
+                        setLinkedLessonTitle?.('');
+                      }}
+                      className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors"
+                      title="Hủy liên kết bài học này"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  onClick={() => setIsLessonPickerOpen(true)}
+                  className="p-3 rounded-2xl border border-dashed border-slate-200 hover:border-violet-300 hover:bg-violet-50/20 text-center text-xs text-slate-400 font-medium cursor-pointer transition-colors"
+                >
+                  Chưa liên kết bài học nào. Bấm vào đây hoặc nút <strong>"Tìm & Chọn bài học"</strong> để tìm từ /learn.
+                </div>
+              )}
+            </div>
           </div>
 
               {/* Ma trận kiểm tra (Mặc định hiển thị, cấu hình số phút tách riêng) */}
@@ -2420,6 +2874,9 @@ export const EditorTab: React.FC<EditorTabProps> = ({
             </div>
           </div>
 
+              {/* KHỐI ĐẶC QUYỀN: CHẾ ĐỘ ĐỀ THI, TỆP ĐÍNH KÈM (DOCX/PDF/ẢNH) & QUẢN LÝ NHIỀU MÃ ĐỀ */}
+              {renderExamModeAndFileSection()}
+
               {/* Import & Tools Bar */}
               <div className="bg-white rounded-xl p-3 sm:p-3.5 border border-slate-200/80 shadow-2xs flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -2517,8 +2974,13 @@ export const EditorTab: React.FC<EditorTabProps> = ({
             </div>
           ) : (
             <div className="space-y-4">
-              {/* Executive Quick Info & Navigator */}
-              <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs space-y-3">
+              {/* KHỐI ĐẶC QUYỀN: CHẾ ĐỘ ĐỀ THI, TỆP ĐÍNH KÈM (DOCX/PDF/ẢNH) & QUẢN LÝ NHIỀU MÃ ĐỀ */}
+              {renderExamModeAndFileSection()}
+
+              {examDisplayMode !== 'file_only' && (
+                <>
+                  {/* Executive Quick Info & Navigator */}
+                  <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono text-xs font-black px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200">
@@ -4141,6 +4603,8 @@ export const EditorTab: React.FC<EditorTabProps> = ({
               });
             })()}
       </div>
+                </>
+              )}
             </div>
           )}
     </div>
@@ -4356,6 +4820,35 @@ export const EditorTab: React.FC<EditorTabProps> = ({
           }}
         />
       )}
-</div>
+
+      {/* Modal tìm kiếm & chọn bài học liên kết từ /learn */}
+      <LessonPickerModal
+        isOpen={isLessonPickerOpen}
+        onClose={() => setIsLessonPickerOpen(false)}
+        currentLinkedLessonId={linkedLessonId}
+        onSelectLesson={(lesson) => {
+          if (setLinkedLessonId) setLinkedLessonId(lesson.lessonId);
+          if (setLinkedLessonTitle) setLinkedLessonTitle(lesson.title);
+          onToast?.(`Đã liên kết với bài học #${lesson.lessonId}: ${lesson.title}`);
+        }}
+      />
+
+      {/* Modal Quản lý Nhiều Mã Đề (101, 102...) */}
+      <ExamVariantModal
+        isOpen={isVariantModalOpen}
+        onClose={() => setIsVariantModalOpen(false)}
+        variants={examVariants || []}
+        onUpdateVariants={(newVariants) => {
+          if (setExamVariants) setExamVariants(newVariants);
+        }}
+        variantShuffleMode={variantShuffleMode}
+        onUpdateShuffleMode={(mode) => {
+          if (setVariantShuffleMode) setVariantShuffleMode(mode);
+        }}
+        baseQuestions={questions}
+        baseDocumentUrl={attachedDocument?.fileUrl}
+        onToast={onToast}
+      />
+    </div>
   );
 };

@@ -177,10 +177,10 @@ export const ProctoringConfigModal: React.FC<ProctoringConfigModalProps> = ({
                 <div>
                   <span className="font-extrabold text-slate-800 flex items-center gap-1.5">
                     <Camera className="w-3.5 h-3.5 text-rose-600" />
-                    <span>Bắt buộc có Camera</span>
+                    <span>Bắt buộc có Camera & Theo dõi cử chỉ</span>
                   </span>
                   <span className="text-[11px] text-slate-500">
-                    Không có camera sẽ bị chặn, không cho phép truy cập bài thi.
+                    Bắt buộc có Camera. Tự động kích hoạt AI theo dõi khuôn mặt, cử chỉ xoay đầu và khẩu hình nói trực tiếp trên máy thí sinh.
                   </span>
                 </div>
               </label>

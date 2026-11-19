@@ -12,18 +12,64 @@
         window.location.hostname === '[::1]'
     );
 
-    // Notify service worker of version update smoothly
-    try {
-        var currentVer = window.SYSTEM_VERSION || 'ver:1.11.3.2125';
-        var storedVer = localStorage.getItem('lcedu_cache_version');
-        if (storedVer !== currentVer && !isLocalhost) {
-            if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-                navigator.serviceWorker.controller.postMessage({ type: 'SKIP_WAITING' });
+    // Kiểm tra trực tiếp số phiên bản trên máy chủ khi có kết nối Internet.
+    // Nếu phiên bản máy chủ khác với phiên bản đang lưu trong cache/localStorage:
+    // Tự động xóa toàn bộ Cache Storage, unregister Service Worker cũ và tải lại toàn bộ trang web.
+    async function checkServerVersionAndPurgeCacheIfOutdated() {
+        if (!navigator.onLine || isLocalhost) return;
+        try {
+            var url = '/version.json?_t=' + Date.now();
+            var res = await fetch(url, {
+                cache: 'no-store',
+                headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate' }
+            });
+            if (!res.ok) return;
+            var data = await res.json();
+            var serverVersion = (data && (data.version || data.systemVersion)) || '';
+            if (!serverVersion) return;
+
+            var localCachedVer = localStorage.getItem('lcedu_cache_version');
+            if (localCachedVer && localCachedVer !== serverVersion) {
+                console.warn('[LC Edu Version Guard] Phiên bản máy chủ mới hơn (' + serverVersion + ' != ' + localCachedVer + '). Đang dọn dẹp cache và tải lại trang...');
+                
+                // 1. Cập nhật cache version mới vào localStorage
+                localStorage.setItem('lcedu_cache_version', serverVersion);
+
+                // 2. Xóa toàn bộ Cache Storage của trình duyệt
+                if ('caches' in window) {
+                    try {
+                        var keys = await caches.keys();
+                        await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                    } catch (_) {}
+                }
+
+                // 3. Yêu cầu Service Worker kích hoạt ngay lập tức hoặc unregister
+                if ('serviceWorker' in navigator) {
+                    try {
+                        var regs = await navigator.serviceWorker.getRegistrations();
+                        for (var i = 0; i < regs.length; i++) {
+                            regs[i].unregister();
+                        }
+                    } catch (_) {}
+                }
+
+                // 4. Buộc tải lại toàn bộ trang web từ máy chủ (force reload)
+                window.location.reload();
+                return;
+            } else if (!localCachedVer) {
+                localStorage.setItem('lcedu_cache_version', serverVersion);
             }
-            localStorage.setItem('lcedu_cache_version', currentVer);
+        } catch (err) {
+            console.warn('[LC Edu Version Guard] Không thể kiểm tra phiên bản:', err);
         }
-    } catch (e) {
-        console.warn('[LC Edu PWA] Version sync error:', e);
+    }
+
+    // Thực hiện kiểm tra ngay khi nạp trang và khi có sự kiện online trở lại
+    if (typeof window !== 'undefined') {
+        setTimeout(checkServerVersionAndPurgeCacheIfOutdated, 500);
+        window.addEventListener('online', function () {
+            checkServerVersionAndPurgeCacheIfOutdated();
+        });
     }
 
     // In local development, avoid stale service worker intercepting dynamic Vite asset bundles
@@ -459,11 +505,24 @@
 
         document.body.appendChild(banner);
 
+        // Tự động đóng banner sau 5 giây nếu người dùng không thao tác
+        var autoDismissTimer = setTimeout(function() {
+            if (banner && banner.parentNode) {
+                banner.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+                banner.style.opacity = '0';
+                banner.style.transform = 'translate(-50%, 10px)';
+                setTimeout(function() {
+                    if (banner && banner.parentNode) banner.remove();
+                }, 300);
+            }
+        }, 5000);
+
         var instBtn = banner.querySelector('#lcedu-pwa-install-btn');
         var disBtn = banner.querySelector('#lcedu-pwa-dismiss-btn');
 
         if (instBtn) {
             instBtn.onclick = function() {
+                if (autoDismissTimer) clearTimeout(autoDismissTimer);
                 if (window.LCEduPWA && typeof window.LCEduPWA.installApp === 'function') {
                     window.LCEduPWA.installApp();
                 }
@@ -472,6 +531,7 @@
         }
         if (disBtn) {
             disBtn.onclick = function() {
+                if (autoDismissTimer) clearTimeout(autoDismissTimer);
                 try { sessionStorage.setItem('lcedu_pwa_install_prompt_dismissed', '1'); } catch(e){}
                 banner.remove();
             };

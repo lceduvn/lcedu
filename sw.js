@@ -41,7 +41,6 @@ const PRECACHE_ASSETS = [
     '/assets/auth-dist/style.css',
     '/assets/home-dist/bundle.js',
     '/assets/home-dist/style.css',
-    '/assets/js/version.js',
     '/assets/js/config.js',
     '/assets/js/firebase-init.js',
     '/assets/js/canonical-auth.js',

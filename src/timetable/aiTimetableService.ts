@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { executeLCAIApiCall } from '../services/lcaiApiService';
 
 export interface ExtractedSlot {
   dayIndex: number; // 0 = Thứ Hai, ..., 6 = Chủ Nhật
@@ -247,17 +248,14 @@ export async function analyzeTimetableWithAI(
 
   let rawResponseText: string | null = null;
 
-  // 1. Thử qua window.ndAI_API (Lõi AI chính của LC Edu)
-  const apiService = (window as any).ndAI_API;
-  if (apiService && typeof apiService.call === 'function') {
-    try {
-      rawResponseText = await apiService.call({
-        contents,
-        generationConfig
-      });
-    } catch (apiErr: any) {
-      console.warn('[AI Timetable] Lỗi khi gọi window.ndAI_API, thử gọi trực tiếp:', apiErr);
-    }
+  // 1. Thử qua executeLCAIApiCall (Lõi AI TypeScript chính thức của LC Edu)
+  try {
+    rawResponseText = await executeLCAIApiCall({
+      contents,
+      generationConfig
+    });
+  } catch (apiErr: any) {
+    console.warn('[AI Timetable] Lỗi khi gọi executeLCAIApiCall, thử gọi trực tiếp:', apiErr);
   }
 
   // 2. Nếu chưa thành công, thử gọi trực tiếp qua Gemini API key đã lưu trong hệ thống

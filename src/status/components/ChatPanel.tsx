@@ -10,6 +10,8 @@ import {
   type DirectMessage,
 } from '../services/friendService';
 import { getUserAvatarUrl } from '../../utils/avatarHelper';
+import { LCRichEditor } from '../../components/LCRichEditor';
+import { RichMediaRenderer } from './RichMediaRenderer';
 
 export interface ChatPeer {
   codeId: string;
@@ -181,7 +183,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                           {!isMe && (
                             <div className="text-[9px] font-bold text-slate-400 mb-0.5">{msg.senderLcid}</div>
                           )}
-                          <span className="whitespace-pre-wrap break-words">{msg.text}</span>
+                          <RichMediaRenderer content={msg.text} className="text-xs break-words" />
                           <div className={`text-[9px] mt-0.5 ${isMe ? 'text-blue-200' : 'text-slate-400'}`}>
                             {new Date(msg.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                           </div>
@@ -193,27 +195,34 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                 <div ref={(el) => { msgEndRefs.current[chat.peer.codeId] = el; }} />
               </div>
 
-              {/* Input */}
-              <div className="flex items-center gap-2 px-3 py-2.5 border-t border-slate-100 bg-white">
-                <input
-                  type="text"
+              {/* Input bằng Nhập liệu LC (LCRichEditor) */}
+              <div className="p-2 border-t border-slate-100 bg-white space-y-1.5">
+                <LCRichEditor
                   value={inputValues[chat.peer.codeId] || ''}
-                  onChange={(e) => setInputValues((prev) => ({ ...prev, [chat.peer.codeId]: e.target.value }))}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(chat); } }}
-                  placeholder="Nhập tin nhắn..."
-                  className="flex-1 text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:border-blue-400 placeholder:text-slate-400"
+                  onChange={(val) => setInputValues((prev) => ({ ...prev, [chat.peer.codeId]: val }))}
+                  placeholder="Nhắn tin (hỗ trợ $LaTeX$, ảnh, file)..."
+                  minRows={1}
+                  disabled={sending[chat.peer.codeId]}
+                  enableMention={true}
+                  showToolbar={true}
+                  enableImageUpload={true}
+                  enableFileUpload={true}
+                  containerClassName="!rounded-xl text-xs"
                 />
-                <button
-                  type="button"
-                  onClick={() => handleSend(chat)}
-                  disabled={!inputValues[chat.peer.codeId]?.trim() || sending[chat.peer.codeId]}
-                  className="p-1.5 rounded-xl bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-40 cursor-pointer shrink-0 transition-colors"
-                >
-                  {sending[chat.peer.codeId]
-                    ? <Loader2 size={14} className="animate-spin" />
-                    : <Send size={14} />
-                  }
-                </button>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => handleSend(chat)}
+                    disabled={!inputValues[chat.peer.codeId]?.trim() || sending[chat.peer.codeId]}
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 disabled:opacity-40 cursor-pointer shrink-0 transition-colors shadow-xs"
+                  >
+                    {sending[chat.peer.codeId]
+                      ? <Loader2 size={13} className="animate-spin" />
+                      : <Send size={13} />
+                    }
+                    <span>Gửi</span>
+                  </button>
+                </div>
               </div>
             </>
           )}

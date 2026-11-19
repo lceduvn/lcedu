@@ -9,6 +9,10 @@
 - **Frontend Core**: React 19 + TypeScript + Vite.
 - **Styling**: Tailwind CSS v4 + Motion.
 - **Backend / BaaS**: Firebase (Authentication, Firestore, Realtime Database, Cloud Functions / Express API).
+- **Quy định Môi trường Web (Hosting Sites)**:
+  - **Web thử nghiệm**: `https://lcedu-vn.web.app` (Site ID: `lcedu-vn`).
+  - **Web chính thức**: `https://lceduvn.web.app` (Site ID: `lceduvn`).
+  - **Tuyệt đối không tạo bất kỳ trang web / site nào khác**.
 - **Mô hình kiến trúc Unified SPA & Persistent AppShell**:
   - Toàn bộ ứng dụng hoạt động dưới dạng **Single Page Application (SPA)** chuẩn hiện đại (tương tự Google, YouTube, Facebook).
   - Thanh điều hướng `<Navbar />` từ `src/components/Navbar.tsx` được gắn cố định vững chắc ở trên cùng (`shrink-0 h-[54px] bg-white border-b relative z-50`).
@@ -30,9 +34,10 @@
 | `src/timetable/` | Hệ thống Thời khóa biểu & Xếp lịch AI | `TimetableApp.tsx`, `aiTimetableService.ts`, `presetsService.ts` |
 | `src/settings/` | Trang cài đặt hồ sơ, tài khoản | `SettingsApp.tsx`, `tabs/*` |
 | `src/status/` | Status LC — Mạng xã hội học tập (đăng bài, like, bình luận, @LCAI) | `StatusApp.tsx`, `services/statusService.ts`, `components/*` |
+| `src/learn/` | Kho Tài liệu & Bài giảng số (Docx layout, đa phương tiện, vẽ hình LaTeX, AI Studio) | `LearnApp.tsx`, `LearnLessonDetailApp.tsx`, `TeacherLearnApp.tsx`, `TeacherLearnEditorApp.tsx` |
 | `src/admin/` | Quản trị viên (Dash, Hub, Owner, Khảo thí LC Edu) | `src/admin/{dash, edu, hub, owner}/`, `userUtils.ts` |
 | `src/admin/edu/components/quiz/` | Hệ thống Quiz LC (Đấu trí trực tiếp & Trình tạo đề độc lập) | `TeacherQuizApp.tsx`, `StudentQuizApp.tsx`, `QuizLCEditor.tsx`, `quizRealtimeService.ts` |
-| `src/components/` | Các component dùng chung | `Navbar.tsx`, `AuthModal.tsx`, `Hero.tsx`, `PhysicsLab/` |
+| `src/components/` | Các component dùng chung | `Navbar.tsx`, `LCRichEditor.tsx` (Nhập liệu LC), `AuthModal.tsx`, `Hero.tsx`, `PhysicsLab/` |
 | `src/services/` | Tầng tương tác dịch vụ / API | `lceduAuthService.ts` |
 | `api/`, `functions/` | API backend / Express / Cloud Functions | `api/dist/eduspace.mjs`, `functions/` |
 | `assets/js/` | Thư viện & Script nền tảng gốc | `canonical-auth.js`, `firebase-init.js`, `nd-accounts.js`, `version.js` |

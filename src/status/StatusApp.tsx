@@ -47,10 +47,12 @@ interface StatusAppProps {
 }
 
 function parseStatusPath(pathname: string): { view: 'feed' | 'profile'; lcid?: string } {
-  const p = pathname.replace(/\/+$/, '').toLowerCase();
-  const match = p.match(/^\/status\/(.+)$/);
+  // Loại bỏ query params và hash nếu lỡ có
+  const clean = pathname.split('?')[0].split('#')[0];
+  const p = clean.replace(/\/+$/, '');
+  const match = p.match(/^\/status\/(.+)$/i);
   if (match && match[1]) {
-    return { view: 'profile', lcid: decodeURIComponent(match[1]) };
+    return { view: 'profile', lcid: decodeURIComponent(match[1]).trim() };
   }
   return { view: 'feed' };
 }
@@ -120,6 +122,14 @@ export function StatusApp({
     navigateStatus(lcid);
     if (parentNavigate) parentNavigate(lcid);
   }, [navigateStatus, parentNavigate]);
+
+  // ─── Đồng bộ với prop initialPath từ AppShell khi parent chuyển route ──────
+  useEffect(() => {
+    if (initialPath) {
+      const clean = initialPath.split('?')[0].split('#')[0];
+      setCurrentPath((prev) => (prev !== clean ? clean : prev));
+    }
+  }, [initialPath]);
 
   // ─── Listen browser back/forward ─────────────────────────────────────────
   useEffect(() => {
@@ -217,7 +227,7 @@ export function StatusApp({
 
     return (
       <>
-      <div className="h-full flex flex-col overflow-hidden bg-gradient-to-b from-blue-50/60 to-slate-50">
+      <div className="h-full flex flex-col overflow-hidden bg-transparent">
         {/* Fixed Header */}
         <div className="shrink-0 px-4 pt-3 pb-2 border-b border-slate-200/60 bg-white/80 backdrop-blur-sm">
           <button
@@ -281,7 +291,7 @@ export function StatusApp({
   // ─── FEED VIEW ────────────────────────────────────────────────────────────
   return (
     <>
-    <div className="h-full flex flex-col overflow-hidden bg-[#f0f7ff]">
+    <div className="h-full flex flex-col overflow-hidden bg-transparent">
       {/* Fixed Top Bar */}
       <div className="shrink-0 px-4 pt-3 pb-2 bg-white/90 backdrop-blur-sm border-b border-slate-200/60 shadow-xs">
         <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">

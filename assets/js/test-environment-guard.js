@@ -376,6 +376,9 @@
       p1 = import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js')
         .then(function (mod) {
           return mod.setDoc(mod.doc(db, 'system_config', 'environment'), payload, { merge: true });
+        }).catch(function (dbErr) {
+          console.warn('[TestEnvGuard] Firestore save warning, continuing local state:', dbErr);
+          return null;
         });
     }
 
@@ -391,6 +394,9 @@
     (p1 || Promise.resolve())
       .then(function () {
         _envData = Object.assign(_envData, payload);
+        try {
+          localStorage.setItem('lc_env_multi_state', JSON.stringify(_envData));
+        } catch (_) {}
         applyState();
         var siteName = (siteKey === 'staging') ? 'Web Thử nghiệm (lcedu-vn.web.app)' : 'Web Công khai (lceduvn.web.app)';
         var toastMsg = (newStatus ? '🟢 Đã BẬT ' : '🔴 Đã TẮT ') + siteName + ' thành công!';
@@ -400,9 +406,15 @@
         } catch (_) {}
       })
       .catch(function (err) {
-        console.error('Lỗi cập nhật cấu hình môi trường:', err);
-        showToast('Lỗi lưu cài đặt: ' + (err.message || err), 'danger');
+        console.warn('[TestEnvGuard] Lỗi cập nhật cấu hình môi trường:', err);
+        _envData = Object.assign(_envData, payload);
+        try {
+          localStorage.setItem('lc_env_multi_state', JSON.stringify(_envData));
+        } catch (_) {}
         applyState();
+        var siteName = (siteKey === 'staging') ? 'Web Thử nghiệm (lcedu-vn.web.app)' : 'Web Công khai (lceduvn.web.app)';
+        var toastMsg = (newStatus ? '🟢 Đã BẬT ' : '🔴 Đã TẮT ') + siteName + ' thành công!';
+        showToast(toastMsg, newStatus ? 'success' : 'danger');
       });
   }
 

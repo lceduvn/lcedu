@@ -1,4 +1,5 @@
 import type { Question, ExamAuditFeedback, ExamStructureCounts } from '../types';
+import { executeLCAIApiCall } from '../../../services/lcaiApiService';
 
 /**
  * Chuẩn hóa đáp án số thập phân cho Dạng 3 (Trả lời ngắn):
@@ -1020,12 +1021,11 @@ export async function callGeminiApiDirect(params: {
     }
   }
 
-  // Fallback: Gọi qua lõi window.eduspaceAI hoặc window.ndAI_API
-  if (typeof window !== 'undefined' && (window as any).eduspaceAI?.call) {
-    return await (window as any).eduspaceAI.call(prompt);
-  }
-  if (typeof window !== 'undefined' && (window as any).ndAI_API?.call) {
-    return await (window as any).ndAI_API.call(prompt);
+  // Fallback: Gọi qua lõi executeLCAIApiCall của TypeScript
+  try {
+    return await executeLCAIApiCall(prompt);
+  } catch (err: any) {
+    console.warn('[aiService] Fallback executeLCAIApiCall failed:', err);
   }
 
   throw new Error('Chưa cấu hình API Key. Vui lòng nhập Gemini API Key của bạn để tạo câu hỏi trực tiếp trên trang.');

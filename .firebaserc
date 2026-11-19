@@ -1,5 +1,18 @@
 {
   "projects": {
     "default": "lcedu-vn"
-  }
+  },
+  "targets": {
+    "lcedu-vn": {
+      "hosting": {
+        "staging": [
+          "lcedu-vn"
+        ],
+        "production": [
+          "lceduvn"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }

@@ -395,6 +395,7 @@ export const ExamBuilderDashboard: React.FC<ExamBuilderDashboardProps> = ({
   const [rightPanelTab, setRightPanelTab] = useState<'matrix' | 'settings'>('matrix');
   const [rightPanelOpen, setRightPanelOpen] = useState<boolean>(true);
   const [viewMode, setViewMode] = useState<'canvas' | 'json'>('canvas');
+  const [activeQuestionIndex, setActiveQuestionIndex] = useState<number>(0);
 
   // Filter & Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -570,8 +571,44 @@ export const ExamBuilderDashboard: React.FC<ExamBuilderDashboardProps> = ({
     });
   }, [questions, filterLevel, filterType, searchQuery]);
 
+  // Auto-detect câu hỏi đang xem khi cuộn trang A4 ở cột giữa
+  useEffect(() => {
+    const container = canvasRef.current;
+    if (!container) return;
+
+    let timer: any = null;
+    const handleScroll = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const cards = container.querySelectorAll('[id^="q-card-"]');
+        const containerTop = container.getBoundingClientRect().top;
+        let closestIdx = 0;
+        let minDiff = Infinity;
+
+        cards.forEach((card) => {
+          const rect = card.getBoundingClientRect();
+          const diff = Math.abs(rect.top - containerTop - 80);
+          if (diff < minDiff) {
+            minDiff = diff;
+            const idParts = card.id.split('-');
+            const parsed = parseInt(idParts[idParts.length - 1], 10);
+            if (!isNaN(parsed)) closestIdx = parsed;
+          }
+        });
+        setActiveQuestionIndex(closestIdx);
+      }, 80);
+    };
+
+    container.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      container.removeEventListener('scroll', handleScroll);
+    };
+  }, [questions.length]);
+
   // Cuộn đến câu hỏi trên canvas
   const scrollToQuestion = (idx: number) => {
+    setActiveQuestionIndex(idx);
     const el = document.getElementById(`q-card-${idx}`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1112,346 +1149,11 @@ export const ExamBuilderDashboard: React.FC<ExamBuilderDashboardProps> = ({
   // GIAO DIỆN CHÍNH: DASHBOARD A4 CANVAS
   // ---------------------------------------------------------------------------
   return (
-    <div className="bg-slate-100/90 text-slate-800 min-h-screen flex flex-col font-sans select-none print:bg-white print:p-0">
-      {/* ----------------------------------------------------------------- */}
-      {/* 1. TOP NAVIGATION / HEADER BAR                                     */}
-      {/* ----------------------------------------------------------------- */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs px-4 py-2.5 flex items-center justify-between gap-4 print:hidden">
-        {/* Góc trái: Logo & Đổi tên đề & Trạng thái lưu */}
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-          <div className="w-9 h-9 rounded-xl bg-linear-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 shrink-0">
-            <FileText className="w-5 h-5" />
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              {isEditingTitle ? (
-                <input
-                  type="text"
-                  value={pubTitle}
-                  onChange={(e) => setPubTitle(e.target.value)}
-                  onBlur={() => setIsEditingTitle(false)}
-                  onKeyDown={(e) => e.key === 'Enter' && setIsEditingTitle(false)}
-                  autoFocus
-                  className="px-2 py-0.5 text-sm font-black text-slate-900 bg-white border border-blue-500 rounded-md focus:outline-hidden w-full max-w-lg shadow-inner"
-                />
-              ) : (
-                <div
-                  onClick={() => setIsEditingTitle(true)}
-                  className="group flex items-center gap-1.5 cursor-pointer max-w-lg truncate"
-                  title="Nhấp để đổi tên đề thi"
-                >
-                  <h1 className="text-sm font-black text-slate-900 truncate tracking-tight group-hover:text-blue-600 transition-colors">
-                    {pubTitle || 'Đề Thi Chưa Đặt Tên'}
-                  </h1>
-                  <Edit3 className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-                </div>
-              )}
-
-              {/* Huy hiệu trạng thái lưu */}
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
-                {saveStatus === 'saved' ? (
-                  <>
-                    <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                    <span className="text-emerald-700">Đã lưu</span>
-                  </>
-                ) : saveStatus === 'saving' ? (
-                  <>
-                    <Clock className="w-3 h-3 text-amber-500 animate-spin" />
-                    <span className="text-amber-700">Đang lưu...</span>
-                  </>
-                ) : (
-                  <>
-                    <AlertCircle className="w-3 h-3 text-rose-500" />
-                    <span className="text-rose-700">Chưa lưu</span>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 text-[11px] text-slate-500 font-semibold truncate mt-0.5">
-              <span>{pubSubject || 'Toán học'}</span>
-              <span>•</span>
-              <span>{pubClass || 'Lớp 12'}</span>
-              <span>•</span>
-              <span>{fullDuration || 50} phút</span>
-              <span>•</span>
-              <span className="text-blue-600 font-bold">{questions.length} câu hỏi ({stats.totalScore} đ)</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Góc phải: CÁC NÚT SỔ RA TINH GỌN (Menu Popover Dropdowns) */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* DROPDOWN 1: ✨ Trợ lý AI */}
-          <div className="relative dropdown-container">
-            <button
-              type="button"
-              onClick={() => setActiveDropdown(activeDropdown === 'ai' ? null : 'ai')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                activeDropdown === 'ai'
-                  ? 'bg-purple-600 text-white shadow-md shadow-purple-500/20'
-                  : 'bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Trợ lý AI</span>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${activeDropdown === 'ai' ? 'rotate-180' : ''}`} />
-            </button>
-
-            {activeDropdown === 'ai' && (
-              <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                <div className="px-2 py-1.5 border-b border-slate-100 mb-1">
-                  <div className="text-[11px] font-black uppercase tracking-wider text-slate-400">Trợ Lý AI Thông Minh</div>
-                  <div className="text-xs font-semibold text-slate-600">Tạo đề thi và tối ưu hóa ma trận tự động</div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdown(null);
-                    if (onOpenAIGen) onOpenAIGen();
-                    else showToast('Mở cửa sổ AI Soạn đề...');
-                  }}
-                  className="w-full flex items-start gap-2.5 p-2 rounded-xl hover:bg-purple-50 text-left transition-colors group"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <Wand2 className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold text-slate-800 group-hover:text-purple-700">🤖 AI Soạn đề tự động</div>
-                    <div className="text-[11px] text-slate-500 leading-tight">Sinh đề theo chuyên đề, ma trận hoặc tài liệu Word/PDF</div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdown(null);
-                    if (onOpenAIReview) onOpenAIReview();
-                    else showToast('Mở cửa sổ AI Thẩm định ma trận...');
-                  }}
-                  className="w-full flex items-start gap-2.5 p-2 rounded-xl hover:bg-blue-50 text-left transition-colors group"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <ShieldCheck className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold text-slate-800 group-hover:text-blue-700">🔍 AI Thẩm định ma trận đề</div>
-                    <div className="text-[11px] text-slate-500 leading-tight">Đánh giá tỷ lệ nhận thức, phát hiện câu sai logic</div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdown(null);
-                    if (onOpenAIExplanation) onOpenAIExplanation();
-                    else showToast('Mở cửa sổ AI Viết giải thích...');
-                  }}
-                  className="w-full flex items-start gap-2.5 p-2 rounded-xl hover:bg-emerald-50 text-left transition-colors group"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <CheckSquare className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold text-slate-800 group-hover:text-emerald-700">💡 AI Viết lời giải chi tiết</div>
-                    <div className="text-[11px] text-slate-500 leading-tight">Tự động viết bước giải KaTeX cho tất cả câu hỏi</div>
-                  </div>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* DROPDOWN 2: 📥 Nhập đề */}
-          <div className="relative dropdown-container">
-            <button
-              type="button"
-              onClick={() => setActiveDropdown(activeDropdown === 'import' ? null : 'import')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                activeDropdown === 'import'
-                  ? 'bg-slate-800 text-white shadow-md'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
-              }`}
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Nhập đề</span>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${activeDropdown === 'import' ? 'rotate-180' : ''}`} />
-            </button>
-
-            {activeDropdown === 'import' && (
-              <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                <div className="px-2 py-1.5 border-b border-slate-100 mb-1">
-                  <div className="text-[11px] font-black uppercase tracking-wider text-slate-400">Nguồn Nhập Dữ Liệu</div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdown(null);
-                    setShowDocxImportModal(true);
-                  }}
-                  className="w-full flex items-center gap-2 p-2 rounded-xl hover:bg-slate-50 text-xs font-bold text-slate-700 hover:text-blue-600 transition-colors"
-                >
-                  <FileText className="w-4 h-4 text-blue-500" />
-                  <span>Nhập từ tệp Word (.docx)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handlePasteFromClipboard}
-                  className="w-full flex items-center gap-2 p-2 rounded-xl hover:bg-slate-50 text-xs font-bold text-slate-700 hover:text-indigo-600 transition-colors"
-                >
-                  <Copy className="w-4 h-4 text-indigo-500" />
-                  <span>Dán văn bản từ Clipboard</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdown(null);
-                    setIsLoadExamOpen(true);
-                  }}
-                  className="w-full flex items-center gap-2 p-2 rounded-xl hover:bg-slate-50 text-xs font-bold text-slate-700 hover:text-emerald-600 transition-colors"
-                >
-                  <FolderOpen className="w-4 h-4 text-emerald-500" />
-                  <span>Nạp từ Kho đề thi đã lưu</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdown(null);
-                    setIsQuestionBankOpen(true);
-                  }}
-                  className="w-full flex items-center gap-2 p-2 rounded-xl hover:bg-slate-50 text-xs font-bold text-slate-700 hover:text-amber-600 transition-colors"
-                >
-                  <BookOpen className="w-4 h-4 text-amber-500" />
-                  <span>Lấy từ Ngân hàng câu hỏi</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* DROPDOWN 3: 📤 Xuất & Chia sẻ */}
-          <div className="relative dropdown-container">
-            <button
-              type="button"
-              onClick={() => setActiveDropdown(activeDropdown === 'export' ? null : 'export')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                activeDropdown === 'export'
-                  ? 'bg-slate-800 text-white shadow-md'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
-              }`}
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Xuất & Chia sẻ</span>
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${activeDropdown === 'export' ? 'rotate-180' : ''}`} />
-            </button>
-
-            {activeDropdown === 'export' && (
-              <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                <div className="px-2 py-1.5 border-b border-slate-100 mb-1">
-                  <div className="text-[11px] font-black uppercase tracking-wider text-slate-400">Xuất File & Công Bố</div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdown(null);
-                    setShowPreviewModal(true);
-                  }}
-                  className="w-full flex items-center gap-2 p-2 rounded-xl hover:bg-slate-50 text-xs font-bold text-slate-700 hover:text-blue-600 transition-colors"
-                >
-                  <Eye className="w-4 h-4 text-blue-500" />
-                  <span>Xem trước bài thi học sinh</span>
-                </button>
-
-                {onTestInRunner && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveDropdown(null);
-                      onTestInRunner();
-                    }}
-                    className="w-full flex items-center gap-2 p-2 rounded-xl hover:bg-slate-50 text-xs font-bold text-slate-700 hover:text-emerald-600 transition-colors"
-                  >
-                    <Play className="w-4 h-4 text-emerald-500" />
-                    <span>Thử làm bài ngay (Runner)</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdown(null);
-                    handlePrintExam();
-                  }}
-                  className="w-full flex items-center gap-2 p-2 rounded-xl hover:bg-slate-50 text-xs font-bold text-slate-700 hover:text-slate-900 transition-colors"
-                >
-                  <Printer className="w-4 h-4 text-slate-600" />
-                  <span>In đề / Xuất PDF chuẩn A4</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdown(null);
-                    handleExportDocxText();
-                  }}
-                  className="w-full flex items-center gap-2 p-2 rounded-xl hover:bg-slate-50 text-xs font-bold text-slate-700 hover:text-indigo-600 transition-colors"
-                >
-                  <FileDown className="w-4 h-4 text-indigo-500" />
-                  <span>Xuất file Word (.doc)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdown(null);
-                    handleExportJson();
-                  }}
-                  className="w-full flex items-center gap-2 p-2 rounded-xl hover:bg-slate-50 text-xs font-bold text-slate-700 hover:text-cyan-600 transition-colors"
-                >
-                  <Code className="w-4 h-4 text-cyan-500" />
-                  <span>Tải tệp đề JSON</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdown(null);
-                    setShowShareModal(true);
-                  }}
-                  className="w-full flex items-center gap-2 p-2 rounded-xl hover:bg-slate-50 text-xs font-bold text-slate-700 hover:text-amber-600 transition-colors"
-                >
-                  <Share2 className="w-4 h-4 text-amber-500" />
-                  <span>Lấy link chia sẻ bài thi</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* NÚT CHÍNH: LƯU & XUẤT BẢN */}
-          <button
-            type="button"
-            onClick={() => {
-              if (onPublish) onPublish();
-              else showToast('Đã lưu bài thi vào bộ nhớ máy!');
-            }}
-            disabled={isPublishing}
-            className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-linear-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-blue-500/20 active:scale-95 transition-all disabled:opacity-50"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>{isPublishing ? 'Đang lưu...' : 'Xuất bản đề thi'}</span>
-          </button>
-        </div>
-      </header>
-
+    <div className="bg-slate-100/90 text-slate-800 h-full flex flex-col font-sans select-none print:bg-white print:p-0 overflow-hidden">
       {/* ----------------------------------------------------------------- */}
       {/* 2. THANH CÔNG CỤ SOẠN THẢO CỐ ĐỊNH (STICKY EDITOR TOOLBAR)       */}
       {/* ----------------------------------------------------------------- */}
-      <div className="sticky top-[53px] z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2 shadow-xs print:hidden">
+      <div className="shrink-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2 shadow-xs print:hidden">
         {/* Nhóm công cụ menu sổ ra chính */}
         <div className="flex items-center gap-2 flex-wrap">
           {/* MENU 1: ➕ THÊM CÂU HỎI (Sổ ra 10 dạng câu) */}
@@ -1921,15 +1623,26 @@ export const ExamBuilderDashboard: React.FC<ExamBuilderDashboardProps> = ({
                 filteredQuestions.map((q, idx) => {
                   const actualIdx = questions.indexOf(q);
                   const lvlObj = COGNITIVE_LEVELS.find((l) => l.key === q.cognitiveLevel) || COGNITIVE_LEVELS[0];
+                  const isActive = actualIdx === activeQuestionIndex;
 
                   return (
                     <button
                       key={actualIdx}
                       type="button"
                       onClick={() => scrollToQuestion(actualIdx)}
-                      className="w-full text-left p-2 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-all group flex items-start gap-2"
+                      className={`w-full text-left p-2 rounded-xl transition-all group flex items-start gap-2 border ${
+                        isActive
+                          ? 'bg-blue-50/90 border-blue-300 ring-2 ring-blue-400/20 shadow-xs'
+                          : 'hover:bg-slate-50 border-transparent hover:border-slate-200'
+                      }`}
                     >
-                      <div className="w-6 h-6 rounded-lg bg-slate-100 text-slate-700 font-black text-[11px] flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                      <div
+                        className={`w-6 h-6 rounded-lg font-black text-[11px] flex items-center justify-center shrink-0 transition-colors ${
+                          isActive
+                            ? 'bg-blue-600 text-white shadow-xs'
+                            : 'bg-slate-100 text-slate-700 group-hover:bg-blue-600 group-hover:text-white'
+                        }`}
+                      >
                         {actualIdx + 1}
                       </div>
 
@@ -1942,7 +1655,7 @@ export const ExamBuilderDashboard: React.FC<ExamBuilderDashboardProps> = ({
                             {q.points ?? 0.25}đ
                           </span>
                         </div>
-                        <p className="text-xs font-semibold text-slate-700 line-clamp-1 leading-snug">
+                        <p className={`text-xs font-semibold line-clamp-1 leading-snug ${isActive ? 'text-blue-900 font-bold' : 'text-slate-700'}`}>
                           {q.question || 'Chưa nhập đề bài...'}
                         </p>
                       </div>

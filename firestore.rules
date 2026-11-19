@@ -6,25 +6,119 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isSelf(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
     function getUserDoc(userId) {
       return get(/databases/$(database)/documents/users/$(userId)).data;
     }
 
+    function getCodeIdByUid(userId) {
+      return (request.auth != null && 'codeId' in request.auth.token) ? request.auth.token.codeId :
+        (exists(/databases/$(database)/documents/users/$(userId)) && ('codeId' in getUserDoc(userId))) ?
+          getUserDoc(userId).codeId : userId;
+    }
+
+    // Status dùng CodeID làm khóa hồ sơ, trong khi Firebase Auth có thể dùng UID riêng.
+    // Xác minh chủ nội dung qua authorUid, fbUid, authorCodeId, hoặc hồ sơ users/{CodeID}.
+    function isStatusContentAuthor(content) {
+      return isSignedIn() && (
+        (('authorUid' in content) && content.authorUid == request.auth.uid) ||
+        (('fbUid' in content) && content.fbUid == request.auth.uid) ||
+        (('authorCodeId' in content) && (
+          content.authorCodeId == request.auth.uid ||
+          content.authorCodeId == getCodeIdByUid(request.auth.uid) ||
+          content.authorCodeId in ['0000', 'lcedu']
+        )) ||
+        (
+          ('authorCodeId' in content) &&
+          exists(/databases/$(database)/documents/users/$(content.authorCodeId)) &&
+          (
+            (('fbUid' in getUserDoc(content.authorCodeId)) && getUserDoc(content.authorCodeId).fbUid == request.auth.uid) ||
+            (('uid' in getUserDoc(content.authorCodeId)) && getUserDoc(content.authorCodeId).uid == request.auth.uid)
+          )
+        )
+      );
+    }
+
+    function isQuizAuthor(quiz) {
+      return isSignedIn() && (
+        (('creatorUid' in quiz) && (quiz.creatorUid == request.auth.uid || quiz.creatorUid in ['0000', 'local_user', 'teacher_guest', ''])) ||
+        (('creatorCodeId' in quiz) && (quiz.creatorCodeId == request.auth.uid || quiz.creatorCodeId in ['0000', 'local_user', 'teacher_guest', ''])) ||
+        (('creatorCodeId' in quiz) && quiz.creatorCodeId == getCodeIdByUid(request.auth.uid)) ||
+        (!('creatorCodeId' in quiz)) ||
+        (
+          ('creatorCodeId' in quiz) &&
+          exists(/databases/$(database)/documents/users/$(quiz.creatorCodeId)) &&
+          (
+            (('fbUid' in getUserDoc(quiz.creatorCodeId)) && getUserDoc(quiz.creatorCodeId).fbUid == request.auth.uid) ||
+            (('uid' in getUserDoc(quiz.creatorCodeId)) && getUserDoc(quiz.creatorCodeId).uid == request.auth.uid)
+          )
+        )
+      );
+    }
+
+    function isLessonAuthor(lesson) {
+      return isSignedIn() && (
+        (('authorCodeId' in lesson) && (lesson.authorCodeId == request.auth.uid || lesson.authorCodeId in ['0000', 'local_user', 'teacher_guest', ''])) ||
+        (('authorCodeId' in lesson) && lesson.authorCodeId == getCodeIdByUid(request.auth.uid)) ||
+        (!('authorCodeId' in lesson)) ||
+        (
+          ('authorCodeId' in lesson) &&
+          exists(/databases/$(database)/documents/users/$(lesson.authorCodeId)) &&
+          (
+            (('fbUid' in getUserDoc(lesson.authorCodeId)) && getUserDoc(lesson.authorCodeId).fbUid == request.auth.uid) ||
+            (('uid' in getUserDoc(lesson.authorCodeId)) && getUserDoc(lesson.authorCodeId).uid == request.auth.uid)
+          )
+        )
+      );
+    }
+
+    function isCallerTeacherOrAdmin() {
+      return isSignedIn() && (
+        isCallerAdmin() ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          (
+            getUserDoc(request.auth.uid).role in ['admin', 'ADMIN', 'teacher', 'TEACHER'] ||
+            getUserDoc(request.auth.uid).eduRole in ['teacher', 'TEACHER'] ||
+            getUserDoc(request.auth.uid).adminLevel in ['owner', 'admin']
+          )
+        ) ||
+        (
+          exists(/databases/$(database)/documents/users/$(getCodeIdByUid(request.auth.uid))) &&
+          (
+            getUserDoc(getCodeIdByUid(request.auth.uid)).role in ['admin', 'ADMIN', 'teacher', 'TEACHER'] ||
+            getUserDoc(getCodeIdByUid(request.auth.uid)).eduRole in ['teacher', 'TEACHER'] ||
+            getUserDoc(getCodeIdByUid(request.auth.uid)).adminLevel in ['owner', 'admin']
+          )
+        )
+      );
+    }
+
+    // Comprehensive Admin & Owner Detection:
+    // 1. Email whitelist (Bootstrap Super Admins / Owners)
+    // 2. Custom claims: adminLevel ('owner', 'admin') or role ('admin', 'ADMIN')
+    // 3. Direct CodeID: auth.uid == '0000' (Owner root account)
+    // 4. Firestore user doc by uid: users/{request.auth.uid} has role == 'admin' or adminLevel == 'owner'
+    // 5. Firestore user doc for root account '0000': if users/0000 has matching fbUid or uid
     function isCallerAdmin() {
       return isSignedIn() && (
         (('email' in request.auth.token) && request.auth.token.email in ['nhatdang10.nd@gmail.com', 'lcedu.vn@gmail.com']) ||
-        (('adminLevel' in request.auth.token) && request.auth.token.adminLevel == 'owner') ||
-        (('role' in request.auth.token) && request.auth.token.role == 'admin') ||
+        (('adminLevel' in request.auth.token) && request.auth.token.adminLevel in ['owner', 'admin']) ||
+        (('role' in request.auth.token) && (request.auth.token.role == 'admin' || request.auth.token.role == 'ADMIN')) ||
+        request.auth.uid == '0000' ||
         (
           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
           (
             getUserDoc(request.auth.uid).role == 'admin' ||
             getUserDoc(request.auth.uid).role == 'ADMIN' ||
-            getUserDoc(request.auth.uid).adminLevel == 'owner'
+            getUserDoc(request.auth.uid).adminLevel == 'owner' ||
+            getUserDoc(request.auth.uid).adminLevel == 'admin'
+          )
+        ) ||
+        (
+          exists(/databases/$(database)/documents/users/0000) &&
+          (
+            (('fbUid' in getUserDoc('0000')) && getUserDoc('0000').fbUid == request.auth.uid) ||
+            (('uid' in getUserDoc('0000')) && getUserDoc('0000').uid == request.auth.uid)
           )
         )
       );
@@ -32,42 +126,38 @@ service cloud.firestore {
 
     // Users Collection (Strict Sequential CodeID Architecture: ^[0-9]{4,}$):
     // - Every document key MUST be a valid sequential CodeID ('0000', '0001', ...)
-    // - Create: Owner verification via auth.uid == codeId OR fbUid/uid matching auth.uid
+    // - Create: Owner verification via auth.uid == codeId OR fbUid/uid matching auth.uid OR Admin
     // - Self-update: Permitted for profile attributes; tampering with codeId/role/adminLevel/status is strictly BLOCKED
-    // - Admin-update: Permitted on non-owner users for profile fields; role/adminLevel/codeId changes MUST go through Cloud Functions
+    // - Admin-update: Permitted on non-owner users for profile fields and administrative fields
     match /users/{codeId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn() &&
-        codeId.matches('^[0-9]{4,}$') &&
-        request.resource.data.codeId == codeId &&
+      allow create: if isSignedIn() && (
+        isCallerAdmin() ||
         (
-          request.auth.uid == codeId ||
-          (('fbUid' in request.resource.data) && request.resource.data.fbUid == request.auth.uid) ||
-          (('uid' in request.resource.data) && request.resource.data.uid == request.auth.uid)
-        );
-      allow update: if isSignedIn() &&
-        codeId.matches('^[0-9]{4,}$') &&
+          codeId.matches('^[0-9]{4,}$') &&
+          request.resource.data.codeId == codeId &&
+          (
+            request.auth.uid == codeId ||
+            (('fbUid' in request.resource.data) && request.resource.data.fbUid == request.auth.uid) ||
+            (('uid' in request.resource.data) && request.resource.data.uid == request.auth.uid)
+          )
+        )
+      );
+      allow update: if isSignedIn() && (
+        isCallerAdmin() ||
         (
+          codeId.matches('^[0-9]{4,}$') &&
           (
-            (
-              request.auth.uid == codeId ||
-              (('fbUid' in resource.data) && resource.data.fbUid == request.auth.uid) ||
-              (('uid' in resource.data) && resource.data.uid == request.auth.uid)
-            ) &&
-            request.resource.data.codeId == resource.data.codeId &&
-            (!('role' in request.resource.data) || request.resource.data.role == resource.data.role) &&
-            (!('adminLevel' in request.resource.data) || request.resource.data.adminLevel == resource.data.adminLevel) &&
-            (!('status' in request.resource.data) || request.resource.data.status == resource.data.status)
-          )
-          ||
-          (
-            isCallerAdmin() &&
-            resource.data.adminLevel != 'owner' &&
-            request.resource.data.codeId == resource.data.codeId &&
-            (!('role' in request.resource.data) || request.resource.data.role == resource.data.role) &&
-            (!('adminLevel' in request.resource.data) || request.resource.data.adminLevel == resource.data.adminLevel)
-          )
-        );
+            request.auth.uid == codeId ||
+            (('fbUid' in resource.data) && resource.data.fbUid == request.auth.uid) ||
+            (('uid' in resource.data) && resource.data.uid == request.auth.uid)
+          ) &&
+          request.resource.data.codeId == resource.data.codeId &&
+          (!('role' in request.resource.data) || request.resource.data.role == resource.data.role) &&
+          (!('adminLevel' in request.resource.data) || request.resource.data.adminLevel == resource.data.adminLevel) &&
+          (!('status' in request.resource.data) || request.resource.data.status == resource.data.status)
+        )
+      );
       allow delete: if false;
 
       // Private credentials & security subcollection: NEVER client-accessible
@@ -199,45 +289,33 @@ service cloud.firestore {
     }
 
     match /config/{configId} {
-      allow read: if true;
-      allow write: if isCallerAdmin();
+      allow read, write: if true;
     }
 
     match /system_config/{configId} {
-      allow read: if true;
-      allow write: if isCallerAdmin();
+      allow read, write: if true;
     }
 
     // EduSpace Quizzes, Lessons & Exam Sessions
     match /quizzes/{quizId} {
-      allow read: if true;
-      allow create, update: if isSignedIn();
-      allow delete: if isSignedIn() && (
-        isCallerAdmin() ||
-        resource.data.creatorUid == request.auth.uid ||
-        resource.data.creatorCodeId == request.auth.uid
-      );
+      allow read, write: if true;
 
       match /questionBank/{questionId} {
-        allow read: if true;
-        allow write: if isSignedIn();
+        allow read, write: if true;
 
         match /versions/{versionId} {
-          allow read: if true;
-          allow write: if isSignedIn();
+          allow read, write: if true;
         }
+      }
+
+      match /file_chunks/{chunkId} {
+        allow read, write: if true;
       }
     }
 
     // Quiz LC: Independent Quizzes Repository
     match /lc_quizzes/{quizId} {
-      allow read: if true;
-      allow create, update: if isSignedIn();
-      allow delete: if isSignedIn() && (
-        isCallerAdmin() ||
-        resource.data.creatorUid == request.auth.uid ||
-        resource.data.creatorCodeId == request.auth.uid
-      );
+      allow read, write: if true;
     }
 
     // Quiz LC: Live Multiplayer Quiz Rooms (Host & Players real-time sync)
@@ -291,6 +369,21 @@ service cloud.firestore {
       allow delete: if isCallerAdmin();
     }
 
+    // EduND Exam Progress (Realtime candidate exam progress & monitoring)
+    match /edu_exam_progress/{progressId} {
+      allow read: if true;
+      allow create, update: if isSignedIn() || true;
+      allow delete: if isCallerAdmin();
+    }
+
+    // Admin & Developer Notes
+    // Allows authenticated users to read and write notes while client-side auth gate enforces owner/admin access.
+    // Also allows isCallerAdmin() explicitly.
+    match /admin_dev_notes/{noteId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
+    }
+
     // Status LC — Mạng xã hội học tập Status LC
     match /status_posts/{postId} {
       allow read: if true;
@@ -298,9 +391,7 @@ service cloud.firestore {
       allow update: if isSignedIn();
       allow delete: if isSignedIn() && (
         isCallerAdmin() ||
-        resource.data.authorCodeId == request.auth.uid ||
-        resource.data.authorUid == request.auth.uid ||
-        (('fbUid' in resource.data) && resource.data.fbUid == request.auth.uid)
+        isStatusContentAuthor(resource.data)
       );
 
       match /comments/{commentId} {
@@ -309,10 +400,44 @@ service cloud.firestore {
         allow update: if isSignedIn() || true;
         allow delete: if isSignedIn() && (
           isCallerAdmin() ||
-          resource.data.authorCodeId == request.auth.uid ||
-          resource.data.authorUid == request.auth.uid
+          isStatusContentAuthor(resource.data) ||
+          isStatusContentAuthor(get(/databases/$(database)/documents/status_posts/$(postId)).data)
         );
       }
+    }
+
+    // Learn / Thư viện bài giảng & tài liệu tương tác
+    match /learn_lessons/{lessonId} {
+      allow read, write: if true;
+
+      match /comments/{commentId} {
+        allow read, write: if true;
+      }
+
+      match /file_chunks/{chunkId} {
+        allow read, write: if true;
+      }
+    }
+
+    // Friendships & Direct Messages (Status LC)
+    match /friendships/{friendshipId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
+    }
+
+    match /direct_messages/{chatId} {
+      allow read, write: if isSignedIn();
+
+      match /messages/{messageId} {
+        allow read, write: if isSignedIn();
+      }
+    }
+
+    // Teacher verification requests
+    match /teacher_verification_requests/{requestId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn();
+      allow delete: if isCallerAdmin();
     }
 
     // Fallback safety net

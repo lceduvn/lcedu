@@ -2,19 +2,17 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Heart,
   MessageCircle,
+  Repeat2,
   Share2,
-  Trash2,
-  ChevronDown,
-  ChevronUp,
-  Sparkles,
-  Bot,
-  ThumbsUp,
+  Bookmark,
+  MoreHorizontal,
   Send,
-  Reply,
   Loader2,
+  Pin,
   Eye,
-  Link2,
-  Check,
+  Bot,
+  Sparkles,
+  BarChart2,
 } from 'lucide-react';
 import type { StatusPost, StatusComment } from '../types';
 import {
@@ -26,12 +24,16 @@ import {
   deletePostComment,
   incrementShareStatusPost,
   incrementPostView,
-  fetchTagUserSuggestions,
+  voteStatusPoll,
+  updateStatusPostSettings,
 } from '../services/statusService';
 import { RichMediaRenderer } from './RichMediaRenderer';
+import { PollRenderer } from './PollRenderer';
+import { ThreadsPostMenu } from './ThreadsPostMenu';
 import { getUserAvatarUrl } from '../../utils/avatarHelper';
+import { LCRichEditor } from '../../components/LCRichEditor';
 
-interface PostCardProps {
+interface ThreadsPostCardProps {
   post: StatusPost;
   currentUser: any | null;
   onNavigateLcid?: (lcid: string) => void;
@@ -42,40 +44,27 @@ interface PostCardProps {
   showViewCount?: boolean;
 }
 
-function formatTimeAgo(ts: number): string {
+function formatThreadsTime(ts: number): string {
   if (!ts) return '';
   const diff = Date.now() - ts;
   if (diff < 60000) return 'Vừa xong';
   const mins = Math.floor(diff / 60000);
-  if (mins < 60) return `${mins} phút trước`;
+  if (mins < 60) return `${mins}p`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs} giờ trước`;
+  if (hrs < 24) return `${hrs}h`;
   const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days} ngày trước`;
+  if (days < 7) return `${days}d`;
   const d = new Date(ts);
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  return `${d.getDate()} thg ${d.getMonth() + 1}`;
 }
 
-function getRoleBadge(user: Partial<StatusPost>): { label: string; color: string } | null {
-  if (!user.authorRole) return null;
-  const r = (user.authorRole || '').toLowerCase();
-  // Vai trò cao nhất ưu tiên trước
-  if (r === 'owner') return { label: 'Owner', color: 'bg-purple-50 text-purple-700 border-purple-200' };
-  if (r === 'admin') return { label: 'Admin', color: 'bg-orange-50 text-orange-600 border-orange-200' };
-  if (r === 'teacher' || r === 'giáo viên') return { label: 'GV', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
-  if (r === 'trợ lý ai lc edu' || r === 'lcai' || r === 'ai') return { label: 'AI', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
-  return null;
-}
-
-export const PostCard: React.FC<PostCardProps> = ({
+export const PostCard: React.FC<ThreadsPostCardProps> = ({
   post,
   currentUser,
   onNavigateLcid,
   onDelete,
   showToast,
-  fontSizeClass = 'text-base',
-  compact = false,
-  showViewCount: showViewCountPref = true,
+  fontSizeClass = 'text-[15px]',
 }) => {
   const [liked, setLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(post.likesCount || 0);
@@ -88,42 +77,55 @@ export const PostCard: React.FC<PostCardProps> = ({
   const [submittingComment, setSubmittingComment] = useState(false);
   const [lcaiResponding, setLcaiResponding] = useState(false);
   const [likeProcessing, setLikeProcessing] = useState(false);
-  const [shareProcessing, setShareProcessing] = useState(false);
-  const [shareCopied, setShareCopied] = useState(false);
-  const [showLikesDetail, setShowLikesDetail] = useState(false);
-  // Tag autocomplete for comment
-  const [cmtTagSuggestions, setCmtTagSuggestions] = useState<{ lcid: string; name: string }[]>([]);
-  const [showCmtTagMenu, setShowCmtTagMenu] = useState(false);
-  const [cmtTagQuery, setCmtTagQuery] = useState('');
-  const [cmtTagAtIndex, setCmtTagAtIndex] = useState(-1);
-  const commentInputRef = useRef<HTMLInputElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [pollData, setPollData] = useState(post.poll);
+  const [postSettings, setPostSettings] = useState({
+    isPinned: post.isPinned,
+    isArchived: post.isArchived,
+    hideLikeCount: post.hideLikeCount,
+    replyPrivacy: post.replyPrivacy || 'anyone',
+  });
+  const [showInsights, setShowInsights] = useState(false);
+
   const unsubscribeRef = useRef<(() => void) | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const viewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const codeId = currentUser?.codeId || currentUser?.uid || '';
   const userLcid = currentUser?.lcid || currentUser?.ndid || '';
+  const isOwner = Boolean(
+    currentUser &&
+    (codeId === post.authorCodeId ||
+      userLcid === post.authorLcid ||
+      currentUser.role === 'admin' ||
+      currentUser.adminLevel === 'owner')
+  );
 
-  // Check initial like state
   useEffect(() => {
     if (post.likes && codeId) {
-      setLiked(!!post.likes[codeId]);
+      setLiked(Boolean(post.likes[codeId]));
     }
     setLikesCount(post.likesCount || 0);
     setSharesCount(post.sharesCount || 0);
     setViewsCount(post.viewsCount || 0);
     setCommentsCount(post.commentsCount || 0);
+    setPollData(post.poll);
+    setPostSettings({
+      isPinned: post.isPinned,
+      isArchived: post.isArchived,
+      hideLikeCount: post.hideLikeCount,
+      replyPrivacy: post.replyPrivacy || 'anyone',
+    });
   }, [post, codeId]);
 
-  // ─── IntersectionObserver: đếm lượt xem thật sau 3s ─────────────────────
+  // View tracking (sau 3s quan sát)
   useEffect(() => {
     if (!cardRef.current) return;
-
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
         if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
-          // Bài đang được nhìn ≥50% → bắt đầu đếm 3s
           viewTimerRef.current = setTimeout(() => {
             incrementPostView(post.id, codeId || undefined).then((realCount) => {
               if (realCount !== null) setViewsCount(realCount);
@@ -131,7 +133,6 @@ export const PostCard: React.FC<PostCardProps> = ({
             });
           }, 3000);
         } else {
-          // Bài rời khỏi viewport → hủy timer
           if (viewTimerRef.current) {
             clearTimeout(viewTimerRef.current);
             viewTimerRef.current = null;
@@ -140,7 +141,6 @@ export const PostCard: React.FC<PostCardProps> = ({
       },
       { threshold: 0.5 }
     );
-
     observer.observe(cardRef.current);
     return () => {
       observer.disconnect();
@@ -148,7 +148,7 @@ export const PostCard: React.FC<PostCardProps> = ({
     };
   }, [post.id, codeId]);
 
-  // Subscribe to comments when expanded
+  // Comments subscription
   useEffect(() => {
     if (!commentsExpanded) {
       if (unsubscribeRef.current) {
@@ -157,14 +157,12 @@ export const PostCard: React.FC<PostCardProps> = ({
       }
       return;
     }
-
     subscribePostComments(post.id, (cmts) => {
       setComments(cmts);
       setCommentsCount(cmts.length);
     }).then((unsub) => {
       unsubscribeRef.current = unsub;
     });
-
     return () => {
       if (unsubscribeRef.current) {
         unsubscribeRef.current();
@@ -175,17 +173,14 @@ export const PostCard: React.FC<PostCardProps> = ({
 
   const handleLike = async () => {
     if (!currentUser) {
-      if (showToast) showToast('Đăng nhập để thả tim bài viết', 'info');
+      showToast?.('Đăng nhập để thích bài viết', 'info');
       return;
     }
     if (likeProcessing) return;
     setLikeProcessing(true);
-
-    // Optimistic update
     const wasLiked = liked;
     setLiked(!wasLiked);
     setLikesCount((prev) => (wasLiked ? prev - 1 : prev + 1));
-
     try {
       const isNowLiked = await toggleLikeStatusPost(post.id, {
         codeId,
@@ -193,53 +188,103 @@ export const PostCard: React.FC<PostCardProps> = ({
         name: currentUser.displayName || currentUser.fullname || userLcid,
       });
       setLiked(isNowLiked);
-    } catch (err: any) {
-      // Rollback
+    } catch {
       setLiked(wasLiked);
       setLikesCount((prev) => (wasLiked ? prev + 1 : prev - 1));
-      if (showToast) showToast('Không thể thả tim, thử lại sau', 'error');
+      showToast?.('Không thể tương tác, vui lòng thử lại', 'error');
     } finally {
       setLikeProcessing(false);
     }
   };
 
-  const handleShare = async () => {
-    if (shareProcessing) return;
-    setShareProcessing(true);
-
+  const handleCopyLink = async () => {
+    const refParam = codeId || 'guest';
+    const shareUrl = `${window.location.origin}/status?post=${post.id}&ref=${refParam}`;
     try {
-      // Link có tracking: ?post=<id>&ref=<sharerCodeId>
-      const refParam = codeId || 'guest';
-      const shareUrl = `${window.location.origin}/status?post=${post.id}&ref=${refParam}`;
-
-      if (navigator.share) {
-        await navigator.share({
-          title: `${post.authorName} trên Status LC`,
-          text: post.content.slice(0, 120) + (post.content.length > 120 ? '...' : ''),
-          url: shareUrl,
-        });
-      } else {
-        await navigator.clipboard.writeText(shareUrl);
-        setShareCopied(true);
-        setTimeout(() => setShareCopied(false), 2000);
-        if (showToast) showToast('Đã sao chép link bài viết!', 'info');
-      }
+      await navigator.clipboard.writeText(shareUrl);
+      showToast?.('Đã sao chép liên kết bài viết!', 'success');
       const newCount = await incrementShareStatusPost(post.id, codeId || undefined);
       setSharesCount(newCount);
-    } catch (_) {
-    } finally {
-      setShareProcessing(false);
+    } catch {
+      showToast?.('Không thể sao chép liên kết', 'error');
     }
   };
 
+  const handleVotePoll = async (optionId: string) => {
+    if (!currentUser) {
+      showToast?.('Đăng nhập để tham gia bình chọn', 'info');
+      return;
+    }
+    try {
+      await voteStatusPoll(post.id, optionId, codeId);
+      // Optimistic update
+      setPollData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          options: prev.options.map((opt) => {
+            const votes = { ...(opt.votes || {}) };
+            if (opt.id === optionId) votes[codeId] = Date.now();
+            else delete votes[codeId];
+            return { ...opt, votes, votesCount: Object.keys(votes).length };
+          }),
+        };
+      });
+      showToast?.('Đã ghi nhận bình chọn của bạn!', 'success');
+    } catch (err: any) {
+      showToast?.(err?.message || 'Không thể bình chọn', 'error');
+    }
+  };
+
+  const handleTogglePin = async () => {
+    const nextVal = !postSettings.isPinned;
+    setPostSettings((prev) => ({ ...prev, isPinned: nextVal }));
+    try {
+      await updateStatusPostSettings(post.id, { isPinned: nextVal });
+      showToast?.(nextVal ? 'Đã ghim bài viết lên đầu trang' : 'Đã bỏ ghim bài viết', 'success');
+    } catch {
+      setPostSettings((prev) => ({ ...prev, isPinned: !nextVal }));
+    }
+  };
+
+  const handleToggleArchive = async () => {
+    const nextVal = !postSettings.isArchived;
+    setPostSettings((prev) => ({ ...prev, isArchived: nextVal }));
+    try {
+      await updateStatusPostSettings(post.id, { isArchived: nextVal });
+      showToast?.(nextVal ? 'Đã lưu trữ bài viết' : 'Đã đưa bài viết trở lại bảng tin', 'success');
+    } catch {
+      setPostSettings((prev) => ({ ...prev, isArchived: !nextVal }));
+    }
+  };
+
+  const handleToggleHideLike = async () => {
+    const nextVal = !postSettings.hideLikeCount;
+    setPostSettings((prev) => ({ ...prev, hideLikeCount: nextVal }));
+    try {
+      await updateStatusPostSettings(post.id, { hideLikeCount: nextVal });
+      showToast?.(nextVal ? 'Đã ẩn số lượt thích trên bài viết' : 'Đã hiển thị lại số lượt thích', 'success');
+    } catch {
+      setPostSettings((prev) => ({ ...prev, hideLikeCount: !nextVal }));
+    }
+  };
+
+  const handleChangeReplyPrivacy = async (privacy: 'anyone' | 'following' | 'mentioned') => {
+    setPostSettings((prev) => ({ ...prev, replyPrivacy: privacy }));
+    try {
+      await updateStatusPostSettings(post.id, { replyPrivacy: privacy });
+      showToast?.('Đã cập nhật đối tượng có thể trả lời', 'success');
+    } catch {}
+  };
+
   const handleDelete = async () => {
-    if (!window.confirm('Xóa bài viết này?')) return;
+    if (!window.confirm('Bạn có chắc chắn muốn xóa bài viết này không?')) return;
     try {
       await deleteStatusPost(post.id);
-      if (onDelete) onDelete(post.id);
-      if (showToast) showToast('Đã xóa bài viết', 'info');
+      onDelete?.(post.id);
+      showToast?.('Đã xóa bài viết', 'info');
     } catch {
-      if (showToast) showToast('Không thể xóa bài viết', 'error');
+      showToast?.('Không thể xóa bài viết', 'error');
     }
   };
 
@@ -247,11 +292,10 @@ export const PostCard: React.FC<PostCardProps> = ({
     e.preventDefault();
     if (!commentText.trim()) return;
     if (!currentUser) {
-      if (showToast) showToast('Đăng nhập để bình luận', 'info');
+      showToast?.('Đăng nhập để trả lời', 'info');
       return;
     }
     setSubmittingComment(true);
-
     try {
       await addPostComment(
         post.id,
@@ -262,10 +306,7 @@ export const PostCard: React.FC<PostCardProps> = ({
           authorLcid: userLcid,
           authorName: currentUser.displayName || currentUser.fullname || userLcid,
           authorPhoto: getUserAvatarUrl(currentUser.photoURL, currentUser.displayName || currentUser.fullname || userLcid),
-          authorRole: currentUser.role === 'owner' ? 'owner'
-            : currentUser.role === 'admin' ? 'admin'
-            : (currentUser.eduRole === 'teacher' || currentUser.isVerifiedTeacher || currentUser.teacherTier === 'verified') ? 'teacher'
-            : currentUser.role || currentUser.eduRole || 'member',
+          authorRole: currentUser.role || 'member',
           isAI: false,
           content: commentText.trim(),
         },
@@ -274,25 +315,15 @@ export const PostCard: React.FC<PostCardProps> = ({
       );
       setCommentText('');
     } catch (err: any) {
-      if (showToast) showToast(err?.message || 'Không thể gửi bình luận', 'error');
+      showToast?.(err?.message || 'Không thể gửi trả lời', 'error');
     } finally {
       setSubmittingComment(false);
     }
   };
 
-  const handleDeleteComment = async (commentId: string) => {
-    if (!window.confirm('Xóa bình luận này?')) return;
-    try {
-      await deletePostComment(post.id, commentId);
-      if (showToast) showToast('Đã xóa bình luận', 'info');
-    } catch {
-      if (showToast) showToast('Không thể xóa bình luận', 'error');
-    }
-  };
-
   const handleLikeComment = async (commentId: string) => {
     if (!currentUser || !codeId) {
-      if (showToast) showToast('Đăng nhập để thả tim bình luận', 'info');
+      showToast?.('Đăng nhập để thích bình luận', 'info');
       return;
     }
     try {
@@ -300,327 +331,343 @@ export const PostCard: React.FC<PostCardProps> = ({
     } catch {}
   };
 
-  const canDelete =
-    currentUser &&
-    (codeId === post.authorCodeId ||
-      currentUser.role === 'admin' ||
-      currentUser.adminLevel === 'owner');
-
-  const badge = getRoleBadge(post);
-  const likesArr = Object.values(post.likes || {}).slice(0, 5);
-
-  // Comment tag autocomplete handlers
-  const handleCmtChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setCommentText(val);
-    const cursor = e.target.selectionStart ?? val.length;
-    const textBefore = val.slice(0, cursor);
-    const atMatch = textBefore.match(/@([a-zA-Z0-9_.]*)$/);
-    if (atMatch) {
-      const q = atMatch[1];
-      setCmtTagQuery(q);
-      setCmtTagAtIndex(textBefore.lastIndexOf('@'));
-      setShowCmtTagMenu(true);
-      const suggestions = await fetchTagUserSuggestions(q);
-      setCmtTagSuggestions(suggestions.slice(0, 5));
-    } else {
-      setShowCmtTagMenu(false);
-      setCmtTagSuggestions([]);
+  const handleDeleteComment = async (commentId: string) => {
+    if (!window.confirm('Xóa bình luận này?')) return;
+    try {
+      await deletePostComment(post.id, commentId);
+      showToast?.('Đã xóa bình luận', 'info');
+    } catch {
+      showToast?.('Không thể xóa bình luận', 'error');
     }
-  };
-
-  const handleSelectCmtTag = (lcid: string) => {
-    const inp = commentInputRef.current;
-    if (!inp) return;
-    const before = commentText.slice(0, cmtTagAtIndex);
-    const after = commentText.slice(cmtTagAtIndex + 1 + cmtTagQuery.length);
-    const newVal = before + '@' + lcid + ' ' + after;
-    setCommentText(newVal);
-    setShowCmtTagMenu(false);
-    setCmtTagSuggestions([]);
-    setTimeout(() => {
-      const pos = cmtTagAtIndex + lcid.length + 2;
-      inp.setSelectionRange(pos, pos);
-      inp.focus();
-    }, 0);
   };
 
   return (
     <article
       id={`status-post-${post.id}`}
       ref={cardRef}
-      className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden transition-shadow hover:shadow-md"
+      className="group relative bg-white/95 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-sm hover:border-slate-300 hover:shadow-md transition-all p-4 sm:p-5"
     >
-      {/* Post Header */}
-      <div className="p-4 sm:p-5 pb-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => onNavigateLcid?.(post.authorLcid)}
-              className="shrink-0"
-              title={`Xem trang cá nhân ${post.authorLcid}`}
-            >
-              <img
-                src={getUserAvatarUrl(post.authorPhoto, post.authorName || post.authorLcid)}
-                alt="avatar"
-                className="w-10 h-10 rounded-full object-cover border border-slate-200 hover:border-blue-400 transition-colors"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = getUserAvatarUrl('', post.authorName || post.authorLcid);
-                }}
-              />
-            </button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => onNavigateLcid?.(post.authorLcid)}
-                  className="text-sm font-extrabold text-slate-800 hover:text-blue-700 transition-colors"
-                >
-                  {post.authorName}
-                </button>
-                {/* RAW STRING LCID */}
-                <span className="text-xs text-slate-400 font-mono">
-                  {post.authorLcid}
-                </span>
-                {badge && (
-                  <span
-                    className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border ${badge.color}`}
-                  >
-                    {badge.label}
-                  </span>
-                )}
-              </div>
-              <span className="text-xs text-slate-400 font-medium">
-                {formatTimeAgo(post.createdAt)}
-              </span>
-            </div>
-          </div>
-
-          {canDelete && (
-            <button
-              type="button"
-              onClick={handleDelete}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
-              title="Xóa bài viết"
-            >
-              <Trash2 size={15} />
-            </button>
-          )}
-        </div>
-
-        {/* Post Content: Text + Media */}
-        <div className={`mt-3.5 ${fontSizeClass}`}>
-          <RichMediaRenderer
-            content={post.content}
-            media={post.media}
-            onNavigateLcid={onNavigateLcid}
-          />
-        </div>
-      </div>
-
-      {/* Interaction Counts bar */}
-      <div className="px-5 py-2 flex items-center justify-between gap-3 border-t border-slate-100">
-        <div className="flex items-center gap-3 text-xs text-slate-500 font-medium">
-          {likesCount > 0 && (
-            <button
-              type="button"
-              className="flex items-center gap-1 hover:text-rose-500 transition-colors cursor-pointer"
-              onClick={() => setShowLikesDetail((p) => !p)}
-            >
-              <span className="text-rose-500">❤</span>
-              <span>{likesCount} lượt thích</span>
-            </button>
-          )}
-          {commentsCount > 0 && (
-            <span
-              className="cursor-pointer hover:text-blue-600 transition-colors"
-              onClick={() => setCommentsExpanded((p) => !p)}
-            >
-              {commentsCount} bình luận
-            </span>
-          )}
-          {sharesCount > 0 && (
-            <span>{sharesCount} lượt chia sẻ</span>
-          )}
-        </div>
-        {/* Lượt xem */}
-        {showViewCountPref && viewsCount > 0 && (
-          <div className="flex items-center gap-1 text-[11px] text-slate-400 font-medium">
-            <Eye size={12} />
-            <span>{viewsCount}</span>
-          </div>
-        )}
-      </div>
-
-      {/* Likes detail popover */}
-      {showLikesDetail && likesArr.length > 0 && (
-        <div className="mx-4 mb-2 p-3 rounded-2xl bg-rose-50/70 border border-rose-200/60 text-xs font-medium text-slate-700 flex flex-wrap gap-1.5 animate-in fade-in">
-          {likesArr.map((l: any, idx) => (
-            <span key={idx} className="inline-flex items-center gap-1 bg-white border border-rose-200 px-2 py-0.5 rounded-full text-[11px] font-bold text-rose-600">
-              ❤ {l.lcid || l.name || '?'}
-            </span>
-          ))}
-          {Object.keys(post.likes || {}).length > 5 && (
-            <span className="text-slate-500 text-[11px] self-center">
-              và {Object.keys(post.likes || {}).length - 5} người khác...
-            </span>
-          )}
+      {/* Ghim bài viết thông báo */}
+      {postSettings.isPinned && (
+        <div className="flex items-center gap-1.5 text-[11px] font-bold text-blue-600 mb-2.5 ml-1">
+          <Pin size={12} className="fill-blue-600" />
+          <span>Bài viết đã ghim</span>
         </div>
       )}
 
-      {/* Action Buttons */}
-      <div className="px-4 pb-3 flex items-center gap-1 border-t border-slate-100 pt-2">
-        {/* Like */}
-        <button
-          type="button"
-          onClick={handleLike}
-          disabled={likeProcessing}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
-            liked
-              ? 'text-rose-600 bg-rose-50 hover:bg-rose-100'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Heart
-            size={15}
-            className={liked ? 'fill-rose-500 text-rose-500' : ''}
-          />
-          <span>{liked ? 'Đã thích' : 'Thích'}</span>
-        </button>
-
-        {/* Comment */}
-        <button
-          type="button"
-          onClick={() => setCommentsExpanded((p) => !p)}
-          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-2xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all cursor-pointer"
-        >
-          <MessageCircle size={15} />
-          <span>Bình luận</span>
-        </button>
-
-        {/* Share */}
-        <button
-          type="button"
-          onClick={handleShare}
-          disabled={shareProcessing}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
-            shareCopied
-              ? 'text-emerald-600 bg-emerald-50'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          {shareCopied ? <Check size={15} /> : <Share2 size={15} />}
-          <span>{shareCopied ? 'Đã sao chép!' : 'Chia sẻ'}</span>
-        </button>
-      </div>
-
-      {/* Comments Section */}
-      {commentsExpanded && (
-        <div className="border-t border-slate-100 bg-slate-50/60 px-4 pb-4 pt-3 space-y-3 animate-in fade-in">
-          {/* Comment Input */}
-          <form onSubmit={handleSubmitComment} className="flex items-center gap-2.5">
+      {/* ── CẤU TRÚC 2 CỘT THREADS NỀN SÁNG ── */}
+      <div className="flex items-start gap-3 sm:gap-3.5">
+        {/* CỘT TRÁI: Avatar + Threadline Connector */}
+        <div className="flex flex-col items-center shrink-0 self-stretch">
+          <button
+            type="button"
+            onClick={() => onNavigateLcid?.(post.authorLcid)}
+            className="relative cursor-pointer transition-transform hover:scale-105"
+            title={`Xem trang ${post.authorLcid}`}
+          >
             <img
-              src={getUserAvatarUrl(currentUser?.photoURL, currentUser?.displayName || currentUser?.fullname || currentUser?.lcid || currentUser?.ndid)}
-              alt="me"
-              className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+              src={getUserAvatarUrl(post.authorPhoto, post.authorName || post.authorLcid)}
+              alt="avatar"
+              className="w-10 h-10 rounded-full object-cover border border-slate-200 shadow-xs"
               onError={(e) => {
-                (e.target as HTMLImageElement).src = getUserAvatarUrl('', currentUser?.displayName || currentUser?.fullname || currentUser?.lcid || currentUser?.ndid);
+                (e.target as HTMLImageElement).src = getUserAvatarUrl('', post.authorName || post.authorLcid);
               }}
             />
-            <div className="flex-1 relative flex items-center gap-2 bg-white rounded-2xl border border-slate-200 shadow-xs px-3 py-1.5">
-              <input
-                ref={commentInputRef}
-                type="text"
-                value={commentText}
-                onChange={handleCmtChange}
-                onKeyDown={(e) => { if (e.key === 'Escape') setShowCmtTagMenu(false); }}
-                placeholder="Bình luận... (Tag @LCAI để hỏi AI, hỗ trợ $LaTeX$)"
-                className="flex-1 text-xs text-slate-800 font-medium outline-hidden bg-transparent placeholder:text-slate-400"
-                disabled={submittingComment}
-              />
+          </button>
+
+          {/* Đường kẻ threadline nếu có mở comment */}
+          {commentsExpanded && (
+            <div className="w-[2px] flex-1 bg-slate-200 my-2 rounded-full transition-all" />
+          )}
+        </div>
+
+        {/* CỘT PHẢI: Header, Content, Media, Poll, Actions */}
+        <div className="flex-1 min-w-0">
+          {/* Header */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
               <button
-                type="submit"
-                disabled={!commentText.trim() || submittingComment}
-                className="p-1 rounded-lg text-blue-600 hover:bg-blue-50 disabled:opacity-40 cursor-pointer shrink-0 transition-colors"
+                type="button"
+                onClick={() => onNavigateLcid?.(post.authorLcid)}
+                className="text-[14px] sm:text-[15px] font-extrabold text-slate-900 hover:text-blue-700 hover:underline cursor-pointer truncate"
               >
-                {submittingComment ? (
-                  <Loader2 size={15} className="animate-spin" />
-                ) : (
-                  <Send size={15} />
-                )}
+                {post.authorName}
               </button>
-              {/* Tag Autocomplete Dropdown */}
-              {showCmtTagMenu && cmtTagSuggestions.length > 0 && (
-                <div className="absolute z-50 left-0 bottom-full mb-1 w-64 bg-white rounded-2xl shadow-lg border border-slate-200/80 overflow-hidden">
-                  {cmtTagSuggestions.map((s) => (
-                    <button
-                      key={s.lcid}
-                      type="button"
-                      onMouseDown={(e) => { e.preventDefault(); handleSelectCmtTag(s.lcid); }}
-                      className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-blue-50 text-left transition-colors"
-                    >
-                      <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-[10px] font-black shrink-0">
-                        {s.lcid === 'LCAI' ? '🤖' : (s.lcid[0] || '?').toUpperCase()}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-slate-800 truncate">{s.name}</div>
-                        <div className="text-[10px] text-slate-400 font-mono truncate">{s.lcid}</div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
+              {/* RAW STRING LCID */}
+              <span className="text-xs text-slate-400 font-mono select-none">
+                {post.authorLcid}
+              </span>
+              <span className="text-slate-300 text-xs">·</span>
+              <span className="text-xs text-slate-400 font-medium whitespace-nowrap">
+                {formatThreadsTime(post.createdAt)}
+              </span>
+            </div>
+
+            {/* Menu 3 chấm (Threads Context Menu) */}
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                title="Tùy chọn bài viết"
+              >
+                <MoreHorizontal size={18} />
+              </button>
+
+              <ThreadsPostMenu
+                isOpen={menuOpen}
+                onClose={() => setMenuOpen(false)}
+                isOwner={isOwner}
+                isPinned={postSettings.isPinned}
+                isArchived={postSettings.isArchived}
+                hideLikeCount={postSettings.hideLikeCount}
+                replyPrivacy={postSettings.replyPrivacy}
+                onCopyLink={handleCopyLink}
+                onTogglePin={isOwner ? handleTogglePin : undefined}
+                onToggleArchive={isOwner ? handleToggleArchive : undefined}
+                onToggleHideLikeCount={isOwner ? handleToggleHideLike : undefined}
+                onChangeReplyPrivacy={isOwner ? handleChangeReplyPrivacy : undefined}
+                onViewInsights={isOwner ? () => setShowInsights(true) : undefined}
+                onDelete={isOwner ? handleDelete : undefined}
+              />
+            </div>
+          </div>
+
+          {/* Post Content */}
+          <div className={`mt-1.5 text-slate-800 font-normal leading-relaxed break-words ${fontSizeClass}`}>
+            <RichMediaRenderer
+              content={post.content}
+              media={post.media}
+              onNavigateLcid={onNavigateLcid}
+            />
+          </div>
+
+          {/* Cuộc thăm dò ý kiến (Poll) nếu có */}
+          {pollData && (
+            <PollRenderer
+              postId={post.id}
+              poll={pollData}
+              userCodeId={codeId}
+              onVote={handleVotePoll}
+            />
+          )}
+
+          {/* ── CỤM NÚT TƯƠNG TÁC CHUẨN THREADS NỀN SÁNG ── */}
+          <div className="flex items-center gap-1 sm:gap-2 mt-3 -ml-2 text-slate-600">
+            {/* Like button */}
+            <button
+              type="button"
+              onClick={handleLike}
+              disabled={likeProcessing}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold hover:bg-slate-100 transition-all cursor-pointer ${
+                liked ? 'text-rose-600' : ''
+              }`}
+              title="Thích"
+            >
+              <Heart
+                size={18}
+                className={liked ? 'fill-rose-500 text-rose-500 scale-110 transition-transform' : 'transition-transform hover:scale-110'}
+              />
+              {!postSettings.hideLikeCount && likesCount > 0 && (
+                <span>{likesCount}</span>
               )}
+            </button>
+
+            {/* Comment button */}
+            <button
+              type="button"
+              onClick={() => setCommentsExpanded((prev) => !prev)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold hover:bg-slate-100 transition-all cursor-pointer"
+              title="Bình luận"
+            >
+              <MessageCircle size={18} className="transition-transform hover:scale-110" />
+              {commentsCount > 0 && <span>{commentsCount}</span>}
+            </button>
+
+            {/* Repost / Quote button */}
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold hover:bg-slate-100 transition-all cursor-pointer"
+              title="Đăng lại / Chia sẻ"
+            >
+              <Repeat2 size={18} className="transition-transform hover:scale-110" />
+              {sharesCount > 0 && <span>{sharesCount}</span>}
+            </button>
+
+            {/* Share link button */}
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="p-1.5 rounded-full hover:bg-slate-100 transition-all cursor-pointer"
+              title="Chia sẻ liên kết"
+            >
+              <Share2 size={17} />
+            </button>
+
+            {/* Bookmark button */}
+            <button
+              type="button"
+              onClick={() => {
+                setSaved(!saved);
+                showToast?.(saved ? 'Đã bỏ lưu bài viết' : 'Đã lưu bài viết vào mục yêu thích', 'info');
+              }}
+              className={`p-1.5 rounded-full hover:bg-slate-100 transition-all cursor-pointer ml-auto ${
+                saved ? 'text-blue-600' : ''
+              }`}
+              title="Lưu"
+            >
+              <Bookmark size={17} className={saved ? 'fill-blue-600 text-blue-600' : ''} />
+            </button>
+          </div>
+
+          {/* Dòng tóm tắt thống kê Threads (Số lượt xem, người thích) */}
+          <div className="flex items-center gap-2 mt-2 text-[12px] text-slate-500 font-medium">
+            {!postSettings.hideLikeCount && (
+              <>
+                {commentsCount > 0 && <span>{commentsCount} câu trả lời</span>}
+                {commentsCount > 0 && likesCount > 0 && <span>·</span>}
+                {likesCount > 0 && <span>{likesCount} lượt thích</span>}
+                {(commentsCount > 0 || likesCount > 0) && viewsCount > 0 && <span>·</span>}
+              </>
+            )}
+            {viewsCount > 0 && (
+              <span className="flex items-center gap-1">
+                <Eye size={12} />
+                <span>{viewsCount} lượt xem</span>
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ── MODAL THÔNG TIN CHI TIẾT (INSIGHTS) NỀN SÁNG ── */}
+      {showInsights && (
+        <div className="mt-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 animate-in fade-in">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <BarChart2 size={14} className="text-blue-600" />
+              Thông tin chi tiết bài viết
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowInsights(false)}
+              className="text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              Đóng
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center pt-1">
+            <div className="p-2 rounded-xl bg-white border border-slate-200/80 shadow-xs">
+              <div className="text-base font-extrabold text-slate-900">{viewsCount}</div>
+              <div className="text-[10px] text-slate-500 uppercase font-bold">Lượt xem</div>
+            </div>
+            <div className="p-2 rounded-xl bg-white border border-slate-200/80 shadow-xs">
+              <div className="text-base font-extrabold text-slate-900">{likesCount}</div>
+              <div className="text-[10px] text-slate-500 uppercase font-bold">Lượt thích</div>
+            </div>
+            <div className="p-2 rounded-xl bg-white border border-slate-200/80 shadow-xs">
+              <div className="text-base font-extrabold text-slate-900">{commentsCount}</div>
+              <div className="text-[10px] text-slate-500 uppercase font-bold">Bình luận</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── KHU VỰC BÌNH LUẬN DẠNG CÂY (THREAD COMMENTS) NỀN SÁNG ── */}
+      {commentsExpanded && (
+        <div className="mt-4 pt-4 border-t border-slate-100 space-y-3.5">
+          {/* Ô nhập bình luận nhanh bằng Nhập liệu LC */}
+          <form onSubmit={handleSubmitComment} className="flex items-start gap-2.5">
+            <img
+              src={getUserAvatarUrl(currentUser?.photoURL, currentUser?.displayName || currentUser?.fullname || userLcid)}
+              alt="me"
+              className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0 mt-1"
+              onError={(e) => {
+                (e.target as HTMLImageElement).src = getUserAvatarUrl('', currentUser?.displayName || currentUser?.fullname || userLcid);
+              }}
+            />
+            <div className="flex-1 min-w-0 space-y-1.5">
+              <LCRichEditor
+                value={commentText}
+                onChange={setCommentText}
+                placeholder={`Trả lời ${post.authorName}... (Tag @LCAI, hỗ trợ $LaTeX$, ảnh, tệp)`}
+                minRows={1}
+                disabled={submittingComment}
+                enableMention={true}
+                showToolbar={true}
+                enableImageUpload={true}
+                enableFileUpload={true}
+                showToast={showToast}
+                containerClassName="!rounded-2xl shadow-xs text-xs"
+              />
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!commentText.includes('@LCAI') && !commentText.includes('@lcai')) {
+                      setCommentText((prev) => (prev ? prev + ' @LCAI ' : '@LCAI '));
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100/80 transition-colors cursor-pointer"
+                  title="Hỏi trợ lý LCAI giải bài, hướng dẫn hoặc trò chuyện"
+                >
+                  <Sparkles size={11} className="text-indigo-600" />
+                  <span>Hỏi @LCAI</span>
+                </button>
+                <button
+                  type="submit"
+                  disabled={!commentText.trim() || submittingComment}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-40 cursor-pointer transition-colors shadow-xs"
+                >
+                  {submittingComment ? (
+                    <>
+                      <Loader2 size={12} className="animate-spin" />
+                      <span>Đang gửi...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send size={12} />
+                      <span>Trả lời</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </form>
 
-          {/* LCAI Responding indicator */}
+          {/* Trạng thái @LCAI đang trả lời */}
           {lcaiResponding && (
-            <div className="flex items-center gap-2 px-2 py-1.5 rounded-2xl bg-indigo-50/80 border border-indigo-200/60 text-xs text-indigo-700 font-bold animate-pulse">
+            <div className="flex items-center gap-2 p-2.5 rounded-2xl bg-indigo-50/80 border border-indigo-200/60 text-xs text-indigo-700 font-bold animate-pulse">
               <Bot size={14} className="text-indigo-600" />
-              <span>LCAI đang soạn trả lời...</span>
-              <span className="text-base">🤖✨</span>
+              <span>LCAI đang soạn câu trả lời cho bạn...</span>
             </div>
           )}
 
-          {/* Comments List */}
-          {comments.length === 0 && !lcaiResponding && (
-            <div className="text-center text-xs text-slate-400 font-medium py-2">
-              Chưa có bình luận nào. Hãy là người đầu tiên!
-            </div>
-          )}
-
-          <div className="space-y-2.5">
+          {/* Danh sách bình luận dạng cây */}
+          <div className="space-y-3 pt-2">
             {comments.map((cmt) => {
-              const cmtCanDelete =
+              const cmtCanDelete = Boolean(
                 currentUser &&
                 (codeId === cmt.authorCodeId ||
                   currentUser.role === 'admin' ||
-                  currentUser.adminLevel === 'owner');
-              const cmtIsLiked = currentUser && cmt.likes && cmt.likes[codeId];
-              const cmtBadge = cmt.isAI
-                ? { label: 'AI', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' }
-                : null;
+                  currentUser.adminLevel === 'owner')
+              );
+              const cmtIsLiked = Boolean(currentUser && cmt.likes && cmt.likes[codeId]);
 
               return (
-                <div
-                  key={cmt.id}
-                  className={`flex items-start gap-2.5 group ${
-                    cmt.isAI
-                      ? 'bg-gradient-to-r from-indigo-50/80 to-blue-50/50 border border-indigo-200/50 rounded-2xl p-3'
-                      : ''
-                  }`}
-                >
+                <div key={cmt.id} className="flex items-start gap-2.5 group">
+                  {/* Avatar comment */}
                   <button
                     type="button"
                     onClick={() => onNavigateLcid?.(cmt.authorLcid)}
-                    className="shrink-0"
+                    className="shrink-0 cursor-pointer mt-0.5"
                   >
                     <img
                       src={cmt.isAI ? '/assets/images/logo.svg' : getUserAvatarUrl(cmt.authorPhoto, cmt.authorName || cmt.authorLcid)}
                       alt="avatar"
-                      className={`w-8 h-8 rounded-full object-cover border ${
-                        cmt.isAI ? 'border-indigo-300 ring-2 ring-indigo-200/60' : 'border-slate-200'
+                      className={`w-7 h-7 rounded-full object-cover border ${
+                        cmt.isAI ? 'border-indigo-400 ring-2 ring-indigo-200' : 'border-slate-200'
                       }`}
                       onError={(e) => {
                         (e.target as HTMLImageElement).src = cmt.isAI ? '/assets/images/logo.svg' : getUserAvatarUrl('', cmt.authorName || cmt.authorLcid);
@@ -628,47 +675,51 @@ export const PostCard: React.FC<PostCardProps> = ({
                     />
                   </button>
 
+                  {/* Nội dung comment */}
                   <div className="flex-1 min-w-0">
-                    <div className="inline-block bg-white rounded-2xl px-3 py-2 border border-slate-200/80 shadow-xs max-w-full">
-                      <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                        <span className={`text-xs font-extrabold ${cmt.isAI ? 'text-indigo-700' : 'text-slate-800'}`}>
-                          {cmt.isAI ? '🤖 LCAI' : (cmt.authorName || cmt.authorLcid)}
-                        </span>
-                        {/* RAW STRING LCID for non-AI */}
-                        {!cmt.isAI && (
-                          <span className="text-[10px] text-slate-400 font-mono">{cmt.authorLcid}</span>
-                        )}
-                        {cmtBadge && (
-                          <span className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border ${cmtBadge.color}`}>
-                            {cmtBadge.label}
+                    <div className="bg-slate-50/90 rounded-2xl px-3.5 py-2.5 border border-slate-200/70 shadow-2xs">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className={`text-xs font-bold ${cmt.isAI ? 'text-indigo-600' : 'text-slate-900'}`}>
+                            {cmt.isAI ? '🤖 LCAI' : (cmt.authorName || cmt.authorLcid)}
                           </span>
-                        )}
+                          {!cmt.isAI && (
+                            <span className="text-[10px] text-slate-400 font-mono">{cmt.authorLcid}</span>
+                          )}
+                          {cmt.authorLcid === post.authorLcid && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-600">
+                              Tác giả
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-slate-400">
+                          {formatThreadsTime(cmt.createdAt)}
+                        </span>
                       </div>
+
                       <RichMediaRenderer content={cmt.content} onNavigateLcid={onNavigateLcid} />
                     </div>
 
-                    {/* Comment Actions */}
-                    <div className="flex items-center gap-3 mt-1 ml-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    {/* Comment actions */}
+                    <div className="flex items-center gap-3 mt-1 ml-2 text-[11px] text-slate-500">
                       <button
                         type="button"
                         onClick={() => handleLikeComment(cmt.id)}
-                        className={`flex items-center gap-0.5 text-[11px] font-bold transition-colors cursor-pointer ${
-                          cmtIsLiked ? 'text-rose-500' : 'text-slate-400 hover:text-rose-500'
+                        className={`flex items-center gap-1 font-semibold transition-colors cursor-pointer ${
+                          cmtIsLiked ? 'text-rose-500' : 'hover:text-rose-500'
                         }`}
                       >
-                        <Heart size={11} className={cmtIsLiked ? 'fill-rose-500' : ''} />
+                        <Heart size={12} className={cmtIsLiked ? 'fill-rose-500' : ''} />
                         {cmt.likesCount > 0 && <span>{cmt.likesCount}</span>}
                       </button>
-                      <span className="text-[10px] text-slate-400 font-medium">
-                        {formatTimeAgo(cmt.createdAt)}
-                      </span>
+
                       {cmtCanDelete && (
                         <button
                           type="button"
                           onClick={() => handleDeleteComment(cmt.id)}
-                          className="text-[11px] text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
+                          className="hover:text-rose-500 transition-colors cursor-pointer opacity-0 group-hover:opacity-100"
                         >
-                          <Trash2 size={11} />
+                          Xóa
                         </button>
                       )}
                     </div>
@@ -682,3 +733,4 @@ export const PostCard: React.FC<PostCardProps> = ({
     </article>
   );
 };
+export default PostCard;

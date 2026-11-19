@@ -29,6 +29,7 @@ import {
 import { canUserEditQuiz, canUserDeleteQuiz, canUserSeeQuizInList } from '../services/firebaseService';
 import { ExamAnalyticsModal } from './modals/ExamAnalyticsModal';
 import { HideExamModal } from './modals/HideExamModal';
+import { ExamInspectionModal } from './modals/ExamInspectionModal';
 import type { QuizRecord, AdminUser } from '../types';
 
 interface PostsTabProps {
@@ -70,6 +71,7 @@ export const PostsTab: React.FC<PostsTabProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('table');
   const [analyzingQuiz, setAnalyzingQuiz] = useState<QuizRecord | null>(null);
+  const [inspectingQuiz, setInspectingQuiz] = useState<QuizRecord | null>(null);
   const [hidingQuiz, setHidingQuiz] = useState<QuizRecord | null>(null);
 
   const isAdmin =
@@ -602,6 +604,15 @@ export const PostsTab: React.FC<PostsTabProps> = ({
                         <div className="flex items-center justify-end gap-1">
                           <button
                             type="button"
+                            onClick={() => setInspectingQuiz(quiz)}
+                            className="p-1.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all cursor-pointer font-bold"
+                            title="Xem duyệt chi tiết toàn bộ câu hỏi, đáp án, barem & ma trận"
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
                             onClick={() => onLoadToEditor(quiz.id)}
                             disabled={!canEdit}
                             className="p-1.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all cursor-pointer disabled:opacity-30"
@@ -885,6 +896,16 @@ export const PostsTab: React.FC<PostsTabProps> = ({
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
+                      onClick={() => setInspectingQuiz(quiz)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs rounded-lg transition-all cursor-pointer border border-blue-200"
+                      title="Xem duyệt chi tiết toàn bộ câu hỏi, đáp án, barem & ma trận"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
+                      <span>Xem duyệt</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => onLoadToEditor(quiz.id)}
                       disabled={!canEdit}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-lg transition-all cursor-pointer disabled:opacity-30"
@@ -995,6 +1016,18 @@ export const PostsTab: React.FC<PostsTabProps> = ({
             }
             setHidingQuiz(null);
           }}
+        />
+      )}
+
+      {/* Comprehensive Exam Inspection Modal */}
+      {inspectingQuiz && (
+        <ExamInspectionModal
+          isOpen={true}
+          quiz={inspectingQuiz}
+          onClose={() => setInspectingQuiz(null)}
+          onToggleVerified={(q) => onToggleVerified?.(q.id, Boolean(q.isVerified))}
+          onToggleHot={(q) => onToggleHot?.(q.id, Boolean(q.isHot))}
+          isAdmin={isAdmin}
         />
       )}
     </div>

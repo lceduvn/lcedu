@@ -1,0 +1,28 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Tài liệu đề thi & bài giảng số (Word, PDF, PPTX, Ảnh...)
+    match /exam-documents/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && request.resource.size <= 25 * 1024 * 1024;
+    }
+    match /learn-documents/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && request.resource.size <= 25 * 1024 * 1024;
+    }
+    match /documents/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && request.resource.size <= 25 * 1024 * 1024;
+    }
+    // Fallback cho tài liệu giáo viên và học sinh tải lên
+    match /{allPaths=**} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && request.resource.size <= 25 * 1024 * 1024;
+    }
+  }
+}

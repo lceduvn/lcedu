@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { executeLCAIApiCall } from '../services/lcaiApiService';
 import {
   X,
   Sparkles,
@@ -60,20 +61,18 @@ export const AIFormatModal: React.FC<AIFormatModalProps> = ({
 
   // Gọi Gemini AI thông qua hệ thống kết nối nhiều tầng
   const callGeminiAI = async (contents: any[]): Promise<string> => {
-    // Tầng 1: window.eduspaceAI hoặc window.ndAI_API
-    if (typeof (window as any).eduspaceAI?.call === 'function') {
-      try {
-        const text = await (window as any).eduspaceAI.call({
-          contents,
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: 'application/json',
-          },
-        });
-        if (text && text.trim()) return text;
-      } catch (err) {
-        console.warn('eduspaceAI call failed, falling back to direct:', err);
-      }
+    // Tầng 1: executeLCAIApiCall từ TypeScript Service
+    try {
+      const text = await executeLCAIApiCall({
+        contents,
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: 'application/json',
+        },
+      });
+      if (text && text.trim()) return text;
+    } catch (err) {
+      console.warn('LCAI call failed, falling back to direct:', err);
     }
 
     // Tầng 2: callGeminiDirectFallback

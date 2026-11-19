@@ -11,16 +11,36 @@ export interface PostLikeRecord {
   time: number;
 }
 
+export interface PostPollOption {
+  id: string;
+  text: string;
+  votes: Record<string, number>; // codeId -> timestamp
+  votesCount: number;
+}
+
+export interface PostPoll {
+  options: PostPollOption[];
+  expiresAt: number; // timestamp
+}
+
 export interface StatusPost {
   id: string;
   authorCodeId: string;
+  /** Firebase Authentication UID, used to bind Firestore writes to the signed-in author. */
+  authorUid?: string;
   authorLcid: string;
   authorName: string;
   authorPhoto?: string;
   authorRole?: string;
   content: string;
   media?: PostMediaItem[];
+  poll?: PostPoll;
   taggedUsers?: string[];
+  topicTag?: string;
+  replyPrivacy?: 'anyone' | 'following' | 'mentioned';
+  hideLikeCount?: boolean;
+  isPinned?: boolean;
+  isArchived?: boolean;
   likes?: Record<string, PostLikeRecord>;
   likesCount: number;
   sharesCount: number;
@@ -35,6 +55,7 @@ export interface StatusComment {
   id: string;
   postId: string;
   authorCodeId: string;
+  authorUid?: string;
   authorLcid: string;
   authorName: string;
   authorPhoto?: string;

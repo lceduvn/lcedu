@@ -50,7 +50,7 @@ export const ClassEduApp: React.FC<ClassEduAppProps> = ({ isTeacherMode }) => {
 
   if (authChecking) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+      <div className="min-h-screen flex items-center justify-center bg-transparent">
         <div className="flex flex-col items-center gap-3">
           <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
           <p className="text-xs font-bold text-slate-500">Đang tải thông tin lớp học...</p>
@@ -94,7 +94,7 @@ export const ClassEduApp: React.FC<ClassEduAppProps> = ({ isTeacherMode }) => {
   if (isTeacherRoute && !isUserTeacher) {
     const displayNdid = user.ndid || user.displayName || user.uid || 'Người dùng';
     return (
-      <div className="min-h-[75vh] flex items-center justify-center px-4 bg-slate-50">
+      <div className="min-h-[75vh] flex items-center justify-center px-4 bg-transparent">
         <div className="bg-white rounded-3xl p-8 max-w-lg w-full text-center border border-amber-200 shadow-sm space-y-4">
           <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto text-2xl font-black">
             🔒
@@ -125,7 +125,7 @@ export const ClassEduApp: React.FC<ClassEduAppProps> = ({ isTeacherMode }) => {
   const effectiveIsTeacher = isTeacherRoute;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800">
+    <div className="min-h-screen bg-transparent text-slate-800">
       <Toast toasts={toasts} onDismiss={dismissToast} />
       <div className="max-w-7xl mx-auto px-4 py-6 md:px-8">
         <ClassManagementTab

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Navbar from '../../components/Navbar';
+import { AmbientCaroBackground } from '../../components/AmbientCaroBackground';
 import { EduPortalApp } from './EduPortalApp';
+import { updatePageOpenGraphMeta } from '../../services/bannerGenerator';
 import { TimetableApp } from '../../timetable/TimetableApp';
 import { PhysicsLabApp } from '../../components/PhysicsLab/PhysicsLabApp';
 import { StudentExamApp } from './StudentExamApp';
@@ -14,12 +16,25 @@ import SettingsApp from '../../settings/SettingsApp';
 import AdminHubApp from '../hub/AdminHubApp';
 import AdminOwnerApp from '../owner/AdminOwnerApp';
 import AdminDashApp from '../dash/AdminDashApp';
+import AdminNotesApp from '../notes/AdminNotesApp';
 import LoginApp from '../../auth/LoginApp';
 import RegisterApp from '../../auth/RegisterApp';
 import RecoveryApp from '../../auth/RecoveryApp';
 import { AppViewErrorBoundary } from './components/AppViewErrorBoundary';
 import StatusApp from '../../status/StatusApp';
 import NotificationsPage from '../../notifications/NotificationsPage';
+import VocabApp from '../../edu/pages/VocabApp';
+import PeriodicTableApp from '../../edu/pages/PeriodicTableApp';
+import TypingMasterApp from '../../edu/pages/TypingMasterApp';
+import PoemStudyApp from '../../edu/pages/PoemStudyApp';
+import NotFoundPage from '../../components/NotFoundPage';
+import { LearnApp } from '../../learn/LearnApp';
+import { LearnLessonDetailApp } from '../../learn/LearnLessonDetailApp';
+import { TeacherLearnApp } from '../../learn/TeacherLearnApp';
+import { TeacherLearnEditorApp } from '../../learn/TeacherLearnEditorApp';
+import { AdminExamApp } from '../exam/AdminExamApp';
+import { AdminLearnApp } from '../learn/AdminLearnApp';
+import { MicrosoftViewerLabApp } from '../../learn/MicrosoftViewerLabApp';
 
 function cleanPathname(pathname: string): string {
   let p = (pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
@@ -35,6 +50,8 @@ function isAppShellPath(pathname: string): boolean {
   return (
     p === '/' ||
     p === '/index.html' ||
+    p === '/404' ||
+    p === '/404.html' ||
     p.startsWith('/timetable') ||
     p.startsWith('/timtable') ||
     p.startsWith('/physics-lab') ||
@@ -42,6 +59,7 @@ function isAppShellPath(pathname: string): boolean {
     p.startsWith('/class') ||
     p.startsWith('/teacher') ||
     p.startsWith('/quiz') ||
+    p.startsWith('/learn') ||
     p.startsWith('/admin') ||
     p.startsWith('/settings') ||
     p.startsWith('/auth/settings') ||
@@ -49,9 +67,13 @@ function isAppShellPath(pathname: string): boolean {
     p.startsWith('/auth/register') ||
     p.startsWith('/auth/recovery') ||
     p.startsWith('/noti') ||
-    p.startsWith('/notifications') ||
-    p.startsWith('/thong-bao') ||
-    p.startsWith('/status')
+    p.startsWith('/status') ||
+    p.startsWith('/voc') ||
+    p.startsWith('/hoc-bang-tuan-hoan-hoa-hoc') ||
+    p.startsWith('/typing-master') ||
+    p.startsWith('/nguvan') ||
+    p.startsWith('/poem') ||
+    p.startsWith('/ms-viewer-lab')
   );
 }
 
@@ -242,6 +264,51 @@ export function AppShell() {
     }
   }, []);
 
+  // Tự động đồng bộ Meta Open Graph theo từng hệ thống con khi chuyển trang
+  useEffect(() => {
+    const p = currentPath;
+    let title = 'LC Edu | Nền tảng Giáo dục & Khảo thí Trực tuyến';
+    let desc = 'Hệ sinh thái ôn luyện, khảo thí, thời khóa biểu và mạng xã hội học tập LC Edu.';
+
+    if (p.startsWith('/timetable')) {
+      title = 'Thời khóa biểu | LC Edu';
+      desc = 'Thời khóa biểu thông minh, đồng bộ lịch học và xếp lịch tự động trên LC Edu.';
+    } else if (p.startsWith('/physics-lab')) {
+      title = 'Phòng Thí Nghiệm Vật Lý Ảo | LC Edu';
+      desc = 'Mô phỏng thí nghiệm vật lý tương tác trực quan 2D/3D trên nền tảng LC Edu.';
+    } else if (p.startsWith('/quiz')) {
+      title = 'Đấu Trí Quiz Live | LC Edu';
+      desc = 'Phòng đấu trí trực tiếp, thi đấu trắc nghiệm realtime kịch tính trên LC Edu.';
+    } else if (p.startsWith('/learn') || p.startsWith('/teacher/learn')) {
+      title = 'Tài Liệu Học Tập & Bài Giảng Trực Tuyến | LC Edu';
+      desc = 'Kho tài liệu học tập, bài giảng đa phương tiện, đồ thị LaTeX và tương tác trực tuyến trên LC Edu.';
+    } else if (p.startsWith('/teacher')) {
+      title = 'Cổng Giáo Viên | LC Edu';
+      desc = 'Quản lý đề thi, lớp học và tổ chức phòng thi trực tuyến dành cho giáo viên.';
+    } else if (p.startsWith('/class')) {
+      title = 'Lớp Học Trực Tuyến | LC Edu';
+      desc = 'Không gian lớp học trực tuyến, tài liệu và bài tập trên LC Edu.';
+    } else if (p.startsWith('/admin')) {
+      title = 'Quản Trị Viên Hệ Thống | LC Edu';
+      desc = 'Bảng điều khiển quản trị viên và khảo thí toàn diện LC Edu.';
+    } else if (p.startsWith('/settings')) {
+      title = 'Cài Đặt Hồ Sơ | LC Edu';
+      desc = 'Quản lý tài khoản, mã LCID và bảo mật hệ thống.';
+    } else if (p.startsWith('/status')) {
+      title = 'Status LC - Mạng Xã Hội Học Tập | LC Edu';
+      desc = 'Không gian chia sẻ kiến thức, trao đổi bài học và hỏi đáp cùng trợ lý AI.';
+    } else if (p === '/404' || p === '/404.html' || !isAppShellPath(p)) {
+      title = '404 - Không Tìm Thấy Trang | LC Edu';
+      desc = 'Trang bạn đang truy cập không tồn tại hoặc đã được chuyển sang địa chỉ mới trên LC Edu.';
+    }
+
+    updatePageOpenGraphMeta({
+      title,
+      description: desc,
+      url: window.location.href,
+    });
+  }, [currentPath]);
+
   // Resolve current active component
   const renderCurrentView = () => {
     // 1. Teacher exam editor: /teacher/exam, /teacher/exam/taode, /teacher/exam/:id
@@ -267,6 +334,16 @@ export function AppShell() {
       return <TeacherQuizApp key="teacher-quiz" currentPath={currentPath} />;
     }
 
+    // 2.55. Teacher Learn & Document Editor: /teacher/learn/editor
+    if (currentPath.startsWith('/teacher/learn/editor')) {
+      return <TeacherLearnEditorApp key="teacher-learn-editor" />;
+    }
+
+    // 2.56. Teacher Learn Management: /teacher/learn
+    if (currentPath.startsWith('/teacher/learn')) {
+      return <TeacherLearnApp key="teacher-learn" />;
+    }
+
     // 2.6. Teacher tools hub: /teacher
     if (currentPath.startsWith('/teacher')) {
       return <TeacherHubApp key="/teacher" />;
@@ -275,6 +352,19 @@ export function AppShell() {
     // 3.5. Quiz Student Player: /quiz or /quiz/play
     if (currentPath.startsWith('/quiz')) {
       return <StudentQuizApp key="/quiz" />;
+    }
+
+    // 3.8. Learn & Courseware / Materials: /learn or /learn/:id
+    if (currentPath === '/learn/ms-viewer-lab' || currentPath.startsWith('/ms-viewer-lab')) {
+      return <MicrosoftViewerLabApp key="ms-viewer-lab" />;
+    }
+
+    if (currentPath.startsWith('/learn')) {
+      const lessonId = currentPath.replace(/^\/learn\/?/, '').trim();
+      if (lessonId && lessonId !== 'index.html') {
+        return <LearnLessonDetailApp key={`learn-${lessonId}`} lessonId={lessonId} />;
+      }
+      return <LearnApp key="/learn" currentPath={currentPath} />;
     }
 
     // 4. Timetable: /timetable or /timtable or ?tab=timetable or #timetable
@@ -317,9 +407,20 @@ export function AppShell() {
       return <ClassEduApp key="/class" isTeacherMode={false} />;
     }
 
-    // 8. Admin Edu: /admin/edu
+    // 8. Admin Exam (Duyệt đề thi chuẩn theo link mã đề): /admin/exam
+    if (currentPath.startsWith('/admin/exam')) {
+      return <AdminExamApp key="admin-exam" currentPath={currentPath} />;
+    }
+
+    // 8.5. Admin Learn (Duyệt bài học chuẩn theo link mã bài): /admin/learn
+    if (currentPath.startsWith('/admin/learn')) {
+      return <AdminLearnApp key="admin-learn" currentPath={currentPath} />;
+    }
+
+    // Chuyển hướng legacy /admin/edu sang /admin/exam
     if (currentPath.startsWith('/admin/edu')) {
-      return <AdminEduApp key="/admin/edu" />;
+      navigateTo('/admin/exam', true);
+      return <AdminExamApp key="admin-exam" currentPath="/admin/exam" />;
     }
 
     // 9. Admin Owner: /admin/owner
@@ -330,6 +431,11 @@ export function AppShell() {
     // 10. Admin Dash: /admin/dash
     if (currentPath.startsWith('/admin/dash')) {
       return <AdminDashApp key="/admin/dash" hideNavbar={true} />;
+    }
+
+    // 10.5. Admin Dev Notes: /admin/notes
+    if (currentPath.startsWith('/admin/notes')) {
+      return <AdminNotesApp key="/admin/notes" hideNavbar={true} />;
     }
 
     // 11. Admin Hub: /admin or /admin/hub
@@ -357,14 +463,26 @@ export function AppShell() {
       return <RecoveryApp key="/auth/recovery" />;
     }
 
-    // 13.5. Notifications Dedicated Page: /noti (chính thức), /notifications or /thong-bao
+    // 13.5. Notifications Dedicated Page: /noti (chính thức)
     if (
       currentPath === '/noti' ||
-      currentPath.startsWith('/noti/') ||
-      currentPath.startsWith('/notifications') ||
-      currentPath.startsWith('/thong-bao')
+      currentPath.startsWith('/noti/')
     ) {
       return <NotificationsPage key="/noti" onBack={() => navigate('/')} />;
+    }
+
+    // 13.6. Mini Tools / Edu Static modules transformed to React
+    if (currentPath.startsWith('/voc')) {
+      return <VocabApp key="/voc" />;
+    }
+    if (currentPath.startsWith('/hoc-bang-tuan-hoan-hoa-hoc')) {
+      return <PeriodicTableApp key="/hoc-bang-tuan-hoan-hoa-hoc" />;
+    }
+    if (currentPath.startsWith('/typing-master')) {
+      return <TypingMasterApp key="/typing-master" />;
+    }
+    if (currentPath.startsWith('/nguvan') || currentPath.startsWith('/poem')) {
+      return <PoemStudyApp key="/poem" />;
     }
 
     // 14. Status LC: /status or /status/:lcid
@@ -373,7 +491,7 @@ export function AppShell() {
         <StatusApp
           key="/status"
           currentUser={currentUser}
-          initialPath={currentPath + (searchParams || '')}
+          initialPath={currentPath}
           showToast={(msg: string, type?: 'success' | 'error' | 'info') => {
             if ((window as any).showToast) {
               (window as any).showToast(msg, type);
@@ -384,8 +502,8 @@ export function AppShell() {
       );
     }
 
-    // Default: Status LC là trang mặc định (/)
-    {
+    // 15. Default Trang Chủ (/) hoặc /index.html
+    if (currentPath === '/' || currentPath === '/index.html') {
       return (
         <StatusApp
           key="/status-home"
@@ -400,30 +518,68 @@ export function AppShell() {
         />
       );
     }
+
+    // 16. Fallback 404 Not Found Page cho tất cả các đường dẫn không hợp lệ
+    return (
+      <NotFoundPage
+        key={`not-found-${currentPath}`}
+        currentPath={currentPath}
+        onGoHome={() => navigate('/')}
+      />
+    );
   };
 
   return (
-    <div className="h-screen h-[100dvh] w-full flex flex-col bg-[#f0f7ff] text-[#1e293b] overflow-hidden font-['Nunito',sans-serif]">
+    <div className="h-screen h-[100dvh] w-full flex flex-col bg-transparent text-[#1e293b] overflow-hidden font-['Nunito',sans-serif] relative">
+      {/* Nền Caro Mờ Cố Định Toàn Hệ Thống Có Hiệu Ứng */}
+      <AmbientCaroBackground />
+
       {/* Top Persistent App Header / Navbar */}
       <div className="shrink-0 z-50 w-full">
         <Navbar currentPath={currentPath} />
       </div>
 
       {/* Main Single Page Dynamic Content View: Attached directly below navbar */}
-      <main
-        id="lc-app-main-viewport"
-        ref={mainScrollRef}
-        className="flex-1 w-full overflow-y-auto overflow-x-hidden relative flex flex-col"
-      >
-        <AppViewErrorBoundary
-          currentPath={currentPath}
-          onRetry={() => {
-            setCurrentPath(cleanPathname(window.location.pathname));
-          }}
-        >
-          {renderCurrentView()}
-        </AppViewErrorBoundary>
-      </main>
+      {(() => {
+        const isExamTaking =
+          currentPath.startsWith('/exam') &&
+          (() => {
+            const params = new URLSearchParams(searchParams);
+            const hasExamParam =
+              params.has('id') ||
+              params.has('path') ||
+              params.has('src') ||
+              (searchParams && !searchParams.includes('=') && searchParams.replace(/^\?/, '').trim().length > 0);
+            const pathSubSeg = currentPath.replace(/^\/exam\/?/, '').split('/')[0] || '';
+            const hasPathExamId = Boolean(pathSubSeg && pathSubSeg !== 'index.html');
+            return hasExamParam || hasPathExamId;
+          })();
+
+        const isFixedApp =
+          currentPath.startsWith('/teacher') ||
+          currentPath.startsWith('/quiz') ||
+          isExamTaking ||
+          currentPath.startsWith('/status');
+
+        return (
+          <main
+            id="lc-app-main-viewport"
+            ref={mainScrollRef}
+            className={`flex-1 w-full relative z-10 flex flex-col min-h-0 ${
+              isFixedApp ? 'overflow-hidden' : 'overflow-y-auto overflow-x-hidden'
+            }`}
+          >
+            <AppViewErrorBoundary
+              currentPath={currentPath}
+              onRetry={() => {
+                setCurrentPath(cleanPathname(window.location.pathname));
+              }}
+            >
+              {renderCurrentView()}
+            </AppViewErrorBoundary>
+          </main>
+        );
+      })()}
     </div>
   );
 }

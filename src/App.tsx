@@ -9,17 +9,19 @@ import TrendingCard from './components/TrendingCard';
 import SectionGrid from './components/SectionGrid';
 import GradeExplorer from './components/GradeExplorer';
 import AIAssistant from './components/AIAssistant';
+import { CaroLC } from './components/AmbientCaroBackground';
 
 export default function App() {
   return (
-    <main className="min-h-screen relative overflow-x-hidden">
-      {/* Background Orbs */}
-      <div className="fixed top-[-10%] right-[-10%] w-[600px] h-[600px] bg-blue-400/20 rounded-full blur-[120px] pointer-events-none"></div>
-      <div className="fixed bottom-[-10%] left-[-10%] w-[500px] h-[500px] bg-indigo-400/10 rounded-full blur-[100px] pointer-events-none"></div>
+    <main className="min-h-screen relative overflow-x-hidden font-['Nunito',sans-serif]">
+      {/* Nền CaroLC toàn hệ thống */}
+      <CaroLC />
       
-      <Navbar />
+      <div className="relative z-10">
+        <Navbar />
+      </div>
       
-      <div className="relative animate-in fade-in duration-700">
+      <div className="relative z-10 animate-in fade-in duration-700">
         <Hero />
         <TrendingCard />
         <SectionGrid />

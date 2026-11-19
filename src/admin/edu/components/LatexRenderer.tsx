@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
+import { autolinkPlainText } from '../../../utils/linkHelper';
 
 interface LatexRendererProps {
   text: string;
@@ -214,6 +215,9 @@ function renderMarkdown(rawText: string): string {
 
   // Links: [text](url)
   safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-blue-700 underline font-semibold inline-flex items-center gap-0.5">$1</a>');
+
+  // Auto-link: Tự nhận diện link (https://, http://, www.) để cho phép nhấp vào
+  safe = autolinkPlainText(safe);
 
   // Line breaks
   safe = safe.replace(/\n/g, '<br/>');

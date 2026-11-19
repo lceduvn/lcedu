@@ -1,30 +1,105 @@
 /**
- * LCRichEditor — Component soạn thảo dùng chung toàn hệ thống LC Edu
+ * LCRichEditor — Nhập liệu LC (LC Input Tool) v2
+ * Công cụ nhập liệu chuẩn thống nhất toàn hệ thống LC Edu
  *
- * Thiết kế: MỘT KHỐI DUY NHẤT — toolbar hiện khi focus (floating dạng pill bên trên),
- * không tách panel/frame riêng. Click vào vùng văn bản → toolbar trượt xuống nhẹ.
- *
- * Tính năng:
- * - Markdown + LaTeX realtime WYSIWYG (InlineMathMarkdownEditor)
- * - Toolbar floating xuất hiện khi focus: B / I / U / ~~ / `code` / $ / $$ / link / @
+ * WYSIWYG thực sự dựa trên TipTap (ProseMirror):
+ * - Nhập liệu như Word: bôi đen → in đậm, nghiêng, gạch chân, đổi màu, highlight...
+ * - Phím tắt chuẩn: Ctrl+B, Ctrl+I, Ctrl+U, Ctrl+Shift+X (gạch ngang)
+ * - Hỗ trợ Markdown auto-convert realtime (nhập **bold** → tự chuyển thành in đậm)
+ * - Hỗ trợ LaTeX inline ($...$) và khối ($$...$$) render KaTeX realtime
+ * - Bảng ký tự toán học (không cần nhớ mã LaTeX)
+ * - Upload Ảnh (nén WebP, ImgBB) & Upload File (ImgBB, tối đa 25MB)
  * - @mention autocomplete
- * - Link popup nhẹ (overlay, không chiếm layout)
+ * - Xuống dòng tự nhiên, một ô nhập duy nhất
  */
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { useEditor, EditorContent } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import { Underline } from '@tiptap/extension-underline';
+import { TextStyle } from '@tiptap/extension-text-style';
+import { Color } from '@tiptap/extension-color';
+import { Highlight } from '@tiptap/extension-highlight';
+import { Placeholder } from '@tiptap/extension-placeholder';
+import { Mathematics } from '@tiptap/extension-mathematics';
+import { Link } from '@tiptap/extension-link';
+import 'katex/dist/katex.min.css';
 import {
   Bold,
   Italic,
-  Underline,
+  Underline as UnderlineIcon,
   Strikethrough,
   Code,
   Link as LinkIcon,
   AtSign,
+  Image as ImageIcon,
+  Paperclip,
+  Loader2,
   X,
+  Highlighter,
+  Palette,
+  Type,
+  List,
+  ListOrdered,
+  Undo2,
+  Redo2,
+  RemoveFormatting,
 } from 'lucide-react';
-import {
-  InlineMathMarkdownEditor,
-} from '../admin/edu/components/InlineMathMarkdownEditor';
 import { fetchTagUserSuggestions } from '../status/services/statusService';
+import { uploadImageToImgBB, uploadFileToImgBB } from '../services/storageService';
+
+// ── Bảng ký tự toán học nhanh ──
+const MATH_SYMBOLS = [
+  { label: '√', tex: '\\sqrt{}', desc: 'Căn bậc hai' },
+  { label: 'x²', tex: '^{2}', desc: 'Lũy thừa 2' },
+  { label: 'xⁿ', tex: '^{n}', desc: 'Lũy thừa n' },
+  { label: 'x₁', tex: '_{1}', desc: 'Chỉ số dưới' },
+  { label: 'a/b', tex: '\\frac{a}{b}', desc: 'Phân số' },
+  { label: '∑', tex: '\\sum_{i=1}^{n}', desc: 'Tổng sigma' },
+  { label: '∫', tex: '\\int_{a}^{b}', desc: 'Tích phân' },
+  { label: '∞', tex: '\\infty', desc: 'Vô cực' },
+  { label: 'π', tex: '\\pi', desc: 'Pi' },
+  { label: '≤', tex: '\\leq', desc: 'Nhỏ hơn hoặc bằng' },
+  { label: '≥', tex: '\\geq', desc: 'Lớn hơn hoặc bằng' },
+  { label: '≠', tex: '\\neq', desc: 'Khác' },
+  { label: '±', tex: '\\pm', desc: 'Cộng trừ' },
+  { label: '×', tex: '\\times', desc: 'Nhân' },
+  { label: '÷', tex: '\\div', desc: 'Chia' },
+  { label: 'α', tex: '\\alpha', desc: 'Alpha' },
+  { label: 'β', tex: '\\beta', desc: 'Beta' },
+  { label: 'γ', tex: '\\gamma', desc: 'Gamma' },
+  { label: 'Δ', tex: '\\Delta', desc: 'Delta' },
+  { label: 'θ', tex: '\\theta', desc: 'Theta' },
+  { label: 'λ', tex: '\\lambda', desc: 'Lambda' },
+  { label: 'μ', tex: '\\mu', desc: 'Mu' },
+  { label: 'σ', tex: '\\sigma', desc: 'Sigma' },
+  { label: 'φ', tex: '\\varphi', desc: 'Phi' },
+  { label: 'ω', tex: '\\omega', desc: 'Omega' },
+  { label: '→', tex: '\\rightarrow', desc: 'Mũi tên phải' },
+  { label: '⇒', tex: '\\Rightarrow', desc: 'Mũi tên kép phải' },
+  { label: '⇔', tex: '\\Leftrightarrow', desc: 'Tương đương' },
+  { label: '∈', tex: '\\in', desc: 'Thuộc' },
+  { label: '∀', tex: '\\forall', desc: 'Với mọi' },
+  { label: '∃', tex: '\\exists', desc: 'Tồn tại' },
+  { label: '∪', tex: '\\cup', desc: 'Hợp' },
+  { label: '∩', tex: '\\cap', desc: 'Giao' },
+  { label: '⊂', tex: '\\subset', desc: 'Tập con' },
+  { label: '∅', tex: '\\emptyset', desc: 'Tập rỗng' },
+  { label: '‖', tex: '\\|', desc: 'Giá trị tuyệt đối / Norm' },
+];
+
+const PRESET_COLORS = [
+  '#000000', '#374151', '#991b1b', '#dc2626', '#ea580c', '#d97706',
+  '#65a30d', '#16a34a', '#0891b2', '#2563eb', '#7c3aed', '#c026d3',
+];
+
+const HIGHLIGHT_COLORS = [
+  { color: '#fef08a', label: 'Vàng' },
+  { color: '#bbf7d0', label: 'Xanh lá' },
+  { color: '#bfdbfe', label: 'Xanh dương' },
+  { color: '#fecaca', label: 'Đỏ' },
+  { color: '#e9d5ff', label: 'Tím' },
+  { color: '#fed7aa', label: 'Cam' },
+];
 
 export interface LCRichEditorProps {
   value: string;
@@ -35,11 +110,16 @@ export interface LCRichEditorProps {
   variant?: 'light' | 'dark';
   className?: string;
   containerClassName?: string;
-  /** Có hỗ trợ toolbar hay không (mặc định true) */
   showToolbar?: boolean;
-  /** Có hỗ trợ @mention hay không (mặc định true) */
   enableMention?: boolean;
+  enableImageUpload?: boolean;
+  enableFileUpload?: boolean;
+  maxFileSizeMB?: number;
+  onUploadSuccess?: (info: { type: 'image' | 'file'; url: string; name: string }) => void;
+  showToast?: (msg: string, type?: 'success' | 'error' | 'info') => void;
   ariaLabel?: string;
+  /** @deprecated Không còn cần thiết — editor luôn WYSIWYG */
+  plainMode?: boolean;
 }
 
 interface TagSuggestion { lcid: string; name: string; }
@@ -47,7 +127,7 @@ interface TagSuggestion { lcid: string; name: string; }
 export const LCRichEditor: React.FC<LCRichEditorProps> = ({
   value,
   onChange,
-  placeholder = 'Nhập nội dung (hỗ trợ $LaTeX$ và **Markdown**)...',
+  placeholder = 'Nhập nội dung...',
   minRows = 3,
   disabled = false,
   variant = 'light',
@@ -55,82 +135,208 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
   containerClassName = '',
   showToolbar = true,
   enableMention = true,
+  enableImageUpload = true,
+  enableFileUpload = true,
+  maxFileSizeMB = 25,
+  onUploadSuccess,
+  showToast,
   ariaLabel,
 }) => {
   const [focused, setFocused] = useState(false);
   const [linkPopupOpen, setLinkPopupOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [linkText, setLinkText] = useState('');
+  const [mathPanelOpen, setMathPanelOpen] = useState(false);
+  const [colorPickerOpen, setColorPickerOpen] = useState(false);
+  const [highlightPickerOpen, setHighlightPickerOpen] = useState(false);
 
-  // @mention autocomplete
+  // Upload state
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isUploadingFile, setIsUploadingFile] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // @mention
   const [mentionSuggestions, setMentionSuggestions] = useState<TagSuggestion[]>([]);
   const [showMentionMenu, setShowMentionMenu] = useState(false);
-  const [mentionQuery, setMentionQuery] = useState('');
-  const [mentionAtIndex, setMentionAtIndex] = useState(-1);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const isDark = variant === 'dark';
 
-  // Close on outside click
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setFocused(false);
-        setLinkPopupOpen(false);
-        setShowMentionMenu(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
+  // ── TipTap Editor ──
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [1, 2, 3] },
+        link: false,
+        underline: false,
+      } as any),
+      Underline,
+      TextStyle,
+      Color,
+      Highlight.configure({ multicolor: true }),
+      Placeholder.configure({ placeholder }),
+      Mathematics.configure({
+        katexOptions: { throwOnError: false },
+      }),
+      Link.configure({
+        openOnClick: true,
+        autolink: true,
+        linkOnPaste: true,
+        HTMLAttributes: {
+          class: 'text-blue-600 hover:text-blue-700 underline font-semibold cursor-pointer',
+          target: '_blank',
+          rel: 'noopener noreferrer',
+        },
+      }),
+    ],
+    content: value || '',
+    editable: !disabled,
+    editorProps: {
+      attributes: {
+        class: `lc-editor-body outline-none min-h-[${Math.max(minRows * 1.5, 4)}em] px-3 py-2 text-sm leading-relaxed ${className}`,
+        'aria-label': ariaLabel || 'Nhập liệu LC',
+      },
+    },
+    onUpdate: ({ editor: ed }) => {
+      const html = ed.getHTML();
+      onChange(html);
+    },
+    onFocus: () => setFocused(true),
+    onBlur: () => {
+      // delay to allow toolbar clicks
+      setTimeout(() => {
+        if (containerRef.current && !containerRef.current.contains(document.activeElement)) {
+          setFocused(false);
+          setLinkPopupOpen(false);
+          setMathPanelOpen(false);
+          setColorPickerOpen(false);
+          setHighlightPickerOpen(false);
+          setShowMentionMenu(false);
+        }
+      }, 150);
+    },
+  });
 
-  // Insert wrap (append to end for now — works with token-based editor)
-  const insertWrap = (open: string, close: string, sample = 'nội dung') => {
-    const cur = value || '';
-    const snippet = `${open}${sample}${close}`;
-    onChange(cur ? `${cur} ${snippet}` : snippet);
+  // Sync external value changes
+  useEffect(() => {
+    if (editor && value !== editor.getHTML()) {
+      editor.commands.setContent(value || '', false);
+    }
+  }, [value]);
+
+  // ── Upload handlers ──
+  const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const file = files[0];
+    e.target.value = '';
+    const maxBytes = maxFileSizeMB * 1024 * 1024;
+    if (file.size > maxBytes) {
+      const msg = `Ảnh quá lớn (tối đa ${maxFileSizeMB}MB).`;
+      showToast ? showToast(msg, 'error') : alert(msg);
+      return;
+    }
+    setIsUploadingImage(true);
+    try {
+      const url = await uploadImageToImgBB(file);
+      if (editor) {
+        editor.chain().focus().setImage({ src: url, alt: file.name.replace(/\.[^/.]+$/, '') || 'Ảnh' }).run();
+      }
+      onUploadSuccess?.({ type: 'image', url, name: file.name });
+      showToast?.('Đã tải ảnh lên thành công!', 'success');
+    } catch (err: any) {
+      const msg = err?.message || 'Không thể tải ảnh lên.';
+      showToast ? showToast(msg, 'error') : alert(msg);
+    } finally {
+      setIsUploadingImage(false);
+    }
   };
 
+  const handleAnyFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const file = files[0];
+    e.target.value = '';
+    const maxBytes = maxFileSizeMB * 1024 * 1024;
+    if (file.size > maxBytes) {
+      const msg = `Tệp quá lớn (tối đa ${maxFileSizeMB}MB).`;
+      showToast ? showToast(msg, 'error') : alert(msg);
+      return;
+    }
+    setIsUploadingFile(true);
+    try {
+      const res = await uploadFileToImgBB(file, { maxSizeMB: maxFileSizeMB });
+      if (editor) {
+        editor.chain().focus()
+          .insertContent(`<p>📎 <a href="${res.url}" target="_blank">${res.name}</a></p>`)
+          .run();
+      }
+      onUploadSuccess?.({ type: 'file', url: res.url, name: res.name });
+      showToast?.(`Đã tải tệp "${file.name}" lên thành công!`, 'success');
+    } catch (err: any) {
+      const msg = err?.message || 'Không thể tải tệp lên.';
+      showToast ? showToast(msg, 'error') : alert(msg);
+    } finally {
+      setIsUploadingFile(false);
+    }
+  };
+
+  // ── Link insert ──
   const handleInsertLink = () => {
-    if (!linkUrl.trim()) return;
-    const display = linkText.trim() || linkUrl.trim();
-    const md = `[${display}](${linkUrl.trim()})`;
-    const cur = value || '';
-    onChange(cur ? `${cur} ${md}` : md);
+    if (!linkUrl.trim() || !editor) return;
+    const text = linkText.trim() || linkUrl.trim();
+    editor.chain().focus()
+      .insertContent(`<a href="${linkUrl.trim()}">${text}</a>`)
+      .run();
     setLinkUrl('');
     setLinkText('');
     setLinkPopupOpen(false);
   };
 
-  // Detect @ mention
-  const handleChange = useCallback(async (newVal: string) => {
-    onChange(newVal);
-    if (!enableMention) return;
-    const atMatch = newVal.match(/@([a-zA-Z0-9_.]*)$/);
+  // ── Math symbol insert ──
+  const handleInsertMath = (tex: string) => {
+    if (!editor) return;
+    editor.chain().focus().insertContent(`$${tex}$`).run();
+  };
+
+  // ── @mention ──
+  const handleMentionTrigger = useCallback(async () => {
+    if (!enableMention || !editor) return;
+    const text = editor.getText();
+    const atMatch = text.match(/@([a-zA-Z0-9_.]*)$/);
     if (atMatch) {
-      const q = atMatch[1];
-      setMentionQuery(q);
-      setMentionAtIndex(newVal.lastIndexOf('@'));
-      setShowMentionMenu(true);
-      const suggestions = await fetchTagUserSuggestions(q);
+      const suggestions = await fetchTagUserSuggestions(atMatch[1]);
       setMentionSuggestions(suggestions.slice(0, 6));
+      setShowMentionMenu(suggestions.length > 0);
     } else {
       setShowMentionMenu(false);
-      setMentionSuggestions([]);
     }
-  }, [onChange, enableMention]);
+  }, [enableMention, editor]);
 
   const handleSelectMention = (lcid: string) => {
-    const before = value.slice(0, mentionAtIndex);
-    const after = value.slice(mentionAtIndex + 1 + mentionQuery.length);
-    onChange(before + '@' + lcid + ' ' + after);
+    if (!editor) return;
+    // Replace the @query with @lcid
+    const text = editor.getText();
+    const atMatch = text.match(/@([a-zA-Z0-9_.]*)$/);
+    if (atMatch) {
+      // Delete the @query and insert proper mention
+      const deleteCount = atMatch[0].length;
+      for (let i = 0; i < deleteCount; i++) {
+        editor.commands.deleteRange({
+          from: editor.state.selection.from - deleteCount,
+          to: editor.state.selection.from,
+        });
+      }
+    }
+    editor.chain().focus().insertContent(`@${lcid} `).run();
     setShowMentionMenu(false);
     setMentionSuggestions([]);
   };
 
-  // Toolbar button style (compact pill buttons)
+  // ── Toolbar button style ──
   const tbBtn = (active = false) =>
-    `inline-flex items-center justify-center w-6 h-6 rounded text-[11px] font-bold transition-all cursor-pointer shrink-0 ${
+    `inline-flex items-center justify-center w-7 h-7 rounded-lg text-[11px] font-bold transition-all cursor-pointer shrink-0 ${
       active
         ? isDark ? 'bg-blue-600 text-white' : 'bg-blue-100 text-blue-700'
         : isDark
@@ -138,14 +344,15 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
           : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
     }`;
 
-  const divider = <div className={`w-px h-3.5 mx-0.5 ${isDark ? 'bg-slate-700' : 'bg-slate-200'}`} />;
+  const divider = <div className={`w-px h-4 mx-0.5 ${isDark ? 'bg-slate-700' : 'bg-slate-200'}`} />;
 
-  const showBar = showToolbar && !disabled && (focused || linkPopupOpen);
+  const showBar = showToolbar && !disabled && (focused || linkPopupOpen || isUploadingImage || isUploadingFile || mathPanelOpen || colorPickerOpen || highlightPickerOpen);
+
+  if (!editor) return null;
 
   return (
     <div
       ref={containerRef}
-      onFocus={() => setFocused(true)}
       className={`relative flex flex-col rounded-xl border transition-all ${
         isDark
           ? 'bg-slate-900 border-slate-700 text-slate-100'
@@ -154,150 +361,241 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
             : 'bg-white border-slate-200 hover:border-slate-300'
       } ${containerClassName}`}
     >
-      {/* ── FLOATING TOOLBAR (xuất hiện khi focus) ── */}
+      {/* Hidden file inputs */}
+      {enableImageUpload && (
+        <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageFileChange} />
+      )}
+      {enableFileUpload && (
+        <input ref={fileInputRef} type="file" className="hidden" onChange={handleAnyFileChange} />
+      )}
+
+      {/* ── TOOLBAR ── */}
       {showBar && (
         <div className={`flex items-center gap-0.5 px-2 py-1 border-b flex-wrap ${
           isDark ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50/90 border-slate-100'
         } rounded-t-xl`}>
-          {/* Text formatting */}
-          <button type="button" title="In đậm (**...**)" className={tbBtn()} onMouseDown={e => { e.preventDefault(); insertWrap('**', '**', 'đậm'); }}>
-            <Bold size={12} />
+          {/* Undo / Redo */}
+          <button type="button" title="Hoàn tác (Ctrl+Z)" className={tbBtn()}
+            onMouseDown={e => { e.preventDefault(); editor.chain().focus().undo().run(); }}>
+            <Undo2 size={13} />
           </button>
-          <button type="button" title="In nghiêng (*...*)" className={tbBtn()} onMouseDown={e => { e.preventDefault(); insertWrap('*', '*', 'nghiêng'); }}>
-            <Italic size={12} />
-          </button>
-          <button type="button" title="Gạch chân (__...__)  " className={tbBtn()} onMouseDown={e => { e.preventDefault(); insertWrap('__', '__', 'gạch chân'); }}>
-            <Underline size={12} />
-          </button>
-          <button type="button" title="Gạch ngang (~~...~~)" className={tbBtn()} onMouseDown={e => { e.preventDefault(); insertWrap('~~', '~~', 'gạch ngang'); }}>
-            <Strikethrough size={12} />
+          <button type="button" title="Làm lại (Ctrl+Y)" className={tbBtn()}
+            onMouseDown={e => { e.preventDefault(); editor.chain().focus().redo().run(); }}>
+            <Redo2 size={13} />
           </button>
 
           {divider}
 
-          <button type="button" title="Code nội tuyến (`...`)" className={tbBtn()} onMouseDown={e => { e.preventDefault(); insertWrap('`', '`', 'code'); }}>
-            <Code size={12} />
+          {/* Bold / Italic / Underline / Strike */}
+          <button type="button" title="In đậm (Ctrl+B)" className={tbBtn(editor.isActive('bold'))}
+            onMouseDown={e => { e.preventDefault(); editor.chain().focus().toggleBold().run(); }}>
+            <Bold size={13} />
           </button>
-          <button
-            type="button"
-            title="Công thức nội tuyến ($...$)"
-            className={`${tbBtn()} font-mono`}
-            onMouseDown={e => { e.preventDefault(); insertWrap('$', '$', 'x^2'); }}
-          >
-            $
+          <button type="button" title="In nghiêng (Ctrl+I)" className={tbBtn(editor.isActive('italic'))}
+            onMouseDown={e => { e.preventDefault(); editor.chain().focus().toggleItalic().run(); }}>
+            <Italic size={13} />
           </button>
-          <button
-            type="button"
-            title="Công thức khối ($$...$$)"
-            className={`${tbBtn()} font-mono text-[10px]`}
-            onMouseDown={e => { e.preventDefault(); insertWrap('$$\n', '\n$$', '\\frac{a}{b}'); }}
-          >
-            $$
+          <button type="button" title="Gạch chân (Ctrl+U)" className={tbBtn(editor.isActive('underline'))}
+            onMouseDown={e => { e.preventDefault(); editor.chain().focus().toggleUnderline().run(); }}>
+            <UnderlineIcon size={13} />
+          </button>
+          <button type="button" title="Gạch ngang (Ctrl+Shift+X)" className={tbBtn(editor.isActive('strike'))}
+            onMouseDown={e => { e.preventDefault(); editor.chain().focus().toggleStrike().run(); }}>
+            <Strikethrough size={13} />
           </button>
 
           {divider}
 
-          <button
-            type="button"
-            title="Chèn liên kết [text](url)"
-            className={tbBtn(linkPopupOpen)}
-            onMouseDown={e => { e.preventDefault(); setLinkPopupOpen(p => !p); }}
-          >
-            <LinkIcon size={12} />
+          {/* Color picker */}
+          <div className="relative">
+            <button type="button" title="Đổi màu chữ" className={tbBtn(colorPickerOpen)}
+              onMouseDown={e => { e.preventDefault(); setColorPickerOpen(p => !p); setHighlightPickerOpen(false); setMathPanelOpen(false); }}>
+              <Palette size={13} />
+            </button>
+            {colorPickerOpen && (
+              <div className="absolute z-50 top-full left-0 mt-1 p-2 bg-white rounded-xl shadow-lg border border-slate-200 w-40">
+                <div className="text-[10px] font-bold text-slate-400 mb-1.5">Màu chữ</div>
+                <div className="grid grid-cols-6 gap-1">
+                  {PRESET_COLORS.map(c => (
+                    <button key={c} type="button" className="w-5 h-5 rounded-full border border-slate-200 hover:scale-110 transition-transform cursor-pointer"
+                      style={{ backgroundColor: c }}
+                      onMouseDown={e => { e.preventDefault(); editor.chain().focus().setColor(c).run(); setColorPickerOpen(false); }}
+                    />
+                  ))}
+                </div>
+                <button type="button" className="mt-2 w-full text-[10px] text-slate-500 hover:text-red-500 transition-colors cursor-pointer"
+                  onMouseDown={e => { e.preventDefault(); editor.chain().focus().unsetColor().run(); setColorPickerOpen(false); }}>
+                  Xóa màu
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Highlight picker */}
+          <div className="relative">
+            <button type="button" title="Highlight" className={tbBtn(highlightPickerOpen || editor.isActive('highlight'))}
+              onMouseDown={e => { e.preventDefault(); setHighlightPickerOpen(p => !p); setColorPickerOpen(false); setMathPanelOpen(false); }}>
+              <Highlighter size={13} />
+            </button>
+            {highlightPickerOpen && (
+              <div className="absolute z-50 top-full left-0 mt-1 p-2 bg-white rounded-xl shadow-lg border border-slate-200 w-40">
+                <div className="text-[10px] font-bold text-slate-400 mb-1.5">Tô nền</div>
+                <div className="flex gap-1 flex-wrap">
+                  {HIGHLIGHT_COLORS.map(h => (
+                    <button key={h.color} type="button" title={h.label}
+                      className="w-6 h-6 rounded-lg border border-slate-200 hover:scale-110 transition-transform text-[9px] font-bold cursor-pointer"
+                      style={{ backgroundColor: h.color }}
+                      onMouseDown={e => { e.preventDefault(); editor.chain().focus().toggleHighlight({ color: h.color }).run(); setHighlightPickerOpen(false); }}>
+                      A
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="mt-2 w-full text-[10px] text-slate-500 hover:text-red-500 transition-colors cursor-pointer"
+                  onMouseDown={e => { e.preventDefault(); editor.chain().focus().unsetHighlight().run(); setHighlightPickerOpen(false); }}>
+                  Xóa highlight
+                </button>
+              </div>
+            )}
+          </div>
+
+          {divider}
+
+          {/* Code inline */}
+          <button type="button" title="Code nội tuyến" className={tbBtn(editor.isActive('code'))}
+            onMouseDown={e => { e.preventDefault(); editor.chain().focus().toggleCode().run(); }}>
+            <Code size={13} />
           </button>
 
-          {enableMention && (
-            <button
-              type="button"
-              title="Tag người dùng @lcid"
-              className={tbBtn()}
-              onMouseDown={e => {
-                e.preventDefault();
-                const cur = value || '';
-                onChange(cur ? cur + ' @' : '@');
-              }}
-            >
-              <AtSign size={12} />
+          {/* Lists */}
+          <button type="button" title="Danh sách" className={tbBtn(editor.isActive('bulletList'))}
+            onMouseDown={e => { e.preventDefault(); editor.chain().focus().toggleBulletList().run(); }}>
+            <List size={13} />
+          </button>
+          <button type="button" title="Danh sách đánh số" className={tbBtn(editor.isActive('orderedList'))}
+            onMouseDown={e => { e.preventDefault(); editor.chain().focus().toggleOrderedList().run(); }}>
+            <ListOrdered size={13} />
+          </button>
+
+          {divider}
+
+          {/* Math panel */}
+          <div className="relative">
+            <button type="button" title="Chèn ký tự toán học / LaTeX"
+              className={`${tbBtn(mathPanelOpen)} font-mono text-xs`}
+              onMouseDown={e => { e.preventDefault(); setMathPanelOpen(p => !p); setColorPickerOpen(false); setHighlightPickerOpen(false); }}>
+              ∑
+            </button>
+            {mathPanelOpen && (
+              <div className="absolute z-50 top-full left-0 mt-1 p-2 bg-white rounded-xl shadow-lg border border-slate-200 w-72">
+                <div className="text-[10px] font-bold text-slate-400 mb-1.5">Ký tự toán học</div>
+                <div className="grid grid-cols-6 gap-1 max-h-48 overflow-y-auto">
+                  {MATH_SYMBOLS.map(s => (
+                    <button key={s.tex} type="button" title={`${s.desc} — ${s.tex}`}
+                      className="w-9 h-9 rounded-lg border border-slate-100 hover:bg-blue-50 hover:border-blue-300 flex items-center justify-center text-sm font-medium transition-all cursor-pointer"
+                      onMouseDown={e => { e.preventDefault(); handleInsertMath(s.tex); }}>
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-2 pt-2 border-t border-slate-100">
+                  <div className="text-[10px] text-slate-400 mb-1">Hoặc nhập trực tiếp LaTeX:</div>
+                  <div className="flex gap-1">
+                    <button type="button" className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-blue-100 text-[10px] font-mono cursor-pointer"
+                      onMouseDown={e => { e.preventDefault(); editor.chain().focus().insertContent('$  $').run(); setMathPanelOpen(false); }}>
+                      $ inline $
+                    </button>
+                    <button type="button" className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-blue-100 text-[10px] font-mono cursor-pointer"
+                      onMouseDown={e => { e.preventDefault(); editor.chain().focus().insertContent('<p>$$  $$</p>').run(); setMathPanelOpen(false); }}>
+                      $$ khối $$
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Link */}
+          <button type="button" title="Chèn liên kết (Ctrl+K)" className={tbBtn(linkPopupOpen || editor.isActive('link'))}
+            onMouseDown={e => { e.preventDefault(); setLinkPopupOpen(p => !p); }}>
+            <LinkIcon size={13} />
+          </button>
+
+          {divider}
+
+          {/* Upload Ảnh */}
+          {enableImageUpload && (
+            <button type="button" disabled={isUploadingImage} title="Tải ảnh lên ImgBB"
+              className={`${tbBtn(isUploadingImage)} text-sky-600 hover:text-sky-700`}
+              onMouseDown={e => { e.preventDefault(); imageInputRef.current?.click(); }}>
+              {isUploadingImage ? <Loader2 size={13} className="animate-spin text-sky-600" /> : <ImageIcon size={13} />}
             </button>
           )}
 
-          {/* Link popup — inline trong toolbar */}
-          {linkPopupOpen && (
-            <>
-              {divider}
-              <div className="flex items-center gap-1 ml-1">
-                <input
-                  type="url"
-                  value={linkUrl}
-                  onChange={e => setLinkUrl(e.target.value)}
-                  placeholder="https://..."
-                  className={`px-2 py-0.5 rounded border text-[11px] w-36 focus:outline-none ${
-                    isDark
-                      ? 'bg-slate-900 border-slate-600 text-slate-100'
-                      : 'bg-white border-slate-200 text-slate-800'
-                  }`}
-                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleInsertLink(); } }}
-                />
-                <input
-                  type="text"
-                  value={linkText}
-                  onChange={e => setLinkText(e.target.value)}
-                  placeholder="Nhãn (tuỳ chọn)"
-                  className={`px-2 py-0.5 rounded border text-[11px] w-28 focus:outline-none ${
-                    isDark
-                      ? 'bg-slate-900 border-slate-600 text-slate-100'
-                      : 'bg-white border-slate-200 text-slate-800'
-                  }`}
-                />
-                <button
-                  type="button"
-                  onMouseDown={e => { e.preventDefault(); handleInsertLink(); }}
-                  className="px-2 py-0.5 rounded bg-blue-600 text-white text-[11px] font-bold hover:bg-blue-700 cursor-pointer"
-                >
-                  Chèn
-                </button>
-                <button
-                  type="button"
-                  onMouseDown={e => { e.preventDefault(); setLinkPopupOpen(false); setLinkUrl(''); setLinkText(''); }}
-                  className={`p-0.5 rounded cursor-pointer ${isDark ? 'text-slate-400' : 'text-slate-400 hover:text-slate-600'}`}
-                >
-                  <X size={11} />
-                </button>
-              </div>
-            </>
+          {/* Upload File */}
+          {enableFileUpload && (
+            <button type="button" disabled={isUploadingFile} title={`Tải tệp đính kèm (tối đa ${maxFileSizeMB}MB)`}
+              className={`${tbBtn(isUploadingFile)} text-indigo-600 hover:text-indigo-700`}
+              onMouseDown={e => { e.preventDefault(); fileInputRef.current?.click(); }}>
+              {isUploadingFile ? <Loader2 size={13} className="animate-spin text-indigo-600" /> : <Paperclip size={13} />}
+            </button>
           )}
+
+          {/* @mention */}
+          {enableMention && (
+            <button type="button" title="Tag người dùng @lcid" className={tbBtn()}
+              onMouseDown={e => { e.preventDefault(); editor.chain().focus().insertContent('@').run(); }}>
+              <AtSign size={13} />
+            </button>
+          )}
+
+          {/* Clear formatting */}
+          <button type="button" title="Xóa định dạng" className={tbBtn()}
+            onMouseDown={e => { e.preventDefault(); editor.chain().focus().unsetAllMarks().clearNodes().run(); }}>
+            <RemoveFormatting size={13} />
+          </button>
+        </div>
+      )}
+
+      {/* ── Link popup ── */}
+      {linkPopupOpen && (
+        <div className={`flex items-center gap-1 px-3 py-1.5 border-b ${
+          isDark ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-100'
+        }`}>
+          <input type="url" value={linkUrl} onChange={e => setLinkUrl(e.target.value)}
+            placeholder="https://..." onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleInsertLink(); } }}
+            className={`px-2 py-1 rounded-lg border text-xs w-44 focus:outline-none ${
+              isDark ? 'bg-slate-900 border-slate-600 text-slate-100' : 'bg-white border-slate-200 text-slate-800'
+            }`} />
+          <input type="text" value={linkText} onChange={e => setLinkText(e.target.value)}
+            placeholder="Nhãn (tùy chọn)"
+            className={`px-2 py-1 rounded-lg border text-xs w-32 focus:outline-none ${
+              isDark ? 'bg-slate-900 border-slate-600 text-slate-100' : 'bg-white border-slate-200 text-slate-800'
+            }`} />
+          <button type="button" onMouseDown={e => { e.preventDefault(); handleInsertLink(); }}
+            className="px-3 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 cursor-pointer">
+            Chèn
+          </button>
+          <button type="button" onMouseDown={e => { e.preventDefault(); setLinkPopupOpen(false); setLinkUrl(''); setLinkText(''); }}
+            className="p-1 rounded-lg cursor-pointer text-slate-400 hover:text-slate-600">
+            <X size={12} />
+          </button>
         </div>
       )}
 
       {/* ── EDITOR BODY ── */}
       <div className="relative">
-        <InlineMathMarkdownEditor
-          value={value}
-          onChange={handleChange}
-          placeholder={placeholder}
-          isTextarea={true}
-          rows={minRows}
-          disabled={disabled}
-          variant={variant}
-          ariaLabel={ariaLabel}
-          showQuickPreview={false}
-          className={className}
-          containerClassName="!border-0 !rounded-none !shadow-none !ring-0 focus-within:!ring-0"
-        />
+        <EditorContent editor={editor} />
 
-        {/* ── @MENTION DROPDOWN ── */}
+        {/* @mention dropdown */}
         {showMentionMenu && mentionSuggestions.length > 0 && (
           <div className="absolute z-50 left-2 bottom-full mb-1 w-72 bg-white rounded-2xl shadow-lg border border-slate-200/80 overflow-hidden">
             <div className="px-3 py-1 text-[10px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100">
               Tag người dùng
             </div>
             {mentionSuggestions.map(s => (
-              <button
-                key={s.lcid}
-                type="button"
+              <button key={s.lcid} type="button"
                 onMouseDown={e => { e.preventDefault(); handleSelectMention(s.lcid); }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-blue-50 text-left transition-colors"
-              >
+                className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-blue-50 text-left transition-colors">
                 <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-xs font-black shrink-0">
                   {s.lcid === 'LCAI' ? '🤖' : (s.lcid[0] || '?').toUpperCase()}
                 </div>
@@ -310,8 +608,69 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
           </div>
         )}
       </div>
+
+      {/* ── Editor global styles ── */}
+      <style>{`
+        .lc-editor-body {
+          word-break: break-word;
+        }
+        .lc-editor-body p {
+          margin: 0.25em 0;
+        }
+        .lc-editor-body ul,
+        .lc-editor-body ol {
+          padding-left: 1.5em;
+        }
+        .lc-editor-body h1 { font-size: 1.5em; font-weight: 700; margin: 0.5em 0 0.25em; }
+        .lc-editor-body h2 { font-size: 1.25em; font-weight: 700; margin: 0.4em 0 0.2em; }
+        .lc-editor-body h3 { font-size: 1.1em; font-weight: 600; margin: 0.3em 0 0.15em; }
+        .lc-editor-body code {
+          background: rgba(0,0,0,0.06);
+          border-radius: 4px;
+          padding: 0.1em 0.3em;
+          font-size: 0.9em;
+          font-family: 'Fira Code', 'JetBrains Mono', monospace;
+        }
+        .lc-editor-body blockquote {
+          border-left: 3px solid #cbd5e1;
+          padding-left: 0.8em;
+          color: #64748b;
+          margin: 0.5em 0;
+        }
+        .lc-editor-body a {
+          color: #2563eb;
+          text-decoration: underline;
+        }
+        .lc-editor-body img {
+          max-width: 100%;
+          border-radius: 8px;
+          margin: 0.5em 0;
+        }
+        .lc-editor-body .Tiptap-mathematics-editor,
+        .lc-editor-body .Tiptap-mathematics-render {
+          display: inline;
+        }
+        .lc-editor-body .ProseMirror-focused {
+          outline: none;
+        }
+        .lc-editor-body .is-editor-empty:first-child::before {
+          content: attr(data-placeholder);
+          float: left;
+          color: #94a3b8;
+          pointer-events: none;
+          height: 0;
+        }
+        .lc-editor-body mark {
+          border-radius: 2px;
+          padding: 0.05em 0.1em;
+        }
+      `}</style>
     </div>
   );
 };
+
+// Aliases cho công cụ nhập liệu chuẩn LC Edu
+export const LCInputEditor = LCRichEditor;
+export const NhapLieuLC = LCRichEditor;
 
 export default LCRichEditor;

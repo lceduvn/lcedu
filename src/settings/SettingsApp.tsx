@@ -348,7 +348,7 @@ export default function SettingsApp({ hideNavbar = false }: { hideNavbar?: boole
   };
 
   return (
-    <div className="min-h-full w-full bg-[#f0f7ff] text-slate-800 font-sans relative overflow-x-hidden flex flex-col items-center">
+    <div className="min-h-full w-full bg-transparent text-slate-800 font-sans relative overflow-x-hidden flex flex-col items-center">
       {/* Universal Recreated Shared Navbar */}
       {!hideNavbar && <Navbar />}
 

@@ -409,7 +409,7 @@ export const JsonCodeEditor: React.FC<JsonCodeEditorProps> = ({
     <div
       className={`bg-white rounded-xl border border-slate-200/80 shadow-2xs transition-all ${
         isFullscreen
-          ? 'fixed inset-4 z-[9999] overflow-hidden flex flex-col shadow-2xl p-6 bg-slate-50'
+          ? 'fixed top-[58px] inset-x-4 bottom-4 z-40 overflow-hidden flex flex-col shadow-2xl p-6 bg-slate-50'
           : 'p-4 sm:p-5 space-y-4'
       }`}
     >

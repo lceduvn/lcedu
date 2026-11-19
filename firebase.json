@@ -5,341 +5,727 @@
   "firestore": {
     "rules": "firestore.rules"
   },
-  "hosting": {
-    "site": "lcedu-vn",
-    "public": ".",
-    "cleanUrls": true,
-    "trailingSlash": true,
-    "retainedBackups": 1,
-    "ignore": [
-      "firebase.json",
-      "firebase-debug.log",
-      "firebase-debug.*.log",
-      "*.log",
-      "**/.*",
-      "**/node_modules/**",
-      "service-account.json",
-      "tools/**",
-      "HUONG_DAN_*.md",
-      "*.md",
-      "package.json",
-      "package-lock.json",
-      "vite*.config.ts",
-      "tsconfig.json",
-      "tsconfig.node.json",
-      "capacitor.config.ts",
-      "env.json",
-      "push_secrets.ps1",
-      "set_gemini_key.js",
-      "functions/**",
-      ".github/**",
-      "_agent/**",
-      "scan2word/**",
-      "android/**",
-      "ND_bot_LotusChat/**",
-      "live_download/**",
-      "src/**",
-      "dist/**",
-      "*.cjs",
-      "*.ts",
-      "*.png",
-      "edu/tailieu/**",
-      "**/*.docx",
-      "**/*.xlsx",
-      "**/*.pdf",
-      "scratch/**",
-      "scratch_*.*",
-      "screen_*.*",
-      "verify_*.*",
-      "test_screen.png",
-      "**/*.exe",
-      "**/*.cmd",
-      "**/*.ps1",
-      "**/*.sh",
-      "**/*.bat",
-      "**/*.dll",
-      "**/*.so",
-      "**/*.bin"
-    ],
-    "redirects": [
-      {
-        "source": "/eduspace",
-        "destination": "/",
-        "type": 301
-      },
-      {
-        "source": "/eduspace/:path*",
-        "destination": "/:path",
-        "type": 301
-      },
-      {
-        "source": "/admin/eduspace",
-        "destination": "/admin/edu/",
-        "type": 301
-      },
-      {
-        "source": "/admin/eduspace/:path*",
-        "destination": "/admin/edu/:path",
-        "type": 301
-      },
-      {
-        "source": "/edu",
-        "destination": "/",
-        "type": 301
-      },
-      {
-        "source": "/edu/",
-        "destination": "/",
-        "type": 301
-      },
-      {
-        "source": "/edu/timetable",
-        "destination": "/timetable/",
-        "type": 301
-      },
-      {
-        "source": "/edu/timetable/:path*",
-        "destination": "/timetable/:path",
-        "type": 301
-      },
-      {
-        "source": "/edu/timtable/:path*",
-        "destination": "/timetable/:path",
-        "type": 301
-      },
-      {
-        "source": "/edu/physics-lab",
-        "destination": "/physics-lab/",
-        "type": 301
-      },
-      {
-        "source": "/edu/physics-lab/:path*",
-        "destination": "/physics-lab/:path",
-        "type": 301
-      },
-      {
-        "source": "/edu/exam",
-        "destination": "/exam/",
-        "type": 301
-      },
-      {
-        "source": "/edu/exam/:path*",
-        "destination": "/exam/:path",
-        "type": 301
-      },
-      {
-        "source": "/edu/class",
-        "destination": "/class/",
-        "type": 301
-      },
-      {
-        "source": "/edu/class/:path*",
-        "destination": "/class/:path",
-        "type": 301
-      },
-      {
-        "source": "/edu/teacher/exam/:path*",
-        "destination": "/teacher/exam/:path",
-        "type": 301
-      },
-      {
-        "source": "/edu/teacher/class/:path*",
-        "destination": "/teacher/class/:path",
-        "type": 301
-      },
-      {
-        "source": "/edu/teacher/:path*",
-        "destination": "/teacher/:path",
-        "type": 301
-      },
-      {
-        "source": "/edu/:path*",
-        "destination": "/:path",
-        "type": 301
-      },
-      {
-        "source": "/psychology/**",
-        "destination": "/",
-        "type": 302
-      },
-      {
-        "source": "/utils/**",
-        "destination": "/",
-        "type": 302
-      },
-      {
-        "source": "/media/**",
-        "destination": "/",
-        "type": 302
-      },
-      {
-        "source": "/games/**",
-        "destination": "/",
-        "type": 302
-      },
-      {
-        "source": "/chat/**",
-        "destination": "/",
-        "type": 302
-      }
-    ],
-    "rewrites": [
-      {
-        "source": "/status",
-        "destination": "/index.html"
-      },
-      {
-        "source": "/status/**",
-        "destination": "/index.html"
-      },
-      {
-        "source": "/teacher/exam/**",
-        "destination": "/teacher/exam/index.html"
-      },
-      {
-        "source": "/teacher/class/**",
-        "destination": "/teacher/class/index.html"
-      },
-      {
-        "source": "/teacher/**",
-        "destination": "/teacher/index.html"
-      },
-      {
-        "source": "/quiz/**",
-        "destination": "/quiz/index.html"
-      },
-      {
-        "source": "/timetable/**",
-        "destination": "/timetable/index.html"
-      },
-      {
-        "source": "/physics-lab/**",
-        "destination": "/physics-lab/index.html"
-      },
-      {
-        "source": "/exam/**",
-        "destination": "/exam/index.html"
-      },
-      {
-        "source": "/class/**",
-        "destination": "/class/index.html"
-      },
-      {
-        "source": "/edu/teacher/exam/**",
-        "destination": "/teacher/exam/index.html"
-      },
-      {
-        "source": "/edu/teacher/**",
-        "destination": "/teacher/index.html"
-      },
-      {
-        "source": "/edu/teacher/class/**",
-        "destination": "/teacher/class/index.html"
-      },
-      {
-        "source": "/edu/class/**",
-        "destination": "/class/index.html"
-      },
-      {
-        "source": "/edu/timetable/**",
-        "destination": "/timetable/index.html"
-      },
-      {
-        "source": "/edu/timtable/**",
-        "destination": "/timetable/index.html"
-      },
-      {
-        "source": "/admin/edu/timetable/**",
-        "destination": "/timetable/index.html"
-      },
-      {
-        "source": "/edu/physics-lab/**",
-        "destination": "/physics-lab/index.html"
-      },
-      {
-        "source": "/auth/settings/**",
-        "destination": "/auth/settings/index.html"
-      },
-      {
-        "source": "/auth/login/**",
-        "destination": "/auth/login/index.html"
-      },
-      {
-        "source": "/auth/register/**",
-        "destination": "/auth/register/index.html"
-      },
-      {
-        "source": "/auth/recovery/**",
-        "destination": "/auth/recovery/index.html"
-      },
-      {
-        "source": "/settings/**",
-        "destination": "/auth/settings/index.html"
-      },
-      {
-        "source": "/admin/owner/**",
-        "destination": "/admin/owner/index.html"
-      },
-      {
-        "source": "/admin/dash/**",
-        "destination": "/admin/dash/index.html"
-      },
-      {
-        "source": "/admin/edu/**",
-        "destination": "/admin/edu/index.html"
-      },
-      {
-        "source": "/admin/**",
-        "destination": "/admin/index.html"
-      }
-    ],
-    "headers": [
-      {
-        "source": "**/*.html",
-        "headers": [
-          {
-            "key": "Cache-Control",
-            "value": "no-cache, no-store, must-revalidate"
-          }
-        ]
-      },
-      {
-        "source": "/",
-        "headers": [
-          {
-            "key": "Cache-Control",
-            "value": "no-cache, no-store, must-revalidate"
-          }
-        ]
-      },
-      {
-        "source": "/sw.js",
-        "headers": [
-          {
-            "key": "Cache-Control",
-            "value": "no-cache, no-store, must-revalidate"
-          },
-          {
-            "key": "Service-Worker-Allowed",
-            "value": "/"
-          }
-        ]
-      },
-      {
-        "source": "/manifest.webmanifest",
-        "headers": [
-          {
-            "key": "Content-Type",
-            "value": "application/manifest+json; charset=utf-8"
-          },
-          {
-            "key": "Cache-Control",
-            "value": "public, max-age=3600"
-          }
-        ]
-      }
-    ]
+  "storage": {
+    "rules": "storage.rules"
   },
+  "hosting": [
+    {
+      "site": "lceduvn",
+      "public": ".",
+      "cleanUrls": true,
+      "trailingSlash": true,
+      "retainedBackups": 1,
+      "ignore": [
+        "firebase.json",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.log",
+        "**/.*",
+        "**/node_modules/**",
+        "service-account.json",
+        "tools/**",
+        "gstack/**",
+        "agent_shared_memory.json",
+        "HUONG_DAN_*.md",
+        "*.md",
+        "package.json",
+        "package-lock.json",
+        "vite*.config.ts",
+        "tsconfig.json",
+        "tsconfig.node.json",
+        "capacitor.config.ts",
+        "env.json",
+        "push_secrets.ps1",
+        "set_gemini_key.js",
+        "functions/**",
+        ".github/**",
+        "_agent/**",
+        "scan2word/**",
+        "android/**",
+        "ND_bot_LotusChat/**",
+        "live_download/**",
+        "src/**",
+        "dist/**",
+        "edu/**",
+        "assets/js/obsolete_legacy/**",
+        "admin/legacy_archive/**",
+        "admin/edu/legacy_archive/**",
+        "*.cjs",
+        "*.ts",
+        "*.png",
+        "edu/tailieu/**",
+        "**/*.docx",
+        "**/*.xlsx",
+        "**/*.pdf",
+        "scratch/**",
+        "scratch_*.*",
+        "screen_*.*",
+        "verify_*.*",
+        "test_screen.png",
+        "**/*.exe",
+        "**/*.cmd",
+        "**/*.ps1",
+        "**/*.sh",
+        "**/*.bat",
+        "**/*.dll",
+        "**/*.so",
+        "**/*.bin"
+      ],
+      "redirects": [
+        {
+          "source": "/eduspace",
+          "destination": "/",
+          "type": 301
+        },
+        {
+          "source": "/eduspace/:path*",
+          "destination": "/:path",
+          "type": 301
+        },
+        {
+          "source": "/admin/eduspace",
+          "destination": "/admin/exam/",
+          "type": 301
+        },
+        {
+          "source": "/admin/eduspace/:path*",
+          "destination": "/admin/exam/:path",
+          "type": 301
+        },
+        {
+          "source": "/admin/edu",
+          "destination": "/admin/exam/",
+          "type": 301
+        },
+        {
+          "source": "/admin/edu/:path*",
+          "destination": "/admin/exam/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu",
+          "destination": "/",
+          "type": 301
+        },
+        {
+          "source": "/edu/",
+          "destination": "/",
+          "type": 301
+        },
+        {
+          "source": "/edu/timetable",
+          "destination": "/timetable/",
+          "type": 301
+        },
+        {
+          "source": "/edu/timetable/:path*",
+          "destination": "/timetable/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/timtable/:path*",
+          "destination": "/timetable/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/physics-lab",
+          "destination": "/physics-lab/",
+          "type": 301
+        },
+        {
+          "source": "/edu/physics-lab/:path*",
+          "destination": "/physics-lab/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/exam",
+          "destination": "/exam/",
+          "type": 301
+        },
+        {
+          "source": "/edu/exam/:path*",
+          "destination": "/exam/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/class",
+          "destination": "/class/",
+          "type": 301
+        },
+        {
+          "source": "/edu/class/:path*",
+          "destination": "/class/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/teacher/exam/:path*",
+          "destination": "/teacher/exam/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/teacher/class/:path*",
+          "destination": "/teacher/class/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/teacher/:path*",
+          "destination": "/teacher/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/:path*",
+          "destination": "/:path",
+          "type": 301
+        },
+        {
+          "source": "/psychology/**",
+          "destination": "/",
+          "type": 302
+        },
+        {
+          "source": "/utils/**",
+          "destination": "/",
+          "type": 302
+        },
+        {
+          "source": "/media/**",
+          "destination": "/",
+          "type": 302
+        },
+        {
+          "source": "/games/**",
+          "destination": "/",
+          "type": 302
+        },
+        {
+          "source": "/chat/**",
+          "destination": "/",
+          "type": 302
+        }
+      ],
+      "rewrites": [
+        {
+          "source": "/status",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/status/**",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/teacher/exam/**",
+          "destination": "/teacher/exam/index.html"
+        },
+        {
+          "source": "/teacher/class/**",
+          "destination": "/teacher/class/index.html"
+        },
+        {
+          "source": "/teacher/**",
+          "destination": "/teacher/index.html"
+        },
+        {
+          "source": "/quiz/**",
+          "destination": "/quiz/index.html"
+        },
+        {
+          "source": "/learn/**",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/timetable/**",
+          "destination": "/timetable/index.html"
+        },
+        {
+          "source": "/physics-lab/**",
+          "destination": "/physics-lab/index.html"
+        },
+        {
+          "source": "/exam/**",
+          "destination": "/exam/index.html"
+        },
+        {
+          "source": "/class/**",
+          "destination": "/class/index.html"
+        },
+        {
+          "source": "/admin/edu/timetable/**",
+          "destination": "/timetable/index.html"
+        },
+        {
+          "source": "/auth/settings/**",
+          "destination": "/auth/settings/index.html"
+        },
+        {
+          "source": "/auth/login/**",
+          "destination": "/auth/login/index.html"
+        },
+        {
+          "source": "/auth/register/**",
+          "destination": "/auth/register/index.html"
+        },
+        {
+          "source": "/auth/recovery/**",
+          "destination": "/auth/recovery/index.html"
+        },
+        {
+          "source": "/settings/**",
+          "destination": "/auth/settings/index.html"
+        },
+        {
+          "source": "/admin/owner/**",
+          "destination": "/admin/owner/index.html"
+        },
+        {
+          "source": "/admin/exam/**",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/admin/learn/**",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/admin/dash/**",
+          "destination": "/admin/dash/index.html"
+        },
+        {
+          "source": "/admin/edu/**",
+          "destination": "/admin/edu/index.html"
+        },
+        {
+          "source": "/admin/**",
+          "destination": "/admin/index.html"
+        },
+        {
+          "source": "/404",
+          "destination": "/404.html"
+        },
+        {
+          "source": "/api/og",
+          "function": {
+            "functionId": "ogBanner"
+          }
+        }
+      ],
+      "headers": [
+        {
+          "source": "/version.json",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ]
+        },
+        {
+          "source": "**/*.html",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            }
+          ]
+        },
+        {
+          "source": "/",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            }
+          ]
+        },
+        {
+          "source": "/sw.js",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            },
+            {
+              "key": "Service-Worker-Allowed",
+              "value": "/"
+            }
+          ]
+        },
+        {
+          "source": "/manifest.webmanifest",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/manifest+json; charset=utf-8"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=3600"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "site": "lcedu-vn",
+      "public": ".",
+      "cleanUrls": true,
+      "trailingSlash": true,
+      "retainedBackups": 1,
+      "ignore": [
+        "firebase.json",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.log",
+        "**/.*",
+        "**/node_modules/**",
+        "service-account.json",
+        "tools/**",
+        "gstack/**",
+        "agent_shared_memory.json",
+        "HUONG_DAN_*.md",
+        "*.md",
+        "package.json",
+        "package-lock.json",
+        "vite*.config.ts",
+        "tsconfig.json",
+        "tsconfig.node.json",
+        "capacitor.config.ts",
+        "env.json",
+        "push_secrets.ps1",
+        "set_gemini_key.js",
+        "functions/**",
+        ".github/**",
+        "_agent/**",
+        "scan2word/**",
+        "android/**",
+        "ND_bot_LotusChat/**",
+        "live_download/**",
+        "src/**",
+        "dist/**",
+        "edu/**",
+        "assets/js/obsolete_legacy/**",
+        "admin/legacy_archive/**",
+        "admin/edu/legacy_archive/**",
+        "*.cjs",
+        "*.ts",
+        "*.png",
+        "edu/tailieu/**",
+        "**/*.docx",
+        "**/*.xlsx",
+        "**/*.pdf",
+        "scratch/**",
+        "scratch_*.*",
+        "screen_*.*",
+        "verify_*.*",
+        "test_screen.png",
+        "**/*.exe",
+        "**/*.cmd",
+        "**/*.ps1",
+        "**/*.sh",
+        "**/*.bat",
+        "**/*.dll",
+        "**/*.so",
+        "**/*.bin"
+      ],
+      "redirects": [
+        {
+          "source": "/eduspace",
+          "destination": "/",
+          "type": 301
+        },
+        {
+          "source": "/eduspace/:path*",
+          "destination": "/:path",
+          "type": 301
+        },
+        {
+          "source": "/admin/eduspace",
+          "destination": "/admin/exam/",
+          "type": 301
+        },
+        {
+          "source": "/admin/eduspace/:path*",
+          "destination": "/admin/exam/:path",
+          "type": 301
+        },
+        {
+          "source": "/admin/edu",
+          "destination": "/admin/exam/",
+          "type": 301
+        },
+        {
+          "source": "/admin/edu/:path*",
+          "destination": "/admin/exam/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu",
+          "destination": "/",
+          "type": 301
+        },
+        {
+          "source": "/edu/",
+          "destination": "/",
+          "type": 301
+        },
+        {
+          "source": "/edu/timetable",
+          "destination": "/timetable/",
+          "type": 301
+        },
+        {
+          "source": "/edu/timetable/:path*",
+          "destination": "/timetable/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/timtable/:path*",
+          "destination": "/timetable/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/physics-lab",
+          "destination": "/physics-lab/",
+          "type": 301
+        },
+        {
+          "source": "/edu/physics-lab/:path*",
+          "destination": "/physics-lab/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/exam",
+          "destination": "/exam/",
+          "type": 301
+        },
+        {
+          "source": "/edu/exam/:path*",
+          "destination": "/exam/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/class",
+          "destination": "/class/",
+          "type": 301
+        },
+        {
+          "source": "/edu/class/:path*",
+          "destination": "/class/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/teacher/exam/:path*",
+          "destination": "/teacher/exam/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/teacher/class/:path*",
+          "destination": "/teacher/class/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/teacher/:path*",
+          "destination": "/teacher/:path",
+          "type": 301
+        },
+        {
+          "source": "/edu/:path*",
+          "destination": "/:path",
+          "type": 301
+        },
+        {
+          "source": "/psychology/**",
+          "destination": "/",
+          "type": 302
+        },
+        {
+          "source": "/utils/**",
+          "destination": "/",
+          "type": 302
+        },
+        {
+          "source": "/media/**",
+          "destination": "/",
+          "type": 302
+        },
+        {
+          "source": "/games/**",
+          "destination": "/",
+          "type": 302
+        },
+        {
+          "source": "/chat/**",
+          "destination": "/",
+          "type": 302
+        }
+      ],
+      "rewrites": [
+        {
+          "source": "/status",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/status/**",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/teacher/exam/**",
+          "destination": "/teacher/exam/index.html"
+        },
+        {
+          "source": "/teacher/class/**",
+          "destination": "/teacher/class/index.html"
+        },
+        {
+          "source": "/teacher/**",
+          "destination": "/teacher/index.html"
+        },
+        {
+          "source": "/quiz/**",
+          "destination": "/quiz/index.html"
+        },
+        {
+          "source": "/learn/**",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/timetable/**",
+          "destination": "/timetable/index.html"
+        },
+        {
+          "source": "/physics-lab/**",
+          "destination": "/physics-lab/index.html"
+        },
+        {
+          "source": "/exam/**",
+          "destination": "/exam/index.html"
+        },
+        {
+          "source": "/class/**",
+          "destination": "/class/index.html"
+        },
+        {
+          "source": "/admin/edu/timetable/**",
+          "destination": "/timetable/index.html"
+        },
+        {
+          "source": "/auth/settings/**",
+          "destination": "/auth/settings/index.html"
+        },
+        {
+          "source": "/auth/login/**",
+          "destination": "/auth/login/index.html"
+        },
+        {
+          "source": "/auth/register/**",
+          "destination": "/auth/register/index.html"
+        },
+        {
+          "source": "/auth/recovery/**",
+          "destination": "/auth/recovery/index.html"
+        },
+        {
+          "source": "/settings/**",
+          "destination": "/auth/settings/index.html"
+        },
+        {
+          "source": "/admin/owner/**",
+          "destination": "/admin/owner/index.html"
+        },
+        {
+          "source": "/admin/exam/**",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/admin/learn/**",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/admin/dash/**",
+          "destination": "/admin/dash/index.html"
+        },
+        {
+          "source": "/admin/edu/**",
+          "destination": "/admin/edu/index.html"
+        },
+        {
+          "source": "/admin/**",
+          "destination": "/admin/index.html"
+        },
+        {
+          "source": "/404",
+          "destination": "/404.html"
+        },
+        {
+          "source": "/api/og",
+          "function": {
+            "functionId": "ogBanner"
+          }
+        }
+      ],
+      "headers": [
+        {
+          "source": "/version.json",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ]
+        },
+        {
+          "source": "**/*.html",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            }
+          ]
+        },
+        {
+          "source": "/",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            }
+          ]
+        },
+        {
+          "source": "/sw.js",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            },
+            {
+              "key": "Service-Worker-Allowed",
+              "value": "/"
+            }
+          ]
+        },
+        {
+          "source": "/manifest.webmanifest",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/manifest+json; charset=utf-8"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=3600"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "functions": [
     {
       "source": "functions",

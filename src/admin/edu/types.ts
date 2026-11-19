@@ -30,6 +30,38 @@ export interface PassageContext {
   shuffleQuestions?: boolean; // Tùy chọn đảo thứ tự câu hỏi con trong ngữ liệu
 }
 
+export interface AttachedExamDocument {
+  fileUrl: string;
+  fileName: string;
+  fileType: 'pdf' | 'docx' | 'image' | 'pptx' | 'doc';
+  fileSize?: number;
+  allowDownload?: boolean;
+}
+
+export type ExamDisplayMode = 'interactive_only' | 'file_only' | 'both';
+
+export interface ExamVariantAnswer {
+  questionIndex: number;
+  type: QuestionType;
+  correct: any;
+  explanation?: string;
+  points?: number;
+}
+
+export interface ExamVariant {
+  code: string; // Ví dụ: "101", "102", "103", "104"
+  title?: string;
+  documentUrl?: string;
+  fileName?: string;
+  fileType?: 'pdf' | 'docx' | 'image' | 'pptx' | 'doc';
+  questionOrder?: number[];
+  optionOrders?: Record<number, number[]>;
+  answers?: ExamVariantAnswer[];
+  questions?: Question[];
+}
+
+export type VariantShuffleMode = 'fixed_variants' | 'random_shuffle' | 'student_choice';
+
 export interface RubricStep {
   step: number;
   description: string;
@@ -187,6 +219,8 @@ export interface ExamStructure {
   allowClassExam?: boolean; // Cho phép giao làm bài thi trong lớp học (/class)
   matrixDuration?: number; // Thời gian làm bài ở chế độ Ma trận kiểm tra (phút)
   fullDuration?: number;   // Thời gian làm bài ở chế độ Tất cả các câu (phút)
+  examDisplayMode?: ExamDisplayMode;
+  variantShuffleMode?: VariantShuffleMode;
 }
 
 /**
@@ -380,6 +414,12 @@ export interface QuizDataPayload {
   examStructure?: ExamStructure;
   config?: ExamConfig;
   proctoring?: ExamProctoringConfig;
+  linkedLessonId?: string; // Mã bài học liên kết (/learn)
+  linkedLessonTitle?: string; // Tên bài học liên kết
+  attachedDocument?: AttachedExamDocument; // Tệp đề thi (Word, PDF, Ảnh, PPTX)
+  examDisplayMode?: ExamDisplayMode; // 'file_only' | 'interactive_only' | 'both'
+  examVariants?: ExamVariant[]; // Danh sách các mã đề (101, 102...)
+  variantShuffleMode?: VariantShuffleMode; // 'fixed_variants' | 'random_shuffle' | 'student_choice'
   passages?: PassageContext[];
   questions: Question[];
 }
@@ -432,6 +472,12 @@ export interface QuizRecord {
   authorVerified?: boolean;
   verifiedAt?: any;
   verifiedBy?: string;
+  linkedLessonId?: string; // Mã bài học liên kết (/learn)
+  linkedLessonTitle?: string; // Tên bài học liên kết
+  attachedDocument?: AttachedExamDocument;
+  examDisplayMode?: ExamDisplayMode;
+  examVariants?: ExamVariant[];
+  variantShuffleMode?: VariantShuffleMode;
   visibility?: 'public' | 'private' | 'unlisted';
   passages?: PassageContext[];
   quizData?: QuizDataPayload;
@@ -548,6 +594,8 @@ export interface ClassGroupRecord {
   teacherName?: string;
   studentNdids: string[]; // Danh sách NDID học sinh trong lớp
   assignedExamIds: string[]; // Danh sách mã đề thi đã giao
+  assignedLessonIds?: string[];
+  assignedQuizIds?: string[];
   visibility?: 'public' | 'private'; // Công khai (học sinh tự tìm và xin vào) hoặc riêng tư (chỉ giáo viên thêm)
   joinCode?: string; // Mã tham gia lớp học nhanh
   school?: string;

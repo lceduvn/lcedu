@@ -452,7 +452,7 @@ export const StudentQuizApp: React.FC = () => {
   // -------------------------------------------------------------
   if (!activeRoom) {
     return (
-      <div className="h-full min-h-full max-h-full flex-1 overflow-hidden bg-[#f0f7ff] text-slate-800 flex flex-col justify-center items-center p-3 sm:p-4 font-sans select-none">
+      <div className="h-full min-h-full max-h-full flex-1 overflow-hidden bg-transparent text-slate-800 flex flex-col justify-center items-center p-3 sm:p-4 font-sans select-none">
         <div className="w-full max-w-sm sm:max-w-md bg-white border border-slate-200 rounded-3xl p-5 sm:p-7 shadow-xl relative overflow-hidden">
           <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-amber-400 via-rose-500 to-purple-500"></div>
 

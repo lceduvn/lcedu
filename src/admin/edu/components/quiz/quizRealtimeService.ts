@@ -163,6 +163,16 @@ export function convertExamQuestionToQuizLC(q: any, index: number): QuizQuestion
 }
 
 export const quizRealtimeService = {
+  // Tạo mã Quiz LC ngắn gọn 6 ký tự ngẫu nhiên (chuẩn slug tương tự exam)
+  generateShortQuizId: (length = 6): string => {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    let res = '';
+    for (let i = 0; i < length; i++) {
+      res += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return res;
+  },
+
   // Tạo mã PIN 6 chữ số ngẫu nhiên
   generatePin: (): string => {
     return Math.floor(100000 + Math.random() * 900000).toString();

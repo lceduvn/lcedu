@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Camera, Shield, User, Loader2 } from 'lucide-react';
 import { UserProfile } from '../types';
 import { getUserAvatarUrl } from '../../utils/avatarHelper';
+import { uploadImageToImgBB } from '../../services/storageService';
 
 interface SettingsHeaderProps {
   user: UserProfile;
@@ -37,9 +38,9 @@ export default function SettingsHeader({ user, onAvatarUpdated, showToast }: Set
         } catch (_) {}
       }
 
-      if (!uploadedUrl && (window as any).uploadToImgBB) {
+      if (!uploadedUrl) {
         try {
-          uploadedUrl = await (window as any).uploadToImgBB(file);
+          uploadedUrl = await uploadImageToImgBB(file);
         } catch (_) {}
       }
 

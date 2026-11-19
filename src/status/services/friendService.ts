@@ -12,13 +12,10 @@
  * Lưu trữ theo CodeID (không dùng LCID làm key Firestore).
  * Hiển thị ra UI bằng LCID (RAW STRING, không tự thêm @).
  */
-import { getFirebaseInstance } from '../../admin/edu/services/firebaseService';
+import { getFirebaseCore, sanitizeFirestorePayload } from '../../services/lcDatabaseService';
 
 async function getFs() {
-  const { db } = await getFirebaseInstance();
-  const fs = await import(
-    'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
-  );
+  const { db, fs } = await getFirebaseCore();
   return { db, fs };
 }
 
@@ -81,13 +78,13 @@ export async function sendFriendRequest(fromCodeId: string, toCodeId: string): P
   const { db, fs } = await getFs();
   if (!db) throw new Error('DB unavailable');
   const docId = makeFriendshipId(fromCodeId, toCodeId);
-  await fs.setDoc(fs.doc(db, 'friendships', docId), {
+  await fs.setDoc(fs.doc(db, 'friendships', docId), sanitizeFirestorePayload({
     from: fromCodeId,
     to: toCodeId,
     status: 'pending',
     createdAt: Date.now(),
     updatedAt: Date.now(),
-  });
+  }));
 }
 
 /** Chấp nhận yêu cầu kết bạn */
@@ -95,10 +92,10 @@ export async function acceptFriendRequest(fromCodeId: string, toCodeId: string):
   const { db, fs } = await getFs();
   if (!db) throw new Error('DB unavailable');
   const docId = makeFriendshipId(fromCodeId, toCodeId);
-  await fs.updateDoc(fs.doc(db, 'friendships', docId), {
+  await fs.updateDoc(fs.doc(db, 'friendships', docId), sanitizeFirestorePayload({
     status: 'accepted',
     updatedAt: Date.now(),
-  });
+  }));
 }
 
 /** Hủy yêu cầu hoặc hủy kết bạn */
@@ -186,10 +183,10 @@ export async function sendDirectMessage(
   if (!db) throw new Error('DB unavailable');
   const chatId = makeChatId(fromCodeId, toCodeId);
   const col = fs.collection(db, 'direct_messages', chatId, 'messages');
-  await fs.addDoc(col, {
+  await fs.addDoc(col, sanitizeFirestorePayload({
     senderCodeId: fromCodeId,
     senderLcid: fromLcid,
     text: text.trim(),
     createdAt: Date.now(),
-  });
+  }));
 }

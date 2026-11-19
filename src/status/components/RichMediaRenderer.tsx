@@ -3,6 +3,7 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { Bot, Sparkles, ExternalLink, Play, Image as ImageIcon, Volume2, X } from 'lucide-react';
 import type { PostMediaItem } from '../types';
+import { autolinkPlainText } from '../../utils/linkHelper';
 
 interface RichMediaRendererProps {
   content: string;
@@ -218,6 +219,16 @@ export function isImageUrl(url?: string): boolean {
 // ─── Content Parser (Math + Markdown + Mentions) ──────────────────────────────
 
 function renderMixedContent(input: string): string {
+  // LCRichEditor lưu nội dung WYSIWYG dưới dạng HTML.
+  // Khi chứa thẻ HTML, khử khuẩn và sau đó render KaTeX/Mentions trực tiếp trên các text node
+  if (/<\/?(?:p|div|span|strong|b|em|i|u|s|del|mark|h[1-6]|ul|ol|li|blockquote|pre|code|a|img)\b/i.test(input)) {
+    return sanitizeAndRenderMathHtml(input);
+  }
+
+  return parseMathAndMarkdownTokens(input);
+}
+
+function parseMathAndMarkdownTokens(input: string): string {
   const tokens: Array<{ type: 'display' | 'inline' | 'text'; content: string }> = [];
   let i = 0;
 
@@ -290,6 +301,115 @@ function renderMixedContent(input: string): string {
     .join('');
 }
 
+/**
+ * Xử lý chuỗi văn bản thuần trong text node: parse công thức LaTeX ($...$, $$...$$) và render KaTeX
+ */
+function renderMathInText(text: string): string {
+  if (
+    !text ||
+    (!text.includes('$') &&
+      !text.includes('\\(') &&
+      !text.includes('\\[') &&
+      !/@[a-zA-Z0-9_.]+/i.test(text) &&
+      !/https?:\/\//i.test(text) &&
+      !/\bwww\./i.test(text))
+  ) {
+    return text;
+  }
+  return parseMathAndMarkdownTokens(text);
+}
+
+/** Chỉ giữ các thẻ/thuộc tính định dạng cần thiết cho nội dung bài viết và render KaTeX trên các text node */
+function sanitizeAndRenderMathHtml(input: string): string {
+  if (typeof DOMParser === 'undefined') return escapeHtml(input);
+
+  const allowedTags = new Set([
+    'P', 'DIV', 'SPAN', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'DEL', 'MARK',
+    'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'BLOCKQUOTE',
+    'PRE', 'CODE', 'BR', 'A', 'IMG', 'SUB', 'SUP',
+  ]);
+  const blockedTags = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'SVG', 'MATH', 'FORM']);
+  const parsed = new DOMParser().parseFromString(input, 'text/html');
+
+  const cleanNode = (node: Node): void => {
+    Array.from(node.childNodes).forEach((child) => {
+      if (child.nodeType === Node.TEXT_NODE) {
+        const textVal = child.nodeValue || '';
+        if (
+          textVal.includes('$') ||
+          textVal.includes('\\(') ||
+          textVal.includes('\\[') ||
+          /@[a-zA-Z0-9_.]+/i.test(textVal) ||
+          /https?:\/\//i.test(textVal) ||
+          /\bwww\./i.test(textVal)
+        ) {
+          const parentTag = (child.parentElement?.tagName || '').toUpperCase();
+          if (!['CODE', 'PRE', 'SCRIPT', 'STYLE', 'A'].includes(parentTag)) {
+            const span = parsed.createElement('span');
+            span.innerHTML = renderMathInText(textVal);
+            child.replaceWith(span);
+          }
+        }
+        return;
+      }
+
+      if (child.nodeType !== Node.ELEMENT_NODE) return;
+      const element = child as HTMLElement;
+      if (blockedTags.has(element.tagName)) {
+        element.remove();
+        return;
+      }
+      if (!allowedTags.has(element.tagName)) {
+        cleanNode(element);
+        element.replaceWith(...Array.from(element.childNodes));
+        return;
+      }
+
+      Array.from(element.attributes).forEach((attribute) => {
+        const name = attribute.name.toLowerCase();
+        const value = attribute.value.trim();
+        if (name === 'style') {
+          const safeStyles = value.split(';').map((rule) => rule.trim()).filter((rule) => {
+            const separator = rule.indexOf(':');
+            if (separator < 0) return false;
+            const property = rule.slice(0, separator).trim().toLowerCase();
+            const styleValue = rule.slice(separator + 1).trim();
+            return ['color', 'background-color', 'text-align'].includes(property)
+              && !/url\s*\(|expression\s*\(|[<>]/i.test(styleValue);
+          });
+          if (safeStyles.length) element.setAttribute('style', safeStyles.join('; '));
+          else element.removeAttribute('style');
+          return;
+        }
+        if (element.tagName === 'A' && ['href', 'target', 'rel', 'title'].includes(name)) {
+          if (name === 'href' && !/^(https?:|mailto:|\/|#)/i.test(value)) element.removeAttribute(attribute.name);
+          else if (name !== 'href') return;
+          else element.setAttribute(name, value);
+          return;
+        }
+        if (element.tagName === 'IMG' && ['src', 'alt', 'title', 'width', 'height'].includes(name)) {
+          if (name === 'src' && !/^(https?:|\/|data:image\/(?:png|jpe?g|gif|webp);base64,)/i.test(value)) element.removeAttribute(attribute.name);
+          return;
+        }
+        element.removeAttribute(attribute.name);
+      });
+
+      if (element.tagName === 'A' && element.hasAttribute('href')) {
+        element.setAttribute('rel', 'noopener noreferrer');
+      }
+      if (element.tagName === 'IMG') {
+        element.setAttribute('loading', 'lazy');
+        element.removeAttribute('width');
+        element.removeAttribute('height');
+      }
+      cleanNode(element);
+    });
+  };
+
+  cleanNode(parsed.body);
+  return parsed.body.innerHTML;
+}
+
 function processMarkdownAndMentions(rawText: string): string {
   if (!rawText) return '';
 
@@ -333,8 +453,17 @@ function processMarkdownAndMentions(rawText: string): string {
   // Numbered lists
   safe = safe.replace(/^(\d+)\. (.*$)/gim, '<div class="flex items-start gap-1.5 ml-1 my-0.5"><span class="text-blue-600 font-mono font-bold text-[11px] select-none">$1.</span><span>$2</span></div>');
 
+  // Images: ![alt](url)
+  safe = safe.replace(
+    /!\[([^\]]*)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g,
+    '<div class="my-2 block max-w-full"><img src="$2" alt="$1" class="max-w-full max-h-[420px] rounded-2xl object-contain border border-slate-200/80 shadow-xs cursor-pointer hover:opacity-95 transition-opacity" loading="lazy" onclick="window.open(\'$2\', \'_blank\')" /></div>'
+  );
+
   // Links: [text](url)
   safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-blue-700 underline font-semibold inline-flex items-center gap-0.5">$1</a>');
+
+  // Auto-link: Nhận diện link dạng text tự do (https://, http://, www.) không nằm trong thẻ <a> hay markdown link
+  safe = autolinkPlainText(safe);
 
   // Line breaks
   safe = safe.replace(/\n/g, '<br/>');

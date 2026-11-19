@@ -1,10 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { ExamProctoringConfig } from '../types';
+import { getLightweightFaceTracker } from '../services/faceTrackerService';
+import { appendRealtimeProctoringLog } from '../services/firebaseService';
 
 interface SilentProctoringProps {
   config?: ExamProctoringConfig;
   runnerMode: 'exam' | 'practice';
   isSubmitted: boolean;
+  examId?: string;
+  studentNdid?: string;
   onViolationLog?: (log: SilentProctoringLogItem) => void;
   onBlockAccess?: (reason: string) => void;
   onAutoSubmitExam?: (banReason: string) => void;
@@ -12,7 +16,17 @@ interface SilentProctoringProps {
 
 export interface SilentProctoringLogItem {
   timestamp: string;
-  type: 'SCREEN_FULLSCREEN_EXIT' | 'TAB_SWITCH' | 'CAMERA_CAPTURE' | 'AUDIO_ANALYSIS' | 'NO_CAMERA' | 'EXAM_BANNED';
+  type:
+    | 'SCREEN_FULLSCREEN_EXIT'
+    | 'TAB_SWITCH'
+    | 'CAMERA_CAPTURE'
+    | 'AUDIO_ANALYSIS'
+    | 'NO_CAMERA'
+    | 'EXAM_BANNED'
+    | 'FACE_NOT_FOUND'
+    | 'MULTIPLE_FACES'
+    | 'LOOKING_AWAY'
+    | 'SPEAKING_DETECTED';
   detail: string;
   severity: 'low' | 'medium' | 'high';
   aiAnalysis?: any;
@@ -22,6 +36,8 @@ export const SilentProctoring: React.FC<SilentProctoringProps> = ({
   config,
   runnerMode,
   isSubmitted,
+  examId,
+  studentNdid,
   onViolationLog,
   onBlockAccess,
   onAutoSubmitExam,
@@ -31,7 +47,14 @@ export const SilentProctoring: React.FC<SilentProctoringProps> = ({
   const audioRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const snapshotTimerRef = useRef<any>(null);
+  const faceTrackerTimerRef = useRef<any>(null);
   const currentFacingRef = useRef<'user' | 'environment'>('user');
+
+  // Face tracker consecutive counters for debounce
+  const noFaceCountRef = useRef(0);
+  const multipleFaceCountRef = useRef(0);
+  const lookAwayCountRef = useRef(0);
+  const speakingCountRef = useRef(0);
 
   // Fullscreen exit warning & ban states
   const [fullscreenExitCount, setFullscreenExitCount] = useState(0);
@@ -62,6 +85,11 @@ export const SilentProctoring: React.FC<SilentProctoringProps> = ({
       aiAnalysis,
     };
     if (onViolationLog) onViolationLog(item);
+
+    // Đồng bộ tức thời lên hệ thống giáo viên thời gian thực
+    if (examId && studentNdid) {
+      appendRealtimeProctoringLog(examId, studentNdid, item).catch(() => {});
+    }
   };
 
   // Re-request fullscreen
@@ -240,7 +268,88 @@ export const SilentProctoring: React.FC<SilentProctoringProps> = ({
     };
   }, [isProctoringActive, config?.requireCamera, config?.recordAudio]);
 
-  // 3. Random Snapshots & AI Analysis (Silent, switches front/back cam automatically if available)
+  // 3. Theo dõi cử chỉ khuôn mặt & biểu cảm trên máy người dùng (Chỉ chạy khi bắt buộc bật cam)
+  useEffect(() => {
+    // Chỉ kích hoạt khi giám sát đang chạy VÀ đề thi yêu cầu bắt buộc bật cam
+    if (!isProctoringActive || !config?.requireCamera || isSubmitted) return;
+
+    const tracker = getLightweightFaceTracker();
+
+    const runFaceAnalysis = () => {
+      if (!videoRef.current || videoRef.current.readyState < 2 || isSubmitted) return;
+
+      const result = tracker.analyzeFrame(videoRef.current);
+
+      // A. Kiểm tra có khuôn mặt hay không
+      if (!result.faceDetected) {
+        noFaceCountRef.current++;
+        if (noFaceCountRef.current === 4) {
+          // Sau ~10 giây không có mặt
+          addLog(
+            'FACE_NOT_FOUND',
+            'Cảnh báo: Không phát hiện khuôn mặt thí sinh trong khung hình camera.',
+            'medium'
+          );
+        }
+      } else {
+        noFaceCountRef.current = 0;
+
+        // B. Kiểm tra nhiều người trong khung hình
+        if (result.multipleFacesDetected) {
+          multipleFaceCountRef.current++;
+          if (multipleFaceCountRef.current === 2) {
+            addLog(
+              'MULTIPLE_FACES',
+              'Cảnh báo: Phát hiện dấu hiệu có từ 2 người trở lên trong khu vực thi.',
+              'high',
+              result
+            );
+          }
+        } else {
+          multipleFaceCountRef.current = 0;
+        }
+
+        // C. Kiểm tra hướng nhìn / cử chỉ quay mặt đi nơi khác
+        if (result.headPose !== 'center') {
+          lookAwayCountRef.current++;
+          if (lookAwayCountRef.current === 4) {
+            addLog(
+              'LOOKING_AWAY',
+              `Cảnh báo: Thí sinh liên tục quay đầu nhìn sang hướng khác (${result.headPose === 'left' ? 'bên trái' : result.headPose === 'right' ? 'bên phải' : result.headPose === 'down' ? 'nhìn xuống' : 'hướng khác'}).`,
+              'medium',
+              result
+            );
+          }
+        } else {
+          lookAwayCountRef.current = 0;
+        }
+
+        // D. Kiểm tra biểu cảm & chuyển động miệng (nói chuyện / trao đổi)
+        if (result.expression.speaking) {
+          speakingCountRef.current++;
+          if (speakingCountRef.current === 2) {
+            addLog(
+              'SPEAKING_DETECTED',
+              'Cảnh báo: Phát hiện khẩu hình chuyển động liên tục nghi vấn đang nói chuyện hoặc đọc đề.',
+              'medium',
+              result
+            );
+          }
+        } else {
+          speakingCountRef.current = 0;
+        }
+      }
+    };
+
+    // Chu kỳ phân tích mỗi 2.5 giây (siêu nhẹ, không nóng máy)
+    faceTrackerTimerRef.current = setInterval(runFaceAnalysis, 2500);
+
+    return () => {
+      if (faceTrackerTimerRef.current) clearInterval(faceTrackerTimerRef.current);
+    };
+  }, [isProctoringActive, config?.requireCamera, isSubmitted]);
+
+  // 4. Random Snapshots & AI Analysis (Silent, switches front/back cam automatically if available)
   const triggerRandomSnapshot = async () => {
     if (!videoRef.current || !mediaStreamRef.current || isSubmitted) return;
 
@@ -310,7 +419,7 @@ export const SilentProctoring: React.FC<SilentProctoringProps> = ({
     };
   }, [isProctoringActive, config?.randomSnapshots, isSubmitted]);
 
-  // 4. Send to Teacher's Custom AI for Analysis
+  // 5. Send to Teacher's Custom AI for Analysis
   const analyzeProctoringFrame = async (imageBase64: string) => {
     if (!config?.customAiEndpoint || !config?.customApiKey) return;
 
@@ -393,7 +502,7 @@ export const SilentProctoring: React.FC<SilentProctoringProps> = ({
 
   return (
     <>
-      {/* Hidden video element for background camera captures */}
+      {/* Hidden video element for background camera captures and face tracking */}
       <div style={{ display: 'none' }} aria-hidden="true">
         <video ref={videoRef} autoPlay playsInline muted />
       </div>

@@ -374,7 +374,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
 
     setIsPublishing(true);
     try {
-      const activeId = quizId || `quiz-lc-${Date.now()}`;
+      const activeId = quizId || quizRealtimeService.generateShortQuizId();
       const payload: LCQuiz = {
         id: activeId,
         title: quizTitle.trim(),
@@ -444,7 +444,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
 
     setIsPublishing(true);
     try {
-      const activeId = quizId || `quiz-lc-${Date.now()}`;
+      const activeId = quizId || quizRealtimeService.generateShortQuizId();
       const payload: LCQuiz = {
         id: activeId,
         title: quizTitle.trim(),
@@ -679,7 +679,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
     const qrUri = generateQrSvgUri(`${window.location.origin}/quiz?pin=${activeRoom.pin}`, 200);
 
     return (
-      <div className="h-full min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans select-none overflow-hidden">
+      <div className="h-full w-full bg-slate-900 text-slate-100 flex flex-col font-sans select-none overflow-hidden min-h-0">
         <canvas
           ref={confettiCanvasRef}
           className="pointer-events-none fixed inset-0 z-50 w-full h-full"
@@ -1376,7 +1376,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
     const isApproved = auditScore !== undefined && auditScore >= 80 && Boolean(auditSignature);
 
     return (
-      <div className="min-h-screen bg-[#f8fafc] text-slate-800 font-sans flex flex-col">
+      <div className="h-full w-full bg-[#f8fafc] text-slate-800 font-sans flex flex-col overflow-hidden min-h-0">
         {/* TOAST MESSAGE */}
         {toastMessage && (
           <div
@@ -1396,7 +1396,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
         )}
 
         {/* 1. HEADER STUDIO (CHUẨN AZOTA) */}
-        <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
+        <header className="shrink-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             {/* Nút Quay lại Kho Quiz */}
             <button
@@ -1524,7 +1524,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
         </header>
 
         {/* 2. SUB-NAVIGATION: 4 WORKFLOW TABS */}
-        <div className="bg-white border-b border-slate-200 px-4 sm:px-6">
+        <div className="shrink-0 bg-white border-b border-slate-200 px-4 sm:px-6">
           <div className="max-w-5xl mx-auto flex items-center justify-between gap-4 overflow-x-auto py-2">
             <div className="flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200/80">
               <button
@@ -1595,64 +1595,66 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
         </div>
 
         {/* 3. WORKFLOW TABS CONTENT */}
-        <main className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-5 py-3">
-          {editorSubTab === 'questions' && (
-            <QuizEditorSection
-              questions={questions}
-              setQuestions={setQuestions}
-              subject={quizSubject}
-              grade={quizGrade}
-              user={user}
-              onToast={addToast}
-            />
-          )}
+        <main className="flex-1 min-h-0 w-full overflow-y-auto px-3 sm:px-5 py-3">
+          <div className="max-w-5xl mx-auto pb-16">
+            {editorSubTab === 'questions' && (
+              <QuizEditorSection
+                questions={questions}
+                setQuestions={setQuestions}
+                subject={quizSubject}
+                grade={quizGrade}
+                user={user}
+                onToast={addToast}
+              />
+            )}
 
-          {editorSubTab === 'settings' && (
-            <QuizSettingsSection
-              quizTitle={quizTitle}
-              setQuizTitle={setQuizTitle}
-              quizSubject={quizSubject}
-              setQuizSubject={setQuizSubject}
-              quizGrade={quizGrade}
-              setQuizGrade={setQuizGrade}
-              quizDesc={quizDesc}
-              setQuizDesc={setQuizDesc}
-              examType={examType}
-              setExamType={setExamType}
-              settings={settings}
-              setSettings={setSettings}
-              defaultTimeLimit={defaultTimeLimit}
-              setDefaultTimeLimit={setDefaultTimeLimit}
-              isDraft={isDraft}
-              onSaveDraft={handleSaveDraft}
-              onPublish={handlePublish}
-              isPublishing={isPublishing}
-            />
-          )}
+            {editorSubTab === 'settings' && (
+              <QuizSettingsSection
+                quizTitle={quizTitle}
+                setQuizTitle={setQuizTitle}
+                quizSubject={quizSubject}
+                setQuizSubject={setQuizSubject}
+                quizGrade={quizGrade}
+                setQuizGrade={setQuizGrade}
+                quizDesc={quizDesc}
+                setQuizDesc={setQuizDesc}
+                examType={examType}
+                setExamType={setExamType}
+                settings={settings}
+                setSettings={setSettings}
+                defaultTimeLimit={defaultTimeLimit}
+                setDefaultTimeLimit={setDefaultTimeLimit}
+                isDraft={isDraft}
+                onSaveDraft={handleSaveDraft}
+                onPublish={handlePublish}
+                isPublishing={isPublishing}
+              />
+            )}
 
-          {editorSubTab === 'audit' && (
-            <QuizAuditSection
-              auditScore={auditScore}
-              auditRemarks={auditRemarks}
-              auditPassed={auditPassed}
-              auditTimestamp={auditTimestamp}
-              auditSignature={auditSignature}
-              questions={questions}
-              onOpenAIReview={handleRunAiAudit}
-              onSaveDraft={handleSaveDraft}
-              onPublish={handlePublish}
-              isPublishing={isPublishing}
-              isDraft={isDraft}
-            />
-          )}
+            {editorSubTab === 'audit' && (
+              <QuizAuditSection
+                auditScore={auditScore}
+                auditRemarks={auditRemarks}
+                auditPassed={auditPassed}
+                auditTimestamp={auditTimestamp}
+                auditSignature={auditSignature}
+                questions={questions}
+                onOpenAIReview={handleRunAiAudit}
+                onSaveDraft={handleSaveDraft}
+                onPublish={handlePublish}
+                isPublishing={isPublishing}
+                isDraft={isDraft}
+              />
+            )}
 
-          {editorSubTab === 'runner' && (
-            <QuizRunnerSection
-              quizTitle={quizTitle}
-              questions={questions}
-              onBackToEditor={() => setEditorSubTab('questions')}
-            />
-          )}
+            {editorSubTab === 'runner' && (
+              <QuizRunnerSection
+                quizTitle={quizTitle}
+                questions={questions}
+                onBackToEditor={() => setEditorSubTab('questions')}
+              />
+            )}
+          </div>
         </main>
 
         {/* GeminiKeyModal */}
@@ -1686,7 +1688,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
   const draftCount = quizzes.filter((q) => q.isDraft || q.status === 'draft').length;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans flex flex-col pb-12">
+    <div className="h-full w-full bg-slate-50 text-slate-800 font-sans flex flex-col overflow-hidden min-h-0">
       {/* TOAST MESSAGE */}
       {toastMessage && (
         <div
@@ -1733,10 +1735,11 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
         </div>
       </div>
 
-      {/* Main Quizzes List Container */}
-      <div className="max-w-6xl w-full mx-auto px-4 py-4 flex-1 space-y-3">
-        {/* Bộ Lọc Tabs Chuẩn Brand v1.2 */}
-        <div className="bg-white rounded-xl p-3 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-2">
+      {/* Main Quizzes List Container - Scrollable Area */}
+      <div className="flex-1 min-h-0 w-full overflow-y-auto px-4 py-4">
+        <div className="max-w-6xl mx-auto space-y-3 pb-16">
+          {/* Bộ Lọc Tabs Chuẩn Brand v1.2 */}
+          <div className="bg-white rounded-xl p-3 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-2">
           {/* Tabs: Tất cả, Đã xuất bản, Bản nháp */}
           <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/60">
             <button
@@ -1911,6 +1914,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
             })}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

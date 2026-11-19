@@ -92,7 +92,12 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
         l.type === 'FOCUS_LOST' ||
         l.type === 'SCREEN_FULLSCREEN_EXIT' ||
         l.type === 'CLIPBOARD_PASTE' ||
-        l.type === 'DEVTOOLS_SHORTCUT'
+        l.type === 'DEVTOOLS_SHORTCUT' ||
+        l.type === 'MULTIPLE_FACES' ||
+        l.type === 'FACE_NOT_FOUND' ||
+        l.type === 'LOOKING_AWAY' ||
+        l.type === 'SPEAKING_DETECTED' ||
+        l.type === 'EXAM_BANNED'
       );
     }
     if (filterType === 'answers') {
@@ -469,12 +474,17 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
                       log.type === 'TAB_SWITCH' ||
                       log.type === 'FOCUS_LOST' ||
                       log.type === 'CLIPBOARD_PASTE' ||
-                      log.type === 'SCREEN_FULLSCREEN_EXIT';
+                      log.type === 'SCREEN_FULLSCREEN_EXIT' ||
+                      log.type === 'MULTIPLE_FACES' ||
+                      log.type === 'EXAM_BANNED';
 
                     const isMedium =
                       log.severity === 'medium' ||
                       log.type === 'CLIPBOARD_COPY' ||
-                      log.type === 'RIGHT_CLICK';
+                      log.type === 'RIGHT_CLICK' ||
+                      log.type === 'FACE_NOT_FOUND' ||
+                      log.type === 'LOOKING_AWAY' ||
+                      log.type === 'SPEAKING_DETECTED';
 
                     return (
                       <div

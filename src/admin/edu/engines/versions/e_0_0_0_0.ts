@@ -186,6 +186,12 @@ export const Engine_0_0_0_0: IEngineAdapter = {
       fullDuration,
       examStructure,
       proctoring: parsed.proctoring,
+      attachedDocument: parsed.attachedDocument || parsed.quizData?.attachedDocument || null,
+      examDisplayMode: parsed.examDisplayMode || parsed.quizData?.examDisplayMode || (parsed.attachedDocument || parsed.quizData?.attachedDocument ? 'both' : 'interactive_only'),
+      examVariants: Array.isArray(parsed.examVariants) ? parsed.examVariants : Array.isArray(parsed.quizData?.examVariants) ? parsed.quizData.examVariants : [],
+      variantShuffleMode: parsed.variantShuffleMode || parsed.quizData?.variantShuffleMode || 'fixed_variants',
+      linkedLessonId: parsed.linkedLessonId || parsed.quizData?.linkedLessonId || null,
+      linkedLessonTitle: parsed.linkedLessonTitle || parsed.quizData?.linkedLessonTitle || null,
       passages: rawPassages,
       questions: qs,
       eduspaceV3: true,
@@ -205,6 +211,12 @@ export const Engine_0_0_0_0: IEngineAdapter = {
         fullDuration,
         examStructure,
         proctoring: parsed.proctoring,
+        attachedDocument: parsed.attachedDocument || parsed.quizData?.attachedDocument || null,
+        examDisplayMode: parsed.examDisplayMode || parsed.quizData?.examDisplayMode || (parsed.attachedDocument || parsed.quizData?.attachedDocument ? 'both' : 'interactive_only'),
+        examVariants: Array.isArray(parsed.examVariants) ? parsed.examVariants : Array.isArray(parsed.quizData?.examVariants) ? parsed.quizData.examVariants : [],
+        variantShuffleMode: parsed.variantShuffleMode || parsed.quizData?.variantShuffleMode || 'fixed_variants',
+        linkedLessonId: parsed.linkedLessonId || parsed.quizData?.linkedLessonId || null,
+        linkedLessonTitle: parsed.linkedLessonTitle || parsed.quizData?.linkedLessonTitle || null,
         passages: rawPassages,
         questions: qs,
       },
@@ -237,6 +249,24 @@ export const Engine_0_0_0_0: IEngineAdapter = {
     }
     if (exam.proctoring || qData.proctoring) {
       payload.proctoring = exam.proctoring || qData.proctoring;
+    }
+    if (exam.attachedDocument || qData.attachedDocument) {
+      payload.attachedDocument = exam.attachedDocument || qData.attachedDocument;
+    }
+    if (exam.examDisplayMode || qData.examDisplayMode) {
+      payload.examDisplayMode = exam.examDisplayMode || qData.examDisplayMode;
+    }
+    if (Array.isArray(exam.examVariants || qData.examVariants) && (exam.examVariants || qData.examVariants).length > 0) {
+      payload.examVariants = exam.examVariants || qData.examVariants;
+    }
+    if (exam.variantShuffleMode || qData.variantShuffleMode) {
+      payload.variantShuffleMode = exam.variantShuffleMode || qData.variantShuffleMode;
+    }
+    if (exam.linkedLessonId || qData.linkedLessonId) {
+      payload.linkedLessonId = exam.linkedLessonId || qData.linkedLessonId;
+    }
+    if (exam.linkedLessonTitle || qData.linkedLessonTitle) {
+      payload.linkedLessonTitle = exam.linkedLessonTitle || qData.linkedLessonTitle;
     }
     if (Array.isArray(passages) && passages.length > 0) {
       payload.passages = passages;

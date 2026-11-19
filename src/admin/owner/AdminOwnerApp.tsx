@@ -1218,7 +1218,11 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
       };
 
       if (db) {
-        await setDoc(doc(db, 'system_config', 'environment'), payload, { merge: true });
+        try {
+          await setDoc(doc(db, 'system_config', 'environment'), payload, { merge: true });
+        } catch (dbErr) {
+          console.warn('[AdminOwnerApp] Firestore save warning, fallbacking:', dbErr);
+        }
       }
       if (rtdb) {
         try {
@@ -1231,6 +1235,17 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
             }).catch(() => {});
         } catch (_) {}
       }
+
+      // Lưu state cục bộ an toàn
+      try {
+        localStorage.setItem('lc_env_multi_state', JSON.stringify({
+          staging: payload.staging,
+          production: payload.production,
+          testEnvironmentActive: nextStaging,
+          publicEnvironmentActive: nextProduction,
+          updatedAt: Date.now()
+        }));
+      } catch (_) {}
 
       setStagingActive(nextStaging);
       setProductionActive(nextProduction);
@@ -1292,7 +1307,7 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
   });
 
   return (
-    <div className="min-h-full w-full bg-slate-50 text-slate-800 flex flex-col font-sans">
+    <div className="min-h-full w-full bg-transparent text-slate-800 flex flex-col font-sans">
       {!hideNavbar && <Navbar />}
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">

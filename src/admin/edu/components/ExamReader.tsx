@@ -20,19 +20,33 @@ import {
   Paperclip,
   Upload,
   Trash2,
+  GraduationCap,
+  ExternalLink,
 } from 'lucide-react';
 import { LatexRenderer } from './LatexRenderer';
 import { AudioPlayer } from './AudioPlayer';
 import { VideoEmbed } from './VideoEmbed';
 import { RunnerResultModal } from './modals/RunnerResultModal';
 import { SilentProctoring } from './SilentProctoring';
+import { DocumentViewer } from '../../../learn/components/DocumentViewer';
 import { normalizeShortDecimalAnswer } from '../services/aiService';
 import {
   saveUserExamSessionProgress,
   loadUserExamSessionProgress,
   clearUserExamSessionProgress,
+  appendRealtimeProctoringLog,
 } from '../services/firebaseService';
-import { resolveExamStructure, type Question, type ExamStructure, type PassageContext, type ExamProctoringConfig } from '../types';
+import {
+  resolveExamStructure,
+  type Question,
+  type ExamStructure,
+  type PassageContext,
+  type ExamProctoringConfig,
+  type AttachedExamDocument,
+  type ExamDisplayMode,
+  type ExamVariant,
+  type VariantShuffleMode,
+} from '../types';
 
 interface ExamReaderProps {
   quizTitle: string;
@@ -54,6 +68,14 @@ interface ExamReaderProps {
   questions: Question[];
   proctoring?: ExamProctoringConfig;
   isStudentMode?: boolean;
+  isInspectionMode?: boolean; // Chế độ duyệt đề: Luôn luôn hiển thị tất cả đáp án đúng, lời giải, barem rubric, ma trận mà không cần nộp bài
+  linkedLessonId?: string;
+  linkedLessonTitle?: string;
+  attachedDocument?: AttachedExamDocument;
+  examDisplayMode?: ExamDisplayMode;
+  examVariants?: ExamVariant[];
+  variantShuffleMode?: VariantShuffleMode;
+  selectedVariantCode?: string;
   initialSamplingMode?: 'matrix' | 'full';
   initialRunnerMode?: 'practice' | 'exam';
   onBack?: () => void;
@@ -93,6 +115,14 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
   questions,
   proctoring,
   isStudentMode = false,
+  isInspectionMode = false,
+  linkedLessonId,
+  linkedLessonTitle,
+  attachedDocument,
+  examDisplayMode = 'interactive_only',
+  examVariants = [],
+  variantShuffleMode = 'fixed_variants',
+  selectedVariantCode,
   initialSamplingMode,
   initialRunnerMode,
   onBack,
@@ -109,6 +139,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
   const [checkedPractice, setCheckedPractice] = useState<boolean[]>([]);
   const [showExitConfirmModal, setShowExitConfirmModal] = useState(false);
   const [showSubmitConfirmModal, setShowSubmitConfirmModal] = useState(false);
+  const [showHelpModal, setShowHelpModal] = useState(false);
   const [restoreCandidate, setRestoreCandidate] = useState<any | null>(null);
   const [showRestoreModal, setShowRestoreModal] = useState(false);
   const [mapFilter, setMapFilter] = useState<'all' | 'unanswered' | 'flagged'>('all');
@@ -126,6 +157,37 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
   const [isReviewMode, setIsReviewMode] = useState(false);
   const effectiveAllowReview = structure?.allowReview !== undefined ? structure.allowReview : allowReview;
   const isInitialMount = useRef(true);
+
+  // Quản lý Mã Đề (Variant) & Chế độ xem Đề thi bằng File
+  const [currentVariantCode, setCurrentVariantCode] = useState<string>(() => {
+    if (selectedVariantCode) return selectedVariantCode;
+    if (examVariants && examVariants.length > 0) {
+      if (variantShuffleMode === 'fixed_variants') {
+        const rand = examVariants[Math.floor(Math.random() * examVariants.length)];
+        return rand?.code || examVariants[0].code;
+      }
+      return examVariants[0].code;
+    }
+    return '';
+  });
+
+  const activeVariant = examVariants?.find((v) => v.code === currentVariantCode);
+  const isFileExam = Boolean(
+    (examDisplayMode === 'file_only' || examDisplayMode === 'both') &&
+    (attachedDocument?.fileUrl || (examVariants && examVariants.some((v) => v.documentUrl)))
+  );
+
+  const [activeExamViewMode, setActiveExamViewMode] = useState<'file_sheet' | 'interactive'>(() => {
+    if (examDisplayMode === 'file_only') return 'file_sheet';
+    if (examDisplayMode === 'both' && isFileExam) return 'file_sheet';
+    return 'interactive';
+  });
+
+  const [mobileActiveTab, setMobileActiveTab] = useState<'document' | 'sheet'>('sheet');
+
+  const activeDocumentUrl = activeVariant?.documentUrl || attachedDocument?.fileUrl || '';
+  const activeDocumentName = activeVariant?.fileName || attachedDocument?.fileName || 'Tài liệu đề thi';
+  const activeDocumentType = activeVariant?.fileType || attachedDocument?.fileType || 'pdf';
 
   // Keyboard navigation shortcuts
   const currentIndexRef = useRef(currentIndex);
@@ -188,6 +250,18 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
   // Timer
   const [secondsRemaining, setSecondsRemaining] = useState(matrixDuration * 60);
   const timerRef = useRef<any>(null);
+  const progressWriteInFlightRef = useRef(false);
+  const progressSnapshotRef = useRef<any>(null);
+  progressSnapshotRef.current = {
+    answers: userAnswers,
+    secondsRemaining,
+    currentIndex,
+    flagged,
+    activeQuestions,
+    testSamplingMode,
+    runnerMode,
+    logs: sessionProctoringLogs,
+  };
 
   // Results
   const [showResultModal, setShowResultModal] = useState(false);
@@ -205,6 +279,40 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
     samplingMode: 'matrix' | 'full' = 'matrix'
   ): Question[] => {
     if (!rawList || rawList.length === 0) return [];
+
+    // 0. Nếu đang áp dụng một mã đề cụ thể từ danh sách examVariants
+    const variantCandidate = examVariants?.find((v) => v.code === currentVariantCode);
+    if (variantCandidate && variantCandidate.questionOrder && variantCandidate.questionOrder.length > 0) {
+      const orderedQuestions: Question[] = [];
+      variantCandidate.questionOrder.forEach((origIdx, newIdx) => {
+        const baseQ = rawList[origIdx];
+        if (!baseQ) return;
+        const qClone = JSON.parse(JSON.stringify(baseQ));
+
+        if (qClone.type === 'multiple') {
+          const optOrder = variantCandidate.optionOrders?.[origIdx];
+          if (Array.isArray(optOrder) && Array.isArray(qClone.options)) {
+            const reorderedOptions = optOrder.map((oi: number) => qClone.options[oi]).filter((o: any) => o !== undefined);
+            const ansObj = variantCandidate.answers?.find((a) => a.questionIndex === newIdx);
+            qClone.options = reorderedOptions;
+            if (ansObj && typeof ansObj.correct === 'number') {
+              qClone.correct = ansObj.correct;
+            }
+          }
+        } else if (variantCandidate.answers) {
+          const ansObj = variantCandidate.answers.find((a) => a.questionIndex === newIdx);
+          if (ansObj && ansObj.correct !== undefined) {
+            qClone.correct = ansObj.correct;
+          }
+        }
+
+        orderedQuestions.push(qClone);
+      });
+
+      if (orderedQuestions.length > 0) {
+        return orderedQuestions;
+      }
+    }
 
     let mList = rawList.filter((q) => q.type === 'multiple').map((q) => ({ ...q }));
     let tfList = rawList.filter((q) => q.type === 'truefalse').map((q) => ({ ...q }));
@@ -444,40 +552,30 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
     initSession(testSamplingMode);
   };
 
-  // Đồng bộ tiến trình làm bài định kỳ (debounced)
+  // Đồng bộ tiến trình định kỳ. Dùng ref để timer không bị hủy mỗi khi đồng hồ đếm lùi.
   useEffect(() => {
-    if (!examId || !studentNdid || isSubmitted || activeQuestions.length === 0) return;
+    if (!examId || !studentNdid || isSubmitted) return;
 
-    const timer = setTimeout(() => {
-      const durationTotal = (testSamplingMode === 'matrix' ? matrixDuration : fullDuration) * 60;
-      const spentSecs = Math.max(0, durationTotal - secondsRemaining);
+    const persistProgress = () => {
+      const snapshot = progressSnapshotRef.current;
+      if (!snapshot || snapshot.activeQuestions.length === 0 || progressWriteInFlightRef.current) return;
 
+      const durationTotal = (snapshot.testSamplingMode === 'matrix' ? matrixDuration : fullDuration) * 60;
+      const spentSecs = Math.max(0, durationTotal - snapshot.secondsRemaining);
+      progressWriteInFlightRef.current = true;
       saveUserExamSessionProgress(examId, studentNdid, {
         examSessionId: `sess_${examId}_${studentNdid}`,
-        answers: userAnswers,
-        secondsRemaining,
+        ...snapshot,
         timeSpentSecs: spentSecs,
-        currentIndex,
-        flagged,
-        activeQuestions,
-        testSamplingMode,
-        runnerMode,
-        logs: sessionProctoringLogs,
-      }).catch(() => {});
-    }, 3500);
+      }).catch(() => {}).finally(() => {
+        progressWriteInFlightRef.current = false;
+      });
+    };
 
-    return () => clearTimeout(timer);
-  }, [
-    examId,
-    studentNdid,
-    userAnswers,
-    secondsRemaining,
-    currentIndex,
-    flagged,
-    sessionProctoringLogs,
-    isSubmitted,
-    activeQuestions,
-  ]);
+    persistProgress();
+    const timer = window.setInterval(persistProgress, 5000);
+    return () => window.clearInterval(timer);
+  }, [examId, studentNdid, isSubmitted, matrixDuration, fullDuration]);
 
   // Giám sát hành vi người dùng trên màn hình (Telemetry)
   useEffect(() => {
@@ -492,6 +590,9 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
       };
       setSessionProctoringLogs((prev) => [...prev, item].slice(-150));
       onExamLog?.('proctoring', item);
+      if (examId && studentNdid) {
+        appendRealtimeProctoringLog(examId, studentNdid, item as any).catch(() => {});
+      }
     };
 
     const handleWindowBlur = () => {
@@ -566,9 +667,6 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
       (window as any).eduAIExamModeGate = false;
     }
 
-    if (typeof (window as any).EduAI_Assistant?.updateVisibility === 'function') {
-      (window as any).EduAI_Assistant.updateVisibility();
-    }
     if (typeof (window as any).LCAI_Assistant?.updateVisibility === 'function') {
       (window as any).LCAI_Assistant.updateVisibility();
     }
@@ -576,8 +674,8 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
     return () => {
       (window as any).eduAIShowOverride = undefined;
       (window as any).eduAIExamModeGate = false;
-      if (typeof (window as any).EduAI_Assistant?.updateVisibility === 'function') {
-        (window as any).EduAI_Assistant.updateVisibility();
+      if (typeof (window as any).LCAI_Assistant?.updateVisibility === 'function') {
+        (window as any).LCAI_Assistant.updateVisibility();
       }
     };
   }, [runnerMode, isSubmitted]);
@@ -850,6 +948,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
   const countAnswered = activeQuestions.filter((_, i) => isQuestionAnswered(i)).length;
   const countUnanswered = activeQuestions.length - countAnswered;
   const countFlagged = flagged.filter(Boolean).length;
+  const isAllAnswered = activeQuestions.length > 0 && countAnswered === activeQuestions.length;
 
   const currentQ = activeQuestions[currentIndex];
   const currentPassage = currentQ?.passageId
@@ -862,7 +961,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
     : [];
 
   const renderSingleQuestion = (q: Question, qIdx: number) => {
-    const canShowAnswer = (isSubmitted && effectiveAllowReview) || (runnerMode === 'practice' && checkedPractice[qIdx]);
+    const canShowAnswer = isInspectionMode || (isSubmitted && effectiveAllowReview) || (runnerMode === 'practice' && checkedPractice[qIdx]);
     return (
       <div
         key={qIdx}
@@ -1863,39 +1962,22 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
                     promptText += `Nhờ LCAI hướng dẫn phương pháp giải, phân tích vì sao đáp án đúng và giúp em củng cố kiến thức nhé!`;
 
                     const doAsk = () => {
-                      if (typeof (window as any).eduAI_ask === 'function') {
-                        (window as any).eduAI_ask(promptText);
-                      } else if (typeof (window as any).EduAI_Assistant?.toggle === 'function') {
-                        (window as any).EduAI_Assistant.toggle();
-                        const inp = document.getElementById('ai-input') as HTMLInputElement;
-                        if (inp) {
-                          inp.value = promptText;
-                          (window as any).EduAI_Assistant.send?.();
-                        }
-                      } else if (typeof (window as any).LCAI_Assistant?.toggle === 'function') {
+                      if (typeof (window as any).LCAI_Assistant?.toggle === 'function') {
                         (window as any).LCAI_Assistant.toggle();
                         const inp = (document.getElementById('ai-input') || document.getElementById('nd-ai-input')) as HTMLInputElement;
                         if (inp) {
                           inp.value = promptText;
                           (window as any).LCAI_Assistant.send?.();
                         }
+                      } else if (typeof (window as any).eduAI_ask === 'function') {
+                        (window as any).eduAI_ask(promptText);
+                      } else {
+                        window.dispatchEvent(new CustomEvent('lcai-open-assistant', { detail: { prompt: promptText } }));
+                        if (onToast) onToast('Đã gửi câu hỏi sang Trợ lý LCAI!', true);
                       }
                     };
 
-                    if (typeof (window as any).eduAI_ask === 'function') {
-                      doAsk();
-                    } else {
-                      // Dynamically ensure script is loaded
-                      let s = document.querySelector('script[src*="edu_ai.js"]') as HTMLScriptElement;
-                      if (!s) {
-                        s = document.createElement('script');
-                        s.src = '/assets/js/edu_ai.js';
-                        s.defer = true;
-                        document.head.appendChild(s);
-                      }
-                      if (onToast) onToast('Đang kết nối trợ lý học tập LCAI...', false);
-                      setTimeout(doAsk, 400);
-                    }
+                    doAsk();
                   }}
                   className="px-3 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-extrabold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                   title="Gửi câu hỏi và kết quả làm bài sang LCAI để được hướng dẫn giải chi tiết"
@@ -1947,7 +2029,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
   }
 
   return (
-    <div className="space-y-4 animate-in fade-in pb-16">
+    <div className={`space-y-4 animate-in fade-in ${!isSubmitted ? 'pb-32 md:pb-28' : 'pb-16'}`}>
       {/* Top Banner */}
       <div className="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -1955,6 +2037,11 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
             <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-black uppercase">
               {isStudentMode ? 'Phòng thi trực tuyến' : 'Chế độ thử làm đề'}
             </span>
+            {currentVariantCode && (
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-black uppercase tracking-wider">
+                MÃ ĐỀ: {currentVariantCode}
+              </span>
+            )}
             {subject && <span className="text-xs font-bold text-slate-500">• {subject}</span>}
             {grade && <span className="text-xs font-bold text-slate-500">• {grade}</span>}
             {examType && <span className="text-xs font-bold text-slate-500">• {examType}</span>}
@@ -1990,6 +2077,34 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
 
         {/* Mode Indicators (Khóa chuyển chế độ giữa chừng) */}
         <div className="flex items-center gap-3 flex-wrap">
+          {/* Switcher giữa Đề tệp + Phiếu và Soạn tương tác nếu có chế độ both */}
+          {examDisplayMode === 'both' && isFileExam && (
+            <div className="flex items-center bg-slate-100 p-0.5 rounded-2xl border border-slate-200 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setActiveExamViewMode('file_sheet')}
+                className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
+                  activeExamViewMode === 'file_sheet'
+                    ? 'bg-white text-blue-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                📄 Đề tệp + Phiếu
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveExamViewMode('interactive')}
+                className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
+                  activeExamViewMode === 'interactive'
+                    ? 'bg-white text-blue-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                📝 Câu hỏi tương tác
+              </button>
+            </div>
+          )}
+
           <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-2xl text-xs font-bold">
             <span
               className={`px-3 py-1.5 rounded-xl ${
@@ -2050,6 +2165,20 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
             </div>
           )}
 
+          {linkedLessonId && (
+            <a
+              href={`/learn/${encodeURIComponent(linkedLessonId)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-extrabold text-xs rounded-xl border border-emerald-200 shadow-xs transition-all cursor-pointer"
+              title={`Xem bài học lý thuyết liên kết: ${linkedLessonTitle || linkedLessonId}`}
+            >
+              <GraduationCap className="w-4 h-4 text-emerald-600" />
+              <span>Xem bài học</span>
+              <ExternalLink className="w-3 h-3 text-emerald-500" />
+            </a>
+          )}
+
           {onBack && (
             <button
               type="button"
@@ -2094,7 +2223,19 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+          <div className="flex items-center gap-2 self-end sm:self-center shrink-0 flex-wrap">
+            {linkedLessonId && (
+              <a
+                href={`/learn/${encodeURIComponent(linkedLessonId)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                title={`Ôn tập bài học lý thuyết liên kết: ${linkedLessonTitle || linkedLessonId}`}
+              >
+                <GraduationCap className="w-3.5 h-3.5 text-white" />
+                <span>Xem bài học</span>
+              </a>
+            )}
             <button
               type="button"
               onClick={() => setShowResultModal(true)}
@@ -2119,6 +2260,546 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
         <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 text-slate-400 space-y-3">
           <Layers className="w-10 h-10 mx-auto text-slate-300" />
           <p className="font-extrabold text-sm text-slate-700">Đề thi chưa có câu hỏi nào.</p>
+        </div>
+      ) : activeExamViewMode === 'file_sheet' && isFileExam ? (
+        /* GIAO DIỆN ĐẶC QUYỀN: ĐỀ THI DẠNG TỆP (WORD/PDF/ẢNH) + PHIẾU TRẢ LỜI CỐ ĐỊNH TRANG, CUỘN NỘI BỘ THÀNH PHẦN */
+        <div className="flex flex-col gap-3">
+          {/* Thanh chuyển Tab trên Mobile */}
+          <div className="flex md:hidden items-center p-1 bg-slate-100 rounded-2xl border border-slate-200 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setMobileActiveTab('document')}
+              className={`flex-1 py-2 rounded-xl text-center transition-all cursor-pointer ${
+                mobileActiveTab === 'document' ? 'bg-white text-blue-600 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              📄 Đề thi ({activeDocumentType?.toUpperCase()})
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileActiveTab('sheet')}
+              className={`flex-1 py-2 rounded-xl text-center transition-all cursor-pointer ${
+                mobileActiveTab === 'sheet' ? 'bg-white text-blue-600 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              📝 Phiếu trả lời ({userAnswers.filter((a) => a !== null && a !== undefined).length}/{activeQuestions.length})
+            </button>
+          </div>
+
+          {/* Khung chia 2 cột Split View: Trái là File Đề, Phải là Phiếu Trả Lời */}
+          <div className="h-[calc(100vh-175px)] min-h-[580px] flex flex-col md:flex-row gap-4 overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm">
+            {/* Cột Trái: Trình đọc File đề thi (DOCX / PDF / Ảnh) cuộn nội bộ */}
+            <div
+              className={`flex-1 min-h-0 h-full overflow-hidden flex flex-col ${
+                mobileActiveTab === 'sheet' ? 'hidden md:flex' : 'flex'
+              }`}
+            >
+              <DocumentViewer
+                fileUrl={activeDocumentUrl}
+                fileName={activeDocumentName}
+                fileType={activeDocumentType as any}
+                allowDownload={attachedDocument?.allowDownload}
+                className="w-full h-full border-none rounded-none"
+              />
+            </div>
+
+            {/* Cột Phải: Phiếu Trả Lời (Answer Sheet / Bubble Sheet) cuộn nội bộ */}
+            <div
+              className={`w-full md:w-[420px] lg:w-[460px] shrink-0 h-full min-h-0 flex flex-col overflow-hidden bg-slate-50/70 border-t md:border-t-0 md:border-l border-slate-200 ${
+                mobileActiveTab === 'document' ? 'hidden md:flex' : 'flex'
+              }`}
+            >
+              {/* Header Phiếu Trả Lời */}
+              <div className="p-4 bg-white border-b border-slate-200/80 shrink-0">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-extrabold text-sm text-slate-900">Phiếu Trả Lời</span>
+                    {currentVariantCode && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-200">
+                        Mã {currentVariantCode}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-xs font-bold text-slate-500">
+                    Đã làm: <strong className="text-blue-600">{userAnswers.filter((a) => a !== null && a !== undefined).length}</strong> / {activeQuestions.length} câu
+                  </span>
+                </div>
+
+                {/* Thanh Progress Bar */}
+                <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-blue-600 transition-all duration-300 rounded-full"
+                    style={{
+                      width: `${(userAnswers.filter((a) => a !== null && a !== undefined).length / (activeQuestions.length || 1)) * 100}%`,
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Danh sách câu hỏi cuộn nội bộ bên trong Phiếu trả lời */}
+              <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3">
+                {activeQuestions.map((q, qIdx) => {
+                  const isMultiple = q.type === 'multiple';
+                  const mQ = q as any;
+                  const userChoice = userAnswers[qIdx];
+                  const hasAnswered = userChoice !== null && userChoice !== undefined;
+                  const isFlagged = Boolean(flagged[qIdx]);
+
+                  const canShowAnswer =
+                    isInspectionMode ||
+                    (isSubmitted && effectiveAllowReview) ||
+                    (runnerMode === 'practice' && checkedPractice[qIdx]);
+
+                  const isCorrect = isMultiple
+                    ? userChoice === mQ.correct
+                    : false;
+
+                  return (
+                    <div
+                      key={qIdx}
+                      className={`p-3 bg-white rounded-2xl border transition-all shadow-2xs space-y-2.5 ${
+                        isFlagged
+                          ? 'border-amber-300 ring-2 ring-amber-400/20'
+                          : hasAnswered
+                          ? 'border-blue-200/90'
+                          : 'border-slate-200/80 hover:border-slate-300'
+                      }`}
+                    >
+                      {/* Hàng trên: Số câu + Nút cắm cờ + Nút kiểm tra (Luyện tập) */}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-7 h-7 rounded-xl bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center">
+                            {qIdx + 1}
+                          </span>
+                          <span className="text-xs font-bold text-slate-800">
+                            Câu {qIdx + 1}
+                          </span>
+                          {q.points !== undefined && (
+                            <span className="text-[10px] font-semibold text-slate-400">
+                              ({q.points}đ)
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          {/* Nút Cắm cờ */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFlagged((prev) => {
+                                const next = [...prev];
+                                next[qIdx] = !next[qIdx];
+                                return next;
+                              });
+                            }}
+                            className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                              isFlagged
+                                ? 'bg-amber-100 text-amber-700'
+                                : 'text-slate-400 hover:text-amber-600 hover:bg-slate-100'
+                            }`}
+                            title={isFlagged ? 'Bỏ cắm cờ' : 'Cắm cờ xem lại'}
+                          >
+                            <Flag className="w-3.5 h-3.5" />
+                          </button>
+
+                          {/* Nút Kiểm tra (Chỉ ở chế độ Luyện tập) */}
+                          {runnerMode === 'practice' && !isSubmitted && hasAnswered && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCheckedPractice((prev) => {
+                                  const next = [...prev];
+                                  next[qIdx] = true;
+                                  return next;
+                                });
+                              }}
+                              className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-all cursor-pointer ${
+                                checkedPractice[qIdx]
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+                              }`}
+                            >
+                              {checkedPractice[qIdx] ? 'Đã kiểm tra' : 'Kiểm tra'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Các lựa chọn làm bài trên phiếu trả lời (Hỗ trợ tất cả các dạng) */}
+                      {isMultiple ? (
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          {['A', 'B', 'C', 'D'].map((letter, optIdx) => {
+                            const isSelected = userChoice === optIdx;
+                            const isCorrectOpt = mQ.correct === optIdx;
+
+                            let btnStyle = 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100';
+
+                            if (canShowAnswer) {
+                              if (isCorrectOpt) {
+                                btnStyle = 'bg-emerald-600 text-white border-emerald-600 font-black shadow-xs ring-2 ring-emerald-400/30';
+                              } else if (isSelected && !isCorrectOpt) {
+                                btnStyle = 'bg-rose-600 text-white border-rose-600 font-black shadow-xs ring-2 ring-rose-400/30';
+                              } else {
+                                btnStyle = 'bg-slate-100 text-slate-400 border-slate-200 opacity-60';
+                              }
+                            } else if (isSelected) {
+                              btnStyle = 'bg-blue-600 text-white border-blue-600 font-black shadow-xs ring-2 ring-blue-400/30 scale-102';
+                            }
+
+                            return (
+                              <button
+                                key={letter}
+                                type="button"
+                                disabled={isSubmitted}
+                                onClick={() => {
+                                  setUserAnswers((prev) => {
+                                    const next = [...prev];
+                                    next[qIdx] = optIdx;
+                                    return next;
+                                  });
+                                  if (onExamLog) {
+                                    onExamLog('answer', { questionIndex: qIdx, answer: optIdx });
+                                  }
+                                }}
+                                className={`flex-1 py-2 rounded-xl text-xs font-black border transition-all cursor-pointer text-center ${btnStyle}`}
+                              >
+                                {letter}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : q.type === 'truefalse' ? (
+                        /* ĐÚNG / SAI 4 Ý a, b, c, d CHUẨN GDPT 2018 */
+                        <div className="space-y-1.5 pt-1">
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {['a', 'b', 'c', 'd'].map((sub, sIdx) => {
+                              const curAns = Array.isArray(userChoice) ? userChoice[sIdx] : undefined;
+                              const correctAnswers = (q as any).correctAnswers || [];
+                              const isTrueCorrect = correctAnswers[sIdx] === true;
+                              const isFalseCorrect = correctAnswers[sIdx] === false;
+
+                              let trueBtnStyle = 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100';
+                              let falseBtnStyle = 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100';
+
+                              if (canShowAnswer) {
+                                if (isTrueCorrect) {
+                                  trueBtnStyle = 'bg-emerald-600 text-white border-emerald-600 font-black shadow-xs';
+                                } else if (curAns === true && !isTrueCorrect) {
+                                  trueBtnStyle = 'bg-rose-600 text-white border-rose-600 font-black shadow-xs';
+                                }
+                                if (isFalseCorrect) {
+                                  falseBtnStyle = 'bg-emerald-600 text-white border-emerald-600 font-black shadow-xs';
+                                } else if (curAns === false && !isFalseCorrect) {
+                                  falseBtnStyle = 'bg-rose-600 text-white border-rose-600 font-black shadow-xs';
+                                }
+                              } else {
+                                if (curAns === true) {
+                                  trueBtnStyle = 'bg-purple-600 text-white border-purple-600 font-black shadow-xs ring-2 ring-purple-400/30';
+                                }
+                                if (curAns === false) {
+                                  falseBtnStyle = 'bg-rose-600 text-white border-rose-600 font-black shadow-xs ring-2 ring-rose-400/30';
+                                }
+                              }
+
+                              return (
+                                <div key={sIdx} className="flex items-center justify-between p-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                                  <span className="font-mono font-bold text-slate-700 pl-1">{sub})</span>
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={isSubmitted}
+                                      onClick={() => {
+                                        setUserAnswers((prev) => {
+                                          const next = [...prev];
+                                          const currentArr = Array.isArray(next[qIdx]) ? [...next[qIdx]] : [null, null, null, null];
+                                          currentArr[sIdx] = true;
+                                          next[qIdx] = currentArr;
+                                          return next;
+                                        });
+                                        if (onExamLog) {
+                                          onExamLog('answer', { questionIndex: qIdx, subIndex: sIdx, answer: true });
+                                        }
+                                      }}
+                                      className={`px-2 py-1 rounded-lg text-[11px] font-black border transition-all cursor-pointer ${trueBtnStyle}`}
+                                    >
+                                      Đúng
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isSubmitted}
+                                      onClick={() => {
+                                        setUserAnswers((prev) => {
+                                          const next = [...prev];
+                                          const currentArr = Array.isArray(next[qIdx]) ? [...next[qIdx]] : [null, null, null, null];
+                                          currentArr[sIdx] = false;
+                                          next[qIdx] = currentArr;
+                                          return next;
+                                        });
+                                        if (onExamLog) {
+                                          onExamLog('answer', { questionIndex: qIdx, subIndex: sIdx, answer: false });
+                                        }
+                                      }}
+                                      className={`px-2 py-1 rounded-lg text-[11px] font-black border transition-all cursor-pointer ${falseBtnStyle}`}
+                                    >
+                                      Sai
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : q.type === 'short' ? (
+                        /* ĐIỀN SỐ / TRẢ LỜI NGẮN */
+                        <div className="space-y-1.5 pt-1">
+                          <input
+                            type="text"
+                            disabled={isSubmitted}
+                            value={userAnswers[qIdx] || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setUserAnswers((prev) => {
+                                const next = [...prev];
+                                next[qIdx] = val;
+                                return next;
+                              });
+                            }}
+                            placeholder="Nhập số kết quả (Ví dụ: 3.14, -5, 1/2)..."
+                            className="w-full px-3 py-1.5 bg-white border border-emerald-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
+                          />
+                        </div>
+                      ) : q.type === 'multiselect' ? (
+                        /* NHIỀU ĐÁP ÁN ĐÚNG */
+                        <div className="space-y-1.5 pt-1">
+                          <div className="flex items-center gap-2">
+                            {['A', 'B', 'C', 'D'].map((letter, optIdx) => {
+                              const curArr = Array.isArray(userChoice) ? userChoice : [];
+                              const isSelected = curArr.includes(optIdx);
+                              const correctList = Array.isArray((q as any).correct) ? (q as any).correct : [];
+                              const isCorrectOpt = correctList.includes(optIdx);
+
+                              let btnStyle = 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100';
+                              if (canShowAnswer) {
+                                if (isCorrectOpt) {
+                                  btnStyle = 'bg-emerald-600 text-white border-emerald-600 font-black shadow-xs ring-2 ring-emerald-400/30';
+                                } else if (isSelected && !isCorrectOpt) {
+                                  btnStyle = 'bg-rose-600 text-white border-rose-600 font-black shadow-xs ring-2 ring-rose-400/30';
+                                }
+                              } else if (isSelected) {
+                                btnStyle = 'bg-indigo-600 text-white border-indigo-600 font-black shadow-xs ring-2 ring-indigo-400/30';
+                              }
+
+                              return (
+                                <button
+                                  key={letter}
+                                  type="button"
+                                  disabled={isSubmitted}
+                                  onClick={() => {
+                                    setUserAnswers((prev) => {
+                                      const next = [...prev];
+                                      const list = Array.isArray(next[qIdx]) ? [...next[qIdx]] : [];
+                                      const pos = list.indexOf(optIdx);
+                                      if (pos > -1) list.splice(pos, 1);
+                                      else list.push(optIdx);
+                                      list.sort((a, b) => a - b);
+                                      next[qIdx] = list;
+                                      return next;
+                                    });
+                                  }}
+                                  className={`flex-1 py-1.5 rounded-xl text-xs font-black border transition-all cursor-pointer text-center ${btnStyle}`}
+                                >
+                                  {letter}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : q.type === 'essay' ? (
+                        /* TỰ LUẬN */
+                        <div className="space-y-1.5 pt-1">
+                          <textarea
+                            rows={3}
+                            disabled={isSubmitted}
+                            value={userAnswers[qIdx] || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setUserAnswers((prev) => {
+                                const next = [...prev];
+                                next[qIdx] = val;
+                                return next;
+                              });
+                            }}
+                            placeholder="Nhập bài làm tự luận hoặc lời giải của em tại đây..."
+                            className="w-full p-2.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+                      ) : q.type === 'matching' ? (
+                        /* NỐI CẶP */
+                        <div className="space-y-1.5 pt-1">
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {((q as any).pairs || []).map((p: any, pIdx: number) => {
+                              const chosen = userChoice?.[p.id] || '';
+                              return (
+                                <div key={p.id || pIdx} className="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-200 text-xs">
+                                  <span className="font-bold text-slate-700 pl-1">{p.left || pIdx + 1} ➔</span>
+                                  <input
+                                    type="text"
+                                    disabled={isSubmitted}
+                                    value={chosen}
+                                    onChange={(e) => {
+                                      const val = e.target.value.toUpperCase();
+                                      setUserAnswers((prev) => {
+                                        const next = [...prev];
+                                        const curObj = typeof next[qIdx] === 'object' && next[qIdx] !== null ? { ...next[qIdx] } : {};
+                                        curObj[p.id] = val;
+                                        next[qIdx] = curObj;
+                                        return next;
+                                      });
+                                    }}
+                                    placeholder="Chọn..."
+                                    className="w-full px-2 py-0.5 text-xs font-bold text-center bg-white border border-orange-200 rounded-lg focus:outline-none"
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : q.type === 'cloze' ? (
+                        /* ĐIỀN KHUYẾT */
+                        <div className="space-y-1.5 pt-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {((q as any).blanks || []).map((b: any, bIdx: number) => {
+                              const textVal = userChoice?.[b.id] || '';
+                              return (
+                                <div key={b.id || bIdx} className="flex items-center gap-1 bg-slate-50 p-1.5 rounded-xl border border-slate-200 text-xs flex-1 min-w-[110px]">
+                                  <span className="font-bold text-teal-700">[{b.id || bIdx + 1}]:</span>
+                                  <input
+                                    type="text"
+                                    disabled={isSubmitted}
+                                    value={textVal}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setUserAnswers((prev) => {
+                                        const next = [...prev];
+                                        const curObj = typeof next[qIdx] === 'object' && next[qIdx] !== null ? { ...next[qIdx] } : {};
+                                        curObj[b.id] = val;
+                                        next[qIdx] = curObj;
+                                        return next;
+                                      });
+                                    }}
+                                    placeholder="Từ điền..."
+                                    className="w-full px-2 py-0.5 text-xs font-bold bg-white border border-teal-200 rounded-lg focus:outline-none"
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-[11px] text-slate-500 italic py-1">
+                          Dạng câu: <strong className="text-slate-700">{q.type}</strong>
+                        </div>
+                      )}
+
+                      {/* Hiển thị Đáp án đúng & Lời giải chi tiết khi được phép */}
+                      {canShowAnswer && (() => {
+                        let isAnswerCorrect = false;
+                        let answerSummary = '';
+
+                        if (q.type === 'multiple') {
+                          isAnswerCorrect = userChoice === mQ.correct;
+                          answerSummary = `Đáp án đúng: ${['A', 'B', 'C', 'D'][mQ.correct] || mQ.correct}`;
+                        } else if (q.type === 'truefalse') {
+                          const cAns = (q as any).correctAnswers || [];
+                          isAnswerCorrect = Array.isArray(userChoice) && cAns.every((ans: boolean, i: number) => userChoice[i] === ans);
+                          answerSummary = `Đáp án: ${['a', 'b', 'c', 'd'].map((k, i) => `${k}: ${cAns[i] ? 'Đ' : 'S'}`).join(' • ')}`;
+                        } else if (q.type === 'short') {
+                          const normUser = normalizeShortDecimalAnswer(String(userChoice || ''));
+                          const normKey = normalizeShortDecimalAnswer(String((q as any).correct || ''));
+                          isAnswerCorrect = Boolean(normUser && normKey && normUser === normKey);
+                          answerSummary = `Đáp án chuẩn: ${(q as any).correct || 'Chưa đặt'}`;
+                        } else if (q.type === 'multiselect') {
+                          const cList = Array.isArray((q as any).correct) ? [...(q as any).correct].sort() : [];
+                          const uList = Array.isArray(userChoice) ? [...userChoice].sort() : [];
+                          isAnswerCorrect = cList.length > 0 && cList.length === uList.length && cList.every((v, i) => v === uList[i]);
+                          answerSummary = `Đáp án đúng: ${cList.map((i: number) => ['A', 'B', 'C', 'D'][i] || i).join(', ')}`;
+                        } else if (q.type === 'essay') {
+                          isAnswerCorrect = true;
+                          answerSummary = `Barem / Hướng dẫn: ${(q as any).correct || 'Giáo viên chấm bài'}`;
+                        } else if (q.type === 'matching') {
+                          const pairs = (q as any).pairs || [];
+                          isAnswerCorrect = pairs.length > 0 && pairs.every((p: any) => userChoice?.[p.id] === p.right);
+                          answerSummary = `Đáp án: ${pairs.map((p: any) => `${p.left}➔${p.right}`).join(', ')}`;
+                        } else if (q.type === 'cloze') {
+                          const blanks = (q as any).blanks || [];
+                          isAnswerCorrect = blanks.length > 0 && blanks.every((b: any) => String(userChoice?.[b.id] || '').trim().toLowerCase() === String(b.correct || '').trim().toLowerCase());
+                          answerSummary = `Đáp án: ${blanks.map((b: any) => `[${b.id}]: ${b.correct}`).join(' • ')}`;
+                        } else {
+                          answerSummary = `Dạng câu: ${q.type}`;
+                        }
+
+                        return (
+                          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/90 text-xs space-y-1.5 animate-in fade-in duration-150">
+                            <div className="flex items-center justify-between flex-wrap gap-1">
+                              <span className="font-bold text-slate-700 flex items-center gap-1.5">
+                                {isAnswerCorrect ? (
+                                  <span className="text-emerald-600 flex items-center gap-1 font-extrabold">
+                                    <CheckCircle2 className="w-4 h-4" /> Đúng
+                                  </span>
+                                ) : (
+                                  <span className="text-rose-600 flex items-center gap-1 font-extrabold">
+                                    <XCircle className="w-4 h-4" /> Sai
+                                  </span>
+                                )}
+                              </span>
+                              <span className="font-extrabold text-blue-700">
+                                {answerSummary}
+                              </span>
+                            </div>
+
+                            {/* Lời giải chi tiết từ giáo viên */}
+                            {q.explanation && q.explanation.trim().length > 0 && (
+                              <div className="pt-2 border-t border-slate-200/80">
+                                <span className="font-extrabold text-indigo-900 block mb-1 text-[11px]">
+                                  💡 Lời giải chi tiết:
+                                </span>
+                                <div className="text-slate-800 leading-relaxed font-normal text-xs bg-white p-2.5 rounded-xl border border-slate-100">
+                                  <LatexRenderer text={q.explanation} />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Footer Phiếu Trả Lời: Nút Nộp Bài */}
+              <div className="p-3 bg-white border-t border-slate-200 shrink-0">
+                {!isSubmitted ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowSubmitConfirmModal(true)}
+                    className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <Send className="w-4 h-4" />
+                    <span>Nộp bài thi ngay</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowResultModal(true)}
+                    className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <Trophy className="w-4 h-4 text-amber-400" />
+                    <span>Xem lại bảng điểm</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-5 items-start">
@@ -2166,76 +2847,80 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
                   {passageQuestions.map(({ q, idx }) => renderSingleQuestion(q, idx))}
                 </div>
 
-                {/* Navigation for Passage Group */}
-                <div className="bg-white rounded-2xl p-4 border border-slate-200 flex items-center justify-between">
-                  <button
-                    type="button"
-                    disabled={passageQuestions[0].idx === 0}
-                    onClick={() => setCurrentIndex(Math.max(0, passageQuestions[0].idx - 1))}
-                    className="flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl disabled:opacity-40 transition-all cursor-pointer"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Phần trước</span>
-                  </button>
+                {/* Navigation for Passage Group (Khi đã nộp bài hiển thị inline) */}
+                {isSubmitted && (
+                  <div className="bg-white rounded-2xl p-4 border border-slate-200 flex items-center justify-between">
+                    <button
+                      type="button"
+                      disabled={passageQuestions[0].idx === 0}
+                      onClick={() => setCurrentIndex(Math.max(0, passageQuestions[0].idx - 1))}
+                      className="flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl disabled:opacity-40 transition-all cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Phần trước</span>
+                    </button>
 
-                  <span className="text-xs font-extrabold text-indigo-900">
-                    Chùm câu theo ngữ liệu ({passageQuestions[0].idx + 1} -{' '}
-                    {passageQuestions[passageQuestions.length - 1].idx + 1} / {activeQuestions.length})
-                  </span>
+                    <span className="text-xs font-extrabold text-indigo-900">
+                      Chùm câu theo ngữ liệu ({passageQuestions[0].idx + 1} -{' '}
+                      {passageQuestions[passageQuestions.length - 1].idx + 1} / {activeQuestions.length})
+                    </span>
 
-                  <button
-                    type="button"
-                    disabled={
-                      passageQuestions[passageQuestions.length - 1].idx === activeQuestions.length - 1
-                    }
-                    onClick={() =>
-                      setCurrentIndex(
-                        Math.min(
-                          activeQuestions.length - 1,
-                          passageQuestions[passageQuestions.length - 1].idx + 1
+                    <button
+                      type="button"
+                      disabled={
+                        passageQuestions[passageQuestions.length - 1].idx === activeQuestions.length - 1
+                      }
+                      onClick={() =>
+                        setCurrentIndex(
+                          Math.min(
+                            activeQuestions.length - 1,
+                            passageQuestions[passageQuestions.length - 1].idx + 1
+                          )
                         )
-                      )
-                    }
-                    className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl disabled:opacity-40 transition-all cursor-pointer"
-                  >
-                    <span>Phần kế tiếp</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                      }
+                      className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl disabled:opacity-40 transition-all cursor-pointer"
+                    >
+                      <span>Phần kế tiếp</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               currentQ && (
                 <div className="space-y-4">
                   {renderSingleQuestion(currentQ, currentIndex)}
 
-                  {/* Single Question Navigation */}
-                  <div className="bg-white rounded-2xl p-4 border border-slate-200 flex items-center justify-between">
-                    <button
-                      type="button"
-                      disabled={currentIndex === 0}
-                      onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
-                      className="flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl disabled:opacity-40 transition-all cursor-pointer"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>Câu trước</span>
-                    </button>
+                  {/* Single Question Navigation (Khi đã nộp bài hiển thị inline) */}
+                  {isSubmitted && (
+                    <div className="bg-white rounded-2xl p-4 border border-slate-200 flex items-center justify-between">
+                      <button
+                        type="button"
+                        disabled={currentIndex === 0}
+                        onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
+                        className="flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl disabled:opacity-40 transition-all cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>Câu trước</span>
+                      </button>
 
-                    <span className="text-xs font-bold text-slate-400">
-                      {currentIndex + 1} / {activeQuestions.length}
-                    </span>
+                      <span className="text-xs font-bold text-slate-400">
+                        {currentIndex + 1} / {activeQuestions.length}
+                      </span>
 
-                    <button
-                      type="button"
-                      disabled={currentIndex === activeQuestions.length - 1}
-                      onClick={() =>
-                        setCurrentIndex((prev) => Math.min(activeQuestions.length - 1, prev + 1))
-                      }
-                      className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl disabled:opacity-40 transition-all cursor-pointer"
-                    >
-                      <span>Câu kế tiếp</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        disabled={currentIndex === activeQuestions.length - 1}
+                        onClick={() =>
+                          setCurrentIndex((prev) => Math.min(activeQuestions.length - 1, prev + 1))
+                        }
+                        className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl disabled:opacity-40 transition-all cursor-pointer"
+                      >
+                        <span>Câu kế tiếp</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               )
             )}
@@ -2558,6 +3243,8 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
           config={proctoring}
           runnerMode={runnerMode}
           isSubmitted={isSubmitted}
+          examId={examId}
+          studentNdid={studentNdid}
           onViolationLog={(item) => {
             setSessionProctoringLogs((prev) => [...prev, item].slice(-100));
           }}
@@ -2571,18 +3258,193 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
         />
       )}
 
-      {/* Keyboard shortcuts hint bar */}
-      {!isSubmitted && (
-        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 hidden md:flex items-center gap-2 bg-black/60 backdrop-blur-sm text-white text-[10px] font-mono px-3 py-1.5 rounded-full pointer-events-none select-none">
-          <span className="opacity-70">[←→]</span><span>Di chuyển</span>
-          <span className="opacity-40 mx-0.5">·</span>
-          <span className="opacity-70">[↵]</span><span>Câu kế</span>
-          <span className="opacity-40 mx-0.5">·</span>
-          <span className="opacity-70">[1-4]</span><span>Chọn A-D</span>
-          <span className="opacity-40 mx-0.5">·</span>
-          <span className="opacity-70">[F]</span><span>Đánh dấu</span>
-          <span className="opacity-40 mx-0.5">·</span>
-          <span className="opacity-70">[Ctrl+↵]</span><span>Nộp bài</span>
+      {/* Floating Island Action & Navigation Bar at bottom */}
+      {!isSubmitted && activeQuestions.length > 0 && (
+        <div className="fixed bottom-3 inset-x-0 z-40 flex flex-col items-center justify-center px-3 pointer-events-none">
+          <div className="pointer-events-auto flex flex-col items-center gap-1.5 max-w-full">
+            {/* The Island Toolbar */}
+            <div className="flex items-center gap-2 sm:gap-3 bg-white/95 backdrop-blur-md px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl sm:rounded-full border border-slate-200/90 shadow-xl shadow-slate-900/10">
+              {/* Prev button */}
+              <button
+                type="button"
+                disabled={currentPassage && passageQuestions.length > 0 ? passageQuestions[0].idx === 0 : currentIndex === 0}
+                onClick={() => {
+                  if (currentPassage && passageQuestions.length > 0) {
+                    setCurrentIndex(Math.max(0, passageQuestions[0].idx - 1));
+                  } else {
+                    setCurrentIndex((prev) => Math.max(0, prev - 1));
+                  }
+                }}
+                className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl sm:rounded-full disabled:opacity-40 transition-all cursor-pointer shrink-0"
+                title="Câu trước (←)"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Câu trước</span>
+              </button>
+
+              {/* Current Question Badge & Help Trigger */}
+              <div className="flex items-center gap-1.5 px-2">
+                <span className="text-xs font-black text-slate-800 whitespace-nowrap">
+                  {currentPassage && passageQuestions.length > 0 ? (
+                    <>
+                      Chùm {passageQuestions[0].idx + 1}-{passageQuestions[passageQuestions.length - 1].idx + 1}
+                      <span className="text-slate-400 font-semibold"> / {activeQuestions.length}</span>
+                    </>
+                  ) : (
+                    <>
+                      Câu {currentIndex + 1}
+                      <span className="text-slate-400 font-semibold"> / {activeQuestions.length}</span>
+                    </>
+                  )}
+                </span>
+
+                {/* Question Mark (?) Button */}
+                <button
+                  type="button"
+                  onClick={() => setShowHelpModal(true)}
+                  className="w-6 h-6 rounded-full bg-slate-100 hover:bg-blue-50 text-slate-500 hover:text-blue-600 flex items-center justify-center font-black text-xs transition-colors cursor-pointer shrink-0 border border-slate-200/80"
+                  title="Hướng dẫn làm bài & phím tắt"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {/* Action Button: Kiểm tra / Nộp bài */}
+              {isAllAnswered ? (
+                <button
+                  type="button"
+                  onClick={() => setShowSubmitConfirmModal(true)}
+                  className="flex items-center gap-1.5 px-4 sm:px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl sm:rounded-full shadow-md shadow-emerald-600/25 transition-all cursor-pointer animate-pulse shrink-0"
+                  title="Đã làm hết bài! Bấm để nộp bài (Ctrl + Enter)"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Nộp bài</span>
+                </button>
+              ) : runnerMode === 'practice' ? (
+                !checkedPractice[currentIndex] ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckedPractice((prev) => {
+                        const next = [...prev];
+                        next[currentIndex] = true;
+                        return next;
+                      });
+                    }}
+                    className="flex items-center gap-1.5 px-3.5 sm:px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl sm:rounded-full shadow-xs transition-all cursor-pointer shrink-0"
+                    title="Kiểm tra kết quả câu này"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Kiểm tra</span>
+                  </button>
+                ) : (
+                  <span className="flex items-center gap-1 px-3 py-1.5 bg-emerald-100 text-emerald-800 font-extrabold text-xs rounded-xl sm:rounded-full shrink-0">
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Đã kiểm tra</span>
+                  </span>
+                )
+              ) : null}
+
+              {/* Next button */}
+              <button
+                type="button"
+                disabled={currentPassage && passageQuestions.length > 0 ? passageQuestions[passageQuestions.length - 1].idx === activeQuestions.length - 1 : currentIndex === activeQuestions.length - 1}
+                onClick={() => {
+                  if (currentPassage && passageQuestions.length > 0) {
+                    setCurrentIndex(Math.min(activeQuestions.length - 1, passageQuestions[passageQuestions.length - 1].idx + 1));
+                  } else {
+                    setCurrentIndex((prev) => Math.min(activeQuestions.length - 1, prev + 1));
+                  }
+                }}
+                className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl sm:rounded-full disabled:opacity-40 transition-all cursor-pointer shrink-0"
+                title="Câu kế tiếp (→ hoặc Enter)"
+              >
+                <span className="hidden sm:inline">Câu tiếp</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Keyboard shortcuts hint bar directly underneath */}
+            <div className="hidden md:flex items-center gap-2 bg-slate-900/80 backdrop-blur-sm text-white text-[10px] font-mono px-3 py-1 rounded-full select-none shadow-sm">
+              <span className="opacity-70">[←→]</span><span>Di chuyển</span>
+              <span className="opacity-40 mx-0.5">·</span>
+              <span className="opacity-70">[↵]</span><span>Câu kế</span>
+              <span className="opacity-40 mx-0.5">·</span>
+              <span className="opacity-70">[1-4]</span><span>Chọn A-D</span>
+              <span className="opacity-40 mx-0.5">·</span>
+              <span className="opacity-70">[F]</span><span>Đánh dấu</span>
+              <span className="opacity-40 mx-0.5">·</span>
+              <span className="opacity-70">[Ctrl+↵]</span><span>Nộp bài</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Help Modal */}
+      {showHelpModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-slate-100 text-left animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+              <div className="flex items-center gap-2">
+                <HelpCircle className="w-5 h-5 text-blue-600" />
+                <h3 className="text-base font-black text-slate-900">Hướng dẫn làm bài</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHelpModal(false)}
+                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+              >
+                <span className="text-xl font-bold leading-none">&times;</span>
+              </button>
+            </div>
+
+            <div className="space-y-3.5 text-xs text-slate-600 leading-relaxed max-h-[60vh] overflow-y-auto pr-1">
+              <div className="p-3 bg-emerald-50/70 rounded-2xl border border-emerald-100">
+                <span className="font-black text-emerald-900 block mb-1">📖 Chế độ Luyện tập</span>
+                <p className="text-emerald-950">
+                  Bạn có thể nhấn nút <strong>Kiểm tra</strong> sau khi chọn phương án để xem đáp án đúng, đọc lời giải chi tiết và gợi ý từ trợ lý ảo.
+                </p>
+              </div>
+
+              <div className="p-3 bg-rose-50/70 rounded-2xl border border-rose-100">
+                <span className="font-black text-rose-900 block mb-1">⏱️ Chế độ Thi thử</span>
+                <p className="text-rose-950">
+                  Thời gian làm bài sẽ đếm ngược liên tục. Điểm số và lời giải chỉ hiển thị sau khi bạn bấm <strong>Nộp bài</strong> hoặc khi hết thời gian.
+                </p>
+              </div>
+
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
+                <span className="font-black text-slate-800 block mb-1">🚩 Tiện ích trong phòng thi</span>
+                <ul className="list-disc list-inside space-y-1">
+                  <li>Sử dụng bản đồ câu hỏi bên phải để di chuyển nhanh giữa các câu.</li>
+                  <li>Bấm <strong>Đặt cờ</strong> để lưu ý các câu chưa chắc chắn.</li>
+                  <li>Khi hoàn thành toàn bộ câu hỏi, nút <strong>Nộp bài</strong> sẽ tự động xuất hiện nổi bật trên thanh điều hướng.</li>
+                  <li>Hệ thống tự động lưu bài làm và tự động nộp bài khi hết giờ.</li>
+                </ul>
+              </div>
+
+              <div className="p-3 bg-indigo-50/70 rounded-2xl border border-indigo-100">
+                <span className="font-black text-indigo-900 block mb-1">⌨️ Thao tác bằng bàn phím</span>
+                <ul className="space-y-1 text-indigo-950">
+                  <li>• <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">←</kbd> / <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">→</kbd>: Chuyển câu trước / câu kế tiếp.</li>
+                  <li>• <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">Enter</kbd>: Chuyển nhanh sang câu kế tiếp.</li>
+                  <li>• <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">1</kbd>, <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">2</kbd>, <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">3</kbd>, <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">4</kbd>: Chọn nhanh đáp án A, B, C, D.</li>
+                  <li>• <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">F</kbd>: Đặt hoặc hủy cờ đánh dấu câu hỏi.</li>
+                  <li>• <kbd className="px-1.5 py-0.5 bg-white rounded border border-indigo-200 font-mono text-[10px] font-bold">Ctrl + Enter</kbd>: Mở nhanh hộp thoại nộp bài thi.</li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-slate-100 mt-4 text-right">
+              <button
+                type="button"
+                onClick={() => setShowHelpModal(false)}
+                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl cursor-pointer"
+              >
+                Đã hiểu
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

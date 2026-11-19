@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LC Edu | Trợ lý học tập</title>
+    <title>LC Edu | Trợ lý học tập LCAI</title>
     <link rel="icon" href="/assets/images/logo.svg" type="image/x-icon">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
@@ -16,7 +16,6 @@
     <script src="/assets/js/config.js"></script>
     <script src="/assets/js/api-service.js"></script>
     <script src="/assets/js/data_modal.js"></script>
-    <script src="/assets/js/version.js" defer></script>
     <script src="/font/font.js"></script>
     
     <style>
@@ -53,7 +52,7 @@
             max-width: 1000px;
             margin: 0 auto;
             width: 100%;
-            height: calc(100vh - 50px); /* Adjust for navbar height if any */
+            height: calc(100vh - 60px);
             background: white;
             box-shadow: 0 0 40px rgba(0,0,0,0.03);
             border-left: 1px solid #e2e8f0;
@@ -234,14 +233,14 @@
         <div id="chat-messages">
             <div id="welcome-view">
                 <div class="ai-avatar">✨</div>
-                <h1 class="text-3xl font-extrabold text-slate-900 mb-2">Xin chào! Tôi có thể giúp gì?</h1>
-                <p class="text-slate-500 font-medium mb-12 max-w-md">Tôi là EduAI, trợ lý thông minh giúp bạn học tập và trả lời mọi thắc mắc.</p>
+                <h1 class="text-3xl font-extrabold text-slate-900 mb-2">Xin chào! Tôi có thể giúp gì cho bạn?</h1>
+                <p class="text-slate-500 font-medium mb-10 max-w-md">Tôi là LCAI, trợ lý học tập thông minh của LC Edu, sẵn sàng giải đáp thắc mắc và hướng dẫn bài tập cho bạn.</p>
                 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-lg">
-                    <div class="suggestion-chip" onclick="useSuggest('Giải thích luật Newton cho mình với')">🍎 Giải thích luật Newton</div>
-                    <div class="suggestion-chip" onclick="useSuggest('Cách học thuộc lòng bảng tuần hoàn nhanh?')">🧪 Mẹo học Bảng tuần hoàn</div>
-                    <div class="suggestion-chip" onclick="useSuggest('Giải bài toán: Tìm x biết 2x + 5 = 15')">📐 Giải bài tập Toán</div>
-                    <div class="suggestion-chip" onclick="useSuggest('Viết một đoạn văn ngắn về tình bạn')">✍️ Viết đoạn văn nghị luận</div>
+                    <div class="suggestion-chip" onclick="useSuggest('Giải thích định luật vạn vật hấp dẫn của Newton')">🍎 Định luật Newton</div>
+                    <div class="suggestion-chip" onclick="useSuggest('Mẹo ghi nhớ các nguyên tố trong bảng tuần hoàn hóa học')">🧪 Bảng tuần hoàn hóa học</div>
+                    <div class="suggestion-chip" onclick="useSuggest('Giải bài toán: Tìm x biết 2x + 5 = 15')">📐 Giải bài tập Toán học</div>
+                    <div class="suggestion-chip" onclick="useSuggest('Gợi ý dàn ý bài văn nghị luận về tình bạn')">✍️ Dàn ý văn nghị luận</div>
                 </div>
             </div>
         </div>
@@ -249,14 +248,14 @@
         <!-- Input Area -->
         <div class="input-wrapper">
             <div class="input-box">
-                <input type="text" id="user-input" placeholder="Hỏi EduAI bất cứ điều gì..." autofocus onkeypress="if(event.key==='Enter') sendMessage()">
-                <div onclick="sendMessage()" class="send-btn">
+                <input type="text" id="user-input" placeholder="Hỏi trợ lý LCAI bất cứ câu hỏi hoặc bài tập nào..." autofocus onkeypress="if(event.key==='Enter') sendMessage()">
+                <div onclick="sendMessage()" class="send-btn" title="Gửi câu hỏi">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
                     </svg>
                 </div>
             </div>
-            <p class="text-center text-[10px] text-slate-400 mt-4 font-bold uppercase tracking-widest">Powered by Gemini AI Engine</p>
+            <p class="text-center text-[10px] text-slate-400 mt-4 font-bold uppercase tracking-widest">Powered by LC Edu & Gemini Engine</p>
         </div>
     </main>
 
@@ -348,7 +347,7 @@
                     ? 'Không chào hỏi, không dẫn nhập — trả lời thẳng vào câu hỏi.'
                     : 'Chào người dùng ngắn gọn một câu rồi trả lời ngay.';
 
-                const systemPrompt = `Bạn là EduAI — trợ lý học tập ngắn gọn, súc tích. ${greetInstruction} Trả lời tối đa 3-5 câu, mỗi câu là một ý độc lập. Hãy sử dụng định dạng Markdown (in đậm, in nghiêng) và công thức Toán/Lý/Hóa bằng LaTeX (sử dụng dấu đô-la: $...$ cho công thức nội dòng và $$...$$ cho công thức dạng khối).`;
+                const systemPrompt = `Bạn là LCAI — Trợ lý học tập thông minh của LC Edu. ${greetInstruction} Trả lời súc tích, ngắn gọn, chuẩn xác. Hãy sử dụng định dạng Markdown (in đậm, in nghiêng) và công thức Toán/Lý/Hóa bằng LaTeX (sử dụng dấu đô-la: $...$ cho công thức nội dòng và $$...$$ cho công thức dạng khối).`;
 
                 // Use the core eduspaceAI.call from data_modal.js
                 const response = await eduspaceAI.call({
@@ -364,11 +363,11 @@
                 const sentences = splitIntoSentences(response);
                 await sendBubbles(sentences);
             } catch (e) {
-                console.error('[EduAI] Error:', e.message);
+                console.error('[LCAI] Error:', e.message);
                 const isKeyErr = e.message && (e.message.includes('API Key') || e.message.includes('key') || e.message.includes('leaked') || e.message.includes('expired'));
                 const userMsg = isKeyErr
                     ? '⚠️ Tính năng AI đang tạm ngưng để bảo trì.'
-                    : '❌ Không thể kết nối EduAI. Vui lòng thử lại sau.';
+                    : '❌ Không thể kết nối LCAI. Vui lòng thử lại sau.';
                 loadingDiv.innerHTML = `<span class="text-red-500">${userMsg}</span>`;
             } finally {
                 _isSending = false;

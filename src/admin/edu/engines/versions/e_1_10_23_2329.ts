@@ -339,6 +339,12 @@ export const Engine_1_10_23_2329: IEngineAdapter = {
       fullDuration,
       examStructure: resolveExamStructure(raw),
       proctoring: raw.proctor || raw.proctoring,
+      attachedDocument: raw.attachedDocument || raw.quizData?.attachedDocument || null,
+      examDisplayMode: raw.examDisplayMode || raw.quizData?.examDisplayMode || (raw.attachedDocument || raw.quizData?.attachedDocument ? 'both' : 'interactive_only'),
+      examVariants: Array.isArray(raw.examVariants) ? raw.examVariants : Array.isArray(raw.quizData?.examVariants) ? raw.quizData.examVariants : [],
+      variantShuffleMode: raw.variantShuffleMode || raw.quizData?.variantShuffleMode || 'fixed_variants',
+      linkedLessonId: raw.linkedLessonId || raw.quizData?.linkedLessonId || null,
+      linkedLessonTitle: raw.linkedLessonTitle || raw.quizData?.linkedLessonTitle || null,
       passages,
       questions,
       eduspaceV3: true,
@@ -358,6 +364,12 @@ export const Engine_1_10_23_2329: IEngineAdapter = {
         fullDuration,
         examStructure: resolveExamStructure(raw),
         proctoring: raw.proctor || raw.proctoring,
+        attachedDocument: raw.attachedDocument || raw.quizData?.attachedDocument || null,
+        examDisplayMode: raw.examDisplayMode || raw.quizData?.examDisplayMode || (raw.attachedDocument || raw.quizData?.attachedDocument ? 'both' : 'interactive_only'),
+        examVariants: Array.isArray(raw.examVariants) ? raw.examVariants : Array.isArray(raw.quizData?.examVariants) ? raw.quizData.examVariants : [],
+        variantShuffleMode: raw.variantShuffleMode || raw.quizData?.variantShuffleMode || 'fixed_variants',
+        linkedLessonId: raw.linkedLessonId || raw.quizData?.linkedLessonId || null,
+        linkedLessonTitle: raw.linkedLessonTitle || raw.quizData?.linkedLessonTitle || null,
         passages,
         questions,
       },
@@ -592,6 +604,14 @@ export const Engine_1_10_23_2329: IEngineAdapter = {
     }
     if (exam.examStructure || qData.examStructure) payload.matrix = exam.examStructure || qData.examStructure;
     if (exam.proctoring || qData.proctoring) payload.proctor = exam.proctoring || qData.proctoring;
+    if (exam.attachedDocument || qData.attachedDocument) payload.attachedDocument = exam.attachedDocument || qData.attachedDocument;
+    if (exam.examDisplayMode || qData.examDisplayMode) payload.examDisplayMode = exam.examDisplayMode || qData.examDisplayMode;
+    if (Array.isArray(exam.examVariants || qData.examVariants) && (exam.examVariants || qData.examVariants).length > 0) {
+      payload.examVariants = exam.examVariants || qData.examVariants;
+    }
+    if (exam.variantShuffleMode || qData.variantShuffleMode) payload.variantShuffleMode = exam.variantShuffleMode || qData.variantShuffleMode;
+    if (exam.linkedLessonId || qData.linkedLessonId) payload.linkedLessonId = exam.linkedLessonId || qData.linkedLessonId;
+    if (exam.linkedLessonTitle || qData.linkedLessonTitle) payload.linkedLessonTitle = exam.linkedLessonTitle || qData.linkedLessonTitle;
     if (compactPassages.length > 0) payload.passages = compactPassages;
 
     payload.qs = compactQuestions;

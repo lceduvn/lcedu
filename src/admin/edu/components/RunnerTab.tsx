@@ -1,7 +1,17 @@
 ﻿import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Layers } from 'lucide-react';
 import { ExamReader } from './ExamReader';
-import { resolveExamStructure, type Question, type ExamStructure, type PassageContext, type ExamProctoringConfig } from '../types';
+import {
+  resolveExamStructure,
+  type Question,
+  type ExamStructure,
+  type PassageContext,
+  type ExamProctoringConfig,
+  type AttachedExamDocument,
+  type ExamDisplayMode,
+  type ExamVariant,
+  type VariantShuffleMode,
+} from '../types';
 
 interface RunnerTabProps {
   editorQuestions: Question[];
@@ -13,6 +23,12 @@ interface RunnerTabProps {
   editorStructure?: ExamStructure;
   passages?: PassageContext[];
   proctoring?: ExamProctoringConfig;
+  attachedDocument?: AttachedExamDocument | null;
+  examDisplayMode?: ExamDisplayMode;
+  examVariants?: ExamVariant[];
+  variantShuffleMode?: VariantShuffleMode;
+  linkedLessonId?: string;
+  linkedLessonTitle?: string;
   onToast: (msg: string, isError?: boolean) => void;
   onBackToEditor?: () => void;
 }
@@ -27,6 +43,12 @@ export const RunnerTab: React.FC<RunnerTabProps> = ({
   editorStructure,
   passages = [],
   proctoring,
+  attachedDocument,
+  examDisplayMode,
+  examVariants,
+  variantShuffleMode,
+  linkedLessonId,
+  linkedLessonTitle,
   onToast,
   onBackToEditor,
 }) => {
@@ -256,6 +278,12 @@ export const RunnerTab: React.FC<RunnerTabProps> = ({
       questions={editorQuestions}
       proctoring={proctoring}
       isStudentMode={false}
+      attachedDocument={attachedDocument || undefined}
+      examDisplayMode={examDisplayMode}
+      examVariants={examVariants}
+      variantShuffleMode={variantShuffleMode}
+      linkedLessonId={linkedLessonId}
+      linkedLessonTitle={linkedLessonTitle}
       initialSamplingMode={selectedSampling}
       initialRunnerMode={selectedMode}
       onBack={() => setStep('sampling-select')}

@@ -42,7 +42,7 @@ export default function RecoveryApp() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-[#f0f7ff] text-[#1e293b] font-['Nunito',sans-serif] relative overflow-hidden">
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-transparent text-[#1e293b] font-['Nunito',sans-serif] relative overflow-hidden">
       {/* Background Decorative Rings */}
       <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#bfdbfe]/30 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-24 -left-24 w-96 h-96 rounded-full bg-[#e0e7ff]/40 blur-3xl pointer-events-none" />

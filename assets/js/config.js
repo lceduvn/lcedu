@@ -72,23 +72,24 @@ async function getEduKeys() {
     // Trên GitHub Pages: bước 1 đã inject đủ key nên không cần đến đây.
     // Trên Firebase Hosting (deploy thủ công): env.json được tải lên nên vẫn hoạt động.
     const isLocalhost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-    if (isLocalhost) try {
-        const res = await fetch('/env.json', { cache: 'no-store' });
-        if (res.ok) {
-            const data = await res.json();
-            if (data.GEMINI_API_KEY) _cachedKeys.gemini = data.GEMINI_API_KEY;
-            if (data.FIREBASE_API_KEY) _cachedKeys.firebase = data.FIREBASE_API_KEY;
-            if (data.FIREBASE_AUTH_DOMAIN) _cachedKeys.fbAuthDomain = data.FIREBASE_AUTH_DOMAIN;
-            if (data.FIREBASE_DATABASE_URL) _cachedKeys.fbDatabaseURL = data.FIREBASE_DATABASE_URL;
-            if (data.FIREBASE_PROJECT_ID) _cachedKeys.fbProjectId = data.FIREBASE_PROJECT_ID;
-            if (data.FIREBASE_STORAGE_BUCKET) _cachedKeys.fbStorageBucket = data.FIREBASE_STORAGE_BUCKET;
-            if (data.FIREBASE_MESSAGING_SENDER_ID) _cachedKeys.fbMessagingSenderId = data.FIREBASE_MESSAGING_SENDER_ID;
-            if (data.FIREBASE_APP_ID) _cachedKeys.fbAppId = data.FIREBASE_APP_ID;
-            if (data.FIREBASE_MEASUREMENT_ID) _cachedKeys.fbMeasurementId = data.FIREBASE_MEASUREMENT_ID;
-            if (data.CLOUDFLARE_WORKER_URL) _cachedKeys.cloudflareWorkerUrl = data.CLOUDFLARE_WORKER_URL;
-            if (data.IMGBB_API_KEY) _cachedKeys.imgbbApiKey = data.IMGBB_API_KEY;
-        }
-    } catch (e) {}
+    if (isLocalhost) {
+        try {
+            const res = await fetch('/env.json', { cache: 'no-store' });
+            if (res.ok) {
+                const data = await res.json();
+                if (data.GEMINI_API_KEY) _cachedKeys.gemini = data.GEMINI_API_KEY;
+                if (data.FIREBASE_API_KEY) _cachedKeys.firebase = data.FIREBASE_API_KEY;
+                if (data.FIREBASE_AUTH_DOMAIN) _cachedKeys.fbAuthDomain = data.FIREBASE_AUTH_DOMAIN;
+                if (data.FIREBASE_DATABASE_URL) _cachedKeys.fbDatabaseURL = data.FIREBASE_DATABASE_URL;
+                if (data.FIREBASE_PROJECT_ID) _cachedKeys.fbProjectId = data.FIREBASE_PROJECT_ID;
+                if (data.FIREBASE_STORAGE_BUCKET) _cachedKeys.fbStorageBucket = data.FIREBASE_STORAGE_BUCKET;
+                if (data.FIREBASE_MESSAGING_SENDER_ID) _cachedKeys.fbMessagingSenderId = data.FIREBASE_MESSAGING_SENDER_ID;
+                if (data.FIREBASE_APP_ID) _cachedKeys.fbAppId = data.FIREBASE_APP_ID;
+                if (data.FIREBASE_MEASUREMENT_ID) _cachedKeys.fbMeasurementId = data.FIREBASE_MEASUREMENT_ID;
+                if (data.CLOUDFLARE_WORKER_URL) _cachedKeys.cloudflareWorkerUrl = data.CLOUDFLARE_WORKER_URL;
+                if (data.IMGBB_API_KEY) _cachedKeys.imgbbApiKey = data.IMGBB_API_KEY;
+            }
+        } catch (e) {}
     }
 
     // Fallback thêm: thử đọc .env nếu env.json không có (chỉ hoạt động ở localhost)

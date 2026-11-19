@@ -1141,7 +1141,7 @@ export const PhysicsLabApp: React.FC = () => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-54px)] bg-[#f0f7ff] text-[#1e293b] font-['Nunito',sans-serif] p-3 sm:p-5 flex flex-col gap-4">
+    <div className="min-h-[calc(100vh-54px)] bg-transparent text-[#1e293b] font-['Nunito',sans-serif] p-3 sm:p-5 flex flex-col gap-4">
       {/* --- BANNER HEADER ĐỒNG BỘ HỆ THỐNG --- */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_20px_rgba(37,99,235,0.06)] p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">

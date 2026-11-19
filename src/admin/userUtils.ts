@@ -106,14 +106,21 @@ export function deduplicateAndMergeUsers(rawList: { docId: string; data: any }[]
 
     const existing = usersByCodeId.get(canonicalKey);
 
-    // 1. CodeID tốt nhất (ưu tiên dạng 4 chữ số: 0000, 0001, 0005)
-    const bestCodeId = (
-      (/^\d{4}$/.test(candidateCodeId) ? candidateCodeId : null) ||
-      (/^\d{4}$/.test(existing?.codeId || '') ? existing!.codeId : null) ||
-      candidateCodeId ||
-      existing?.codeId ||
-      docId
-    );
+    // 1. CodeID tốt nhất (Ưu tiên CodeID nhỏ nhất/gốc nếu đều là 4 chữ số, e.g. 0001 trước 0013)
+    let bestCodeId = candidateCodeId || docId;
+    if (existing?.codeId) {
+      const isCandidate4 = /^\d{4}$/.test(candidateCodeId);
+      const isExisting4 = /^\d{4}$/.test(existing.codeId);
+      if (isCandidate4 && isExisting4) {
+        bestCodeId = parseInt(candidateCodeId, 10) <= parseInt(existing.codeId, 10) ? candidateCodeId : existing.codeId;
+      } else if (isExisting4) {
+        bestCodeId = existing.codeId;
+      } else if (isCandidate4) {
+        bestCodeId = candidateCodeId;
+      } else {
+        bestCodeId = existing.codeId || candidateCodeId || docId;
+      }
+    }
 
     // 2. Họ và tên hiển thị (Ưu tiên tên thật, bỏ chuỗi UID hoặc số codeId)
     let bestName = existing?.displayName || null;
@@ -125,13 +132,16 @@ export function deduplicateAndMergeUsers(rawList: { docId: string; data: any }[]
       bestName = rawName;
     }
 
-    // 3. NDID / LCID (Giữ RAW STRING theo quy tắc, ưu tiên NDID thực tế)
+    // 3. NDID / LCID (Giữ RAW STRING theo quy tắc, ưu tiên tài khoản gốc/cũ nếu có)
     let bestNdid = existing?.ndid || null;
     if (isJunkNdid(bestNdid) && !isJunkNdid(rawNdid)) {
       bestNdid = rawNdid;
     } else if (!bestNdid && rawNdid && !isJunkString(rawNdid)) {
       bestNdid = rawNdid;
-    } else if (!isJunkNdid(rawNdid) && rawNdid) {
+    } else if (existing?.ndid && bestCodeId === existing.codeId) {
+      // Giữ nguyên LCID của tài khoản có CodeID chuẩn hơn
+      bestNdid = existing.ndid;
+    } else if (!isJunkNdid(rawNdid) && rawNdid && bestCodeId === candidateCodeId) {
       bestNdid = rawNdid;
     }
 

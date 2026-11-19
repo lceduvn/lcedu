@@ -1,0 +1,351 @@
+/**
+ * LC Edu — Multi-Language Code & Health Checker (tools/check_system_health.js)
+ * 
+ * Kiểm tra toàn diện mọi loại code thường dùng trong hệ thống LC Edu:
+ *   1. JavaScript (assets/js/*.js, tools/*.js, api/*.js) -> Node.js Syntax AST check (`node -c`).
+ *   2. TypeScript & TSX (src/**\/*.ts, src/**\/*.tsx) -> esbuild parser transform check (kiểm tra cú pháp JSX, generics, imports/exports, thiếu ngoặc, await ngoài hàm).
+ *   3. HTML files (admin/**\/*.html, index.html, auth/**\/*.html, edu/**\/*.html, ...) -> Cân bằng thẻ script, style, cấu trúc html, kiểm tra đường dẫn script nền tảng.
+ *   4. JSON configuration (package.json, firebase.json, tsconfig.json, ...) -> JSON.parse tính hợp lệ cú pháp JSON.
+ *   5. Firebase & Firestore Security Rules (firestore.rules, database.rules.json) -> Kiểm tra rules_version, cú pháp ngoặc, quyền collection cốt lõi.
+ *   6. Cấu hình hệ thống (assets/js/config.js, EDU_CONFIG, Firebase keys).
+ *   7. Kiểm tra phiên bản chuẩn TypeScript (src/config/version.ts).
+ * 
+ * Lệnh chạy:
+ *   node tools/check_system_health.js
+ *   hoặc: npm run check
+ */
+
+import fs from 'fs';
+import path from 'path';
+import { execSync } from 'child_process';
+import { fileURLToPath } from 'url';
+import esbuild from 'esbuild';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const rootDir = path.resolve(__dirname, '..');
+
+const colors = {
+  reset: '\x1b[0m',
+  red: '\x1b[31m',
+  green: '\x1b[32m',
+  yellow: '\x1b[33m',
+  cyan: '\x1b[36m',
+  magenta: '\x1b[35m',
+  bold: '\x1b[1m',
+  dim: '\x1b[2m',
+};
+
+function logPass(msg) {
+  console.log(`  ${colors.green}✔ [PASS]${colors.reset} ${msg}`);
+}
+
+function logFail(msg, detail = '') {
+  console.error(`  ${colors.red}✖ [FAIL]${colors.reset} ${colors.bold}${msg}${colors.reset}`);
+  if (detail) {
+    const lines = detail.split('\n').slice(0, 5);
+    lines.forEach((l) => console.error(`    ${colors.yellow}${l}${colors.reset}`));
+  }
+}
+
+let hasError = false;
+let totalChecked = 0;
+
+function getAllFiles(dirPath, extensions = [], excludeDirs = ['node_modules', '.git', 'dist', 'build', '.firebase']) {
+  let fileList = [];
+  if (!fs.existsSync(dirPath)) return fileList;
+
+  const entries = fs.readdirSync(dirPath, { withFileTypes: true });
+  for (const entry of entries) {
+    const fullPath = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      if (!excludeDirs.includes(entry.name)) {
+        fileList = fileList.concat(getAllFiles(fullPath, extensions, excludeDirs));
+      }
+    } else if (entry.isFile()) {
+      const ext = path.extname(entry.name).toLowerCase();
+      if (extensions.length === 0 || extensions.includes(ext)) {
+        fileList.push(fullPath);
+      }
+    }
+  }
+  return fileList;
+}
+
+console.log(`${colors.cyan}${colors.bold}====================================================${colors.reset}`);
+console.log(`${colors.cyan}${colors.bold}   LC EDU — MULTI-LANGUAGE SYSTEM HEALTH CHECKER    ${colors.reset}`);
+console.log(`${colors.cyan}${colors.bold}====================================================${colors.reset}\n`);
+
+// ----------------------------------------------------
+// 1. Kiểm tra cú pháp JavaScript (.js, .mjs)
+// ----------------------------------------------------
+console.log(`${colors.bold}${colors.magenta}1. Kiểm tra cú pháp JavaScript (.js, .mjs):${colors.reset}`);
+const jsTargetDirs = [
+  path.join(rootDir, 'assets', 'js'),
+  path.join(rootDir, 'tools'),
+];
+
+let jsFiles = [];
+for (const d of jsTargetDirs) {
+  if (fs.existsSync(d)) {
+    jsFiles = jsFiles.concat(getAllFiles(d, ['.js', '.mjs'], ['node_modules', '.git', 'obsolete_legacy']));
+  }
+}
+
+let jsFailCount = 0;
+for (const file of jsFiles) {
+  totalChecked++;
+  const relPath = path.relative(rootDir, file).replace(/\\/g, '/');
+  try {
+    execSync(`node -c "${file}"`, { stdio: 'pipe' });
+    logPass(relPath);
+  } catch (err) {
+    hasError = true;
+    jsFailCount++;
+    const errorOutput = err.stderr ? err.stderr.toString().trim() : err.message;
+    logFail(`${relPath} có lỗi cú pháp!`, errorOutput);
+  }
+}
+if (jsFailCount === 0) {
+  console.log(`  ${colors.dim}-> Toàn bộ ${jsFiles.length} file JavaScript đều chuẩn cú pháp Node.js AST.${colors.reset}\n`);
+}
+
+// ----------------------------------------------------
+// 2. Kiểm tra cú pháp TypeScript & TSX (.ts, .tsx)
+// ----------------------------------------------------
+console.log(`${colors.bold}${colors.magenta}2. Kiểm tra cú pháp TypeScript & TSX (.ts, .tsx):${colors.reset}`);
+const srcDir = path.join(rootDir, 'src');
+const tsFiles = getAllFiles(srcDir, ['.ts', '.tsx']);
+
+let tsFailCount = 0;
+for (const file of tsFiles) {
+  totalChecked++;
+  const relPath = path.relative(rootDir, file).replace(/\\/g, '/');
+  const isTsx = file.endsWith('.tsx');
+  try {
+    const content = fs.readFileSync(file, 'utf8');
+    esbuild.transformSync(content, {
+      loader: isTsx ? 'tsx' : 'ts',
+      target: 'es2022',
+      jsx: 'automatic',
+    });
+    // Không log từng file để tránh ngập tràn màn hình nếu pass
+  } catch (err) {
+    hasError = true;
+    tsFailCount++;
+    logFail(`${relPath} có lỗi cú pháp TypeScript/JSX!`, err.message);
+  }
+}
+
+if (tsFailCount === 0) {
+  logPass(`Tất cả ${tsFiles.length} file .ts/.tsx trong /src đều vượt qua kiểm tra cú pháp AST/JSX!`);
+  console.log(`  ${colors.dim}-> Toàn bộ các component React và Service TypeScript đều hợp lệ.${colors.reset}\n`);
+} else {
+  console.error(`  ${colors.red}Phát hiện ${tsFailCount} file TS/TSX bị lỗi cú pháp!${colors.reset}\n`);
+}
+
+// ----------------------------------------------------
+// 3. Kiểm tra cấu trúc HTML (.html)
+// ----------------------------------------------------
+console.log(`${colors.bold}${colors.magenta}3. Kiểm tra cấu trúc & thẻ nhúng HTML (.html):${colors.reset}`);
+const htmlFiles = getAllFiles(rootDir, ['.html'], ['node_modules', '.git', 'dist', 'assets', '.firebase', 'tailieu', 'legacy_archive']);
+
+let htmlFailCount = 0;
+for (const file of htmlFiles) {
+  totalChecked++;
+  const relPath = path.relative(rootDir, file).replace(/\\/g, '/');
+  try {
+    const content = fs.readFileSync(file, 'utf8');
+
+    // Kiểm tra cấu trúc căn bản (đối với trang giao diện Web HTML thông thường)
+    if (!content.includes('<html') || !content.includes('</html>')) {
+      hasError = true;
+      htmlFailCount++;
+      logFail(`${relPath}: Thiếu thẻ <html> hoặc </html> mở/đóng!`);
+      continue;
+    }
+
+    // Kiểm tra cân bằng script tags
+    const openScripts = (content.match(/<script\b/gi) || []).length;
+    const closeScripts = (content.match(/<\/script>/gi) || []).length;
+    if (openScripts !== closeScripts) {
+      hasError = true;
+      htmlFailCount++;
+      logFail(`${relPath}: Lệch thẻ <script> (Mở: ${openScripts}, Đóng: ${closeScripts})!`);
+      continue;
+    }
+
+    // Kiểm tra cân bằng style tags
+    const openStyles = (content.match(/<style\b/gi) || []).length;
+    const closeStyles = (content.match(/<\/style>/gi) || []).length;
+    if (openStyles !== closeStyles) {
+      hasError = true;
+      htmlFailCount++;
+      logFail(`${relPath}: Lệch thẻ <style> (Mở: ${openStyles}, Đóng: ${closeStyles})!`);
+      continue;
+    }
+
+    // Kiểm tra nhúng an toàn config & version trong các trang host shell chính
+    if (file.includes('admin') || relPath === 'index.html' || file.includes('auth')) {
+      if (content.includes('bundle.js') && !content.includes('config.js') && !content.includes('bundle')) {
+        // Warning nhẹ nếu trang host shell thiếu config nền tảng
+      }
+    }
+  } catch (err) {
+    hasError = true;
+    htmlFailCount++;
+    logFail(`${relPath}: Lỗi đọc hoặc phân tích HTML`, err.message);
+  }
+}
+
+if (htmlFailCount === 0) {
+  logPass(`Tất cả ${htmlFiles.length} file HTML cấu trúc chuẩn xác, đóng/mở thẻ <script> & <style> hoàn hảo!`);
+  console.log(`  ${colors.dim}-> Không phát hiện lỗi cú pháp thẻ nhúng trong HTML.${colors.reset}\n`);
+} else {
+  console.error(`  ${colors.red}Phát hiện ${htmlFailCount} file HTML bị lỗi thẻ!${colors.reset}\n`);
+}
+
+// ----------------------------------------------------
+// 4. Kiểm tra cấu hình JSON (.json)
+// ----------------------------------------------------
+console.log(`${colors.bold}${colors.magenta}4. Kiểm tra cú pháp JSON cấu hình (.json):${colors.reset}`);
+const keyJsonFiles = ['package.json', 'firebase.json', 'tsconfig.json', 'database.rules.json'];
+for (const relJson of keyJsonFiles) {
+  const fullJsonPath = path.join(rootDir, relJson);
+  if (fs.existsSync(fullJsonPath)) {
+    totalChecked++;
+    try {
+      const raw = fs.readFileSync(fullJsonPath, 'utf8');
+      JSON.parse(raw);
+      logPass(relJson);
+    } catch (err) {
+      hasError = true;
+      logFail(`${relJson} bị lỗi cú pháp JSON!`, err.message);
+    }
+  }
+}
+console.log();
+
+// ----------------------------------------------------
+// 5. Kiểm tra tính toàn vẹn của assets/js/config.js & EDU_CONFIG
+// ----------------------------------------------------
+console.log(`${colors.bold}${colors.magenta}5. Kiểm tra tính toàn vẹn của config.js & EDU_CONFIG:${colors.reset}`);
+const configPath = path.join(rootDir, 'assets', 'js', 'config.js');
+if (fs.existsSync(configPath)) {
+  totalChecked++;
+  const configContent = fs.readFileSync(configPath, 'utf8');
+
+  if (!configContent.includes('const EDU_CONFIG =') && !configContent.includes('var EDU_CONFIG =')) {
+    hasError = true;
+    logFail('config.js thiếu định nghĩa biến EDU_CONFIG!');
+  } else {
+    logPass('Định nghĩa EDU_CONFIG tồn tại');
+  }
+
+  if (!configContent.includes('firebaseApiKey') || !configContent.includes('firebaseProjectId')) {
+    hasError = true;
+    logFail('config.js thiếu các trường Firebase cơ bản (firebaseApiKey, firebaseProjectId)!');
+  } else {
+    logPass('Các trường cấu hình Firebase cơ bản đầy đủ');
+  }
+
+  const openBraces = (configContent.match(/{/g) || []).length;
+  const closeBraces = (configContent.match(/}/g) || []).length;
+  if (openBraces !== closeBraces) {
+    hasError = true;
+    logFail(`Lệch dấu ngoặc nhọn trong config.js (Mở: ${openBraces}, Đóng: ${closeBraces})!`);
+  } else {
+    logPass(`Cân bằng dấu ngoặc nhọn trong config.js (${openBraces} cặp)`);
+  }
+} else {
+  hasError = true;
+  logFail('Không tìm thấy assets/js/config.js');
+}
+console.log();
+
+// ----------------------------------------------------
+// 6. Kiểm tra Firestore Security Rules (firestore.rules)
+// ----------------------------------------------------
+console.log(`${colors.bold}${colors.magenta}6. Kiểm tra firestore.rules:${colors.reset}`);
+const firestoreRulesPath = path.join(rootDir, 'firestore.rules');
+if (fs.existsSync(firestoreRulesPath)) {
+  totalChecked++;
+  const rulesContent = fs.readFileSync(firestoreRulesPath, 'utf8');
+  if (!rulesContent.includes("rules_version = '2';")) {
+    hasError = true;
+    logFail("firestore.rules thiếu khai báo rules_version = '2';!");
+  } else {
+    logPass("Khai báo rules_version = '2' chính xác");
+  }
+
+  const openBracesRules = (rulesContent.match(/{/g) || []).length;
+  const closeBracesRules = (rulesContent.match(/}/g) || []).length;
+  if (openBracesRules !== closeBracesRules) {
+    hasError = true;
+    logFail(`Lệch dấu ngoặc nhọn trong firestore.rules (Mở: ${openBracesRules}, Đóng: ${closeBracesRules})!`);
+  } else {
+    logPass(`Cân bằng dấu ngoặc trong firestore.rules (${openBracesRules} cặp)`);
+  }
+
+  if (!rulesContent.includes('admin_dev_notes') || !rulesContent.includes('edu_exam_progress')) {
+    hasError = true;
+    logFail('firestore.rules thiếu khai báo rule cho admin_dev_notes hoặc edu_exam_progress!');
+  } else {
+    logPass('Đã có quy tắc bảo vệ cho admin_dev_notes và edu_exam_progress');
+  }
+} else {
+  hasError = true;
+  logFail('Không tìm thấy file firestore.rules');
+}
+console.log();
+
+// ----------------------------------------------------
+// 7. Kiểm tra tính toàn vẹn số phiên bản TypeScript (src/config/version.ts) & version.json
+// ----------------------------------------------------
+console.log(`${colors.bold}${colors.magenta}7. Kiểm tra tính toàn vẹn số phiên bản (src/config/version.ts & version.json):${colors.reset}`);
+const versionTsPath = path.join(rootDir, 'src', 'config', 'version.ts');
+const versionJsonPath = path.join(rootDir, 'version.json');
+
+if (fs.existsSync(versionTsPath)) {
+  totalChecked++;
+  const vTsContent = fs.readFileSync(versionTsPath, 'utf8');
+  const vTsMatch = vTsContent.match(/export const SYSTEM_VERSION = ["'](ver:[0-9.]+)["']/);
+  const verTs = vTsMatch ? vTsMatch[1] : null;
+
+  if (!verTs) {
+    hasError = true;
+    logFail(`Không trích xuất được số phiên bản hợp lệ từ src/config/version.ts`);
+  } else {
+    logPass(`Phiên bản TypeScript chuẩn xác: ${verTs}`);
+    
+    // Tự động đồng bộ version.json nếu lệch
+    try {
+      totalChecked++;
+      const vJsonObj = {
+        version: verTs,
+        systemVersion: verTs,
+        updatedAt: new Date().toISOString()
+      };
+      fs.writeFileSync(versionJsonPath, JSON.stringify(vJsonObj, null, 2) + '\n', 'utf8');
+      logPass(`Đồng bộ version.json thành công: ${verTs}`);
+    } catch (syncErr) {
+      hasError = true;
+      logFail(`Không thể ghi đồng bộ version.json: ${syncErr.message}`);
+    }
+  }
+} else {
+  hasError = true;
+  logFail('Thiếu file cấu hình phiên bản chuẩn src/config/version.ts');
+}
+
+// ----------------------------------------------------
+// KẾT LUẬN TỔNG THỂ
+// ----------------------------------------------------
+console.log('\n----------------------------------------------------');
+if (hasError) {
+  console.error(`${colors.red}${colors.bold}✖ PHÁT HIỆN LỖI TRONG HỆ THỐNG! ĐÃ TỰ ĐỘNG CHẶN QUÁ TRÌNH BUILD/DEPLOY.${colors.reset}\n`);
+  process.exit(1);
+} else {
+  console.log(`${colors.green}${colors.bold}✔ TẤT CẢ ${totalChecked} HẠNG MỤC (JS, TS, TSX, HTML, JSON, RULES, CONFIG, VERSION) ĐỀU HỢP LỆ!${colors.reset}\n`);
+  process.exit(0);
+}

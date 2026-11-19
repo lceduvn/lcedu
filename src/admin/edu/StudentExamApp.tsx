@@ -42,6 +42,7 @@ export const StudentExamApp: React.FC = () => {
   const [appStep, setAppStep] = useState<'input-code' | 'start-screen' | 'running'>('start-screen');
   const [runnerMode, setRunnerMode] = useState<'practice' | 'exam'>('practice');
   const [samplingMode, setSamplingMode] = useState<'matrix' | 'full'>('matrix');
+  const [selectedVariantCode, setSelectedVariantCode] = useState<string>('');
   // ID phiên thi thời gian thực (tạo khi bắt đầu làm bài)
   const [examSessionId, setExamSessionId] = useState<string>('');
   // Personalization (read-only defaults from localStorage)
@@ -270,7 +271,7 @@ export const StudentExamApp: React.FC = () => {
   // Loading indicator hiện đại với logo LC Edu và vòng xoay loading
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white p-4 font-sans select-none">
+      <div className="min-h-screen flex items-center justify-center bg-transparent p-4 font-sans select-none">
         <div className="flex flex-col items-center text-center">
           <div className="relative flex items-center justify-center w-24 h-24 mb-5">
             <div className="absolute inset-0 border-[3px] border-slate-100 border-t-blue-600 border-r-sky-400 rounded-full animate-spin" />
@@ -293,7 +294,7 @@ export const StudentExamApp: React.FC = () => {
   // Code input view
   if (appStep === 'input-code') {
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-800">
+      <div className="min-h-screen bg-transparent text-slate-800">
         <Toast toasts={toasts} onDismiss={dismissToast} />
         <ExamCodeInputScreen
           initialError={error}
@@ -314,7 +315,7 @@ export const StudentExamApp: React.FC = () => {
   // Error state view
   if (error || !quiz) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+      <div className="min-h-screen flex items-center justify-center bg-transparent p-4">
         <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-slate-200 text-center space-y-4 shadow-sm">
           <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-500 mx-auto flex items-center justify-center">
             {error.includes('riêng tư') ? (
@@ -384,14 +385,15 @@ export const StudentExamApp: React.FC = () => {
   // Start Screen view
   if (appStep === 'start-screen') {
     return (
-      <div className={`min-h-screen text-slate-800 relative ${examThemeBg(examPrefs)}`}>
+      <div className={`h-full w-full overflow-y-auto text-slate-800 relative ${examThemeBg(examPrefs)}`}>
         <Toast toasts={toasts} onDismiss={dismissToast} />
 
         <ExamStartScreen
           quiz={quiz}
-          onStartExam={(mode, sampling) => {
+          onStartExam={(mode, sampling, variantCode) => {
             setRunnerMode(mode);
             setSamplingMode(sampling);
+            if (variantCode) setSelectedVariantCode(variantCode);
             // Tạo ID phiên thi mới mỗi lần bắt đầu làm bài
             const newSessionId = `ses_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
             setExamSessionId(newSessionId);
@@ -414,10 +416,10 @@ export const StudentExamApp: React.FC = () => {
   const studentNdidForLog = (user || getLocalAuthUser())?.ndid || 'anonymous';
 
   return (
-    <div className={`min-h-screen text-slate-800 ${examThemeBg(examPrefs)}`}>
+    <div className={`h-full w-full overflow-hidden flex flex-col min-h-0 text-slate-800 ${examThemeBg(examPrefs)}`}>
       <Toast toasts={toasts} onDismiss={dismissToast} />
 
-      <div className={`max-w-7xl mx-auto px-4 py-6 md:px-8 ${examFontSizeClass(examPrefs)}`}>
+      <div className={`max-w-7xl w-full mx-auto px-2 sm:px-4 py-3 md:px-8 flex-1 min-h-0 overflow-y-auto ${examFontSizeClass(examPrefs)}`}>
         <ExamReader
           quizTitle={quiz.title || qData.title || 'Đề thi trực tuyến'}
           examId={quiz.id}
@@ -438,6 +440,13 @@ export const StudentExamApp: React.FC = () => {
           questions={questions}
           proctoring={quiz.proctoring || qData.proctoring || qData.config?.proctoring}
           isStudentMode={true}
+          linkedLessonId={quiz.linkedLessonId || qData.linkedLessonId}
+          linkedLessonTitle={quiz.linkedLessonTitle || qData.linkedLessonTitle}
+          attachedDocument={quiz.attachedDocument || qData.attachedDocument}
+          examDisplayMode={quiz.examDisplayMode || qData.examDisplayMode}
+          examVariants={quiz.examVariants || qData.examVariants}
+          variantShuffleMode={quiz.variantShuffleMode || qData.variantShuffleMode}
+          selectedVariantCode={selectedVariantCode}
           initialSamplingMode={samplingMode}
           initialRunnerMode={runnerMode}
           onBack={() => {
