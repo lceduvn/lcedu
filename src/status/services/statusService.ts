@@ -118,7 +118,7 @@ export async function createStatusPost(
  */
 export async function deleteStatusPost(postId: string): Promise<void> {
   const { db, fs } = await getFirestoreModules();
-  if (!db) return;
+  if (!db) throw new Error('Chưa kết nối được cơ sở dữ liệu Firestore.');
   const postRef = fs.doc(db, 'status_posts', postId);
   await fs.deleteDoc(postRef);
 }

@@ -188,7 +188,7 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
         name: currentUser.displayName || currentUser.fullname || userLcid,
       });
       setLiked(isNowLiked);
-    } catch {
+    } catch (err: any) {
       setLiked(wasLiked);
       setLikesCount((prev) => (wasLiked ? prev + 1 : prev - 1));
       showToast?.('Không thể tương tác, vui lòng thử lại', 'error');
@@ -284,7 +284,7 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
       onDelete?.(post.id);
       showToast?.('Đã xóa bài viết', 'info');
     } catch {
-      showToast?.('Không thể xóa bài viết', 'error');
+      console.error('[PostCard] Lỗi khi xóa bài viết:', err); showToast?.(err?.message || 'Không thể xóa bài viết', 'error');
     }
   };
 

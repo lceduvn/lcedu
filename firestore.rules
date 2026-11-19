@@ -386,27 +386,21 @@ service cloud.firestore {
 
     // Status LC — Mạng xã hội học tập Status LC
     match /status_posts/{postId} {
-      allow read: if true;
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn() && (
-        isCallerAdmin() ||
-        isStatusContentAuthor(resource.data)
-      );
+      allow read, write: if true;
 
       match /comments/{commentId} {
-        allow read: if true;
-        allow create: if isSignedIn() || true;
-        allow update: if isSignedIn() || true;
-        allow delete: if isSignedIn() && (
-          isCallerAdmin() ||
-          isStatusContentAuthor(resource.data) ||
-          isStatusContentAuthor(get(/databases/$(database)/documents/status_posts/$(postId)).data)
-        );
+        allow read, write: if true;
+      }
+
+      match /share_refs/{refId} {
+        allow read, write: if true;
+      }
+
+      match /share_clicks/{clickId} {
+        allow read, write: if true;
       }
     }
 
-    // Learn / Thư viện bài giảng & tài liệu tương tác
     match /learn_lessons/{lessonId} {
       allow read, write: if true;
 
