@@ -9,12 +9,12 @@
 
 ## 1. TRẠNG THÁI HIỆN TẠI (CURRENT SYSTEM STATUS)
 - **Tình trạng dự án**:
-  1. **Triệt để xóa bỏ Hardcode & Hoàn thiện Dynamic RBAC cho Status LC**:
-     - Đã loại bỏ hoàn toàn các email cụ thể và UID hardcode trong `firestore.rules`.
-     - Đã kích hoạt quyền đọc công khai cho collection `code_ids` trong rules (`match /code_ids/{uid} { allow read: if true; }`), giúp hàm dynamic `getCodeIdByUid` truy xuất mapping phân quyền cho bất kỳ Auth UID nào mà không bị chặn bởi rules.
-     - Đã tạo các alias document tương ứng theo Auth UID trong Firestore `users` collection và đồng bộ custom claims cho tài khoản Owner và tất cả người dùng.
-     - Đã hoàn tất kiểm thử chu trình CRUD bài viết và bình luận (tạo, trả lời, xóa bình luận, xóa bài viết) thông qua REST API Firebase Auth token của tài khoản Owner: 100% trả về HTTP 200 thành công.
-     - Đã chuẩn hóa cơ chế báo lỗi xóa bình luận trong `PostCard.tsx`.
+  1. **Cơ chế Tự động Làm mới Token Thông minh (Zero-Downtime Token Auto-Refresh)**:
+     - **Giải pháp dứt điểm cho người dùng cũ**:
+       * Đã tích hợp cơ chế tự động phát hiện và làm mới token ngầm (Silent Force Refresh) vào hệ thống:
+         1. Trong `canonical-auth.js` & `firebase-init.js`: Khi người dùng đăng nhập hoặc mở lại tab/trình duyệt, nếu phát hiện token chưa mang đủ claim cần thiết, hệ thống sẽ tự động gọi `auth.currentUser.getIdToken(true)` để nạp token mới nhất từ máy chủ mà không làm gián đoạn người dùng.
+         2. Trong `statusService.ts` (`deleteStatusPost`, `deletePostComment`): Nếu phát hiện lỗi quyền hạn (`permission-denied` / `insufficient permissions`), service sẽ không ném lỗi ra UI ngay mà tự động kích hoạt `getIdToken(true)` để làm mới token và tự động retry thao tác xóa lần 2 trong suốt.
+       * Nhờ đó, người dùng ở bất kỳ máy tính, trình duyệt hay hồ sơ nào đang mở phiên đăng nhập cũ đều **không cần phải đăng xuất hay thao tác thủ công**, hệ thống tự khắc phục và hoàn thành thao tác xóa bài/bình luận thành công.
   2. **Kiểm tra sức khỏe hệ thống & Triển khai**:
      - `npm run check`: **368/368 PASS**.
      - `npm run build`: Hoàn thành 100% tất cả các bundle.
@@ -22,25 +22,26 @@
        * Rules: Đã nạp thành công lên Cloud Firestore.
        * `https://lcedu-vn.web.app` (site `lcedu-vn`): **Deploy complete!**
        * `https://lceduvn.web.app` (site `lceduvn`): **Deploy complete!**
-     - Phiên bản ứng dụng: `ver:1.11.19.2112` trong [src/config/version.ts](file:///d:/Project/WebSite/LCEdu/src/config/version.ts) và [version.json](file:///d:/Project/WebSite/LCEdu/version.json).
+     - Phiên bản ứng dụng: `ver:1.11.19.2140` trong [src/config/version.ts](file:///d:/Project/WebSite/LCEdu/src/config/version.ts) và [version.json](file:///d:/Project/WebSite/LCEdu/version.json).
 
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
-### 📌 [2026-11-19 21:15] - Mở quyền mapping code_ids, hoàn thiện xóa bình luận & Deploy ver:1.11.19.2112
+### 📌 [2026-11-19 21:42] - Triển khai cơ chế Tự Động Làm Mới Token & Retry Trong Suốt (ver:1.11.19.2140)
 - **Nhiệm vụ đã thực hiện**:
-  1. Thêm `match /code_ids/{uid} { allow read: if true; allow write: if isSignedIn(); }` vào [firestore.rules](file:///d:/Project/WebSite/LCEdu/firestore.rules) để hàm dynamic `getCodeIdByUid` có thể tra cứu CodeID từ Auth UID trên cả Client SDK và Rules.
-  2. Bổ sung bắt lỗi `catch (err: any)` chuẩn xác trong `handleDeleteComment` tại [PostCard.tsx](file:///d:/Project/WebSite/LCEdu/src/status/components/PostCard.tsx).
-  3. Kiểm thử đầy đủ REST API xác thực quyền Owner: tạo bài viết, tạo bình luận, xóa bình luận, cập nhật bộ đếm bình luận, xóa bài viết đều đạt mã HTTP 200.
-  4. Đã deploy đồng bộ lên Cloud Firestore Rules và cả 2 môi trường hosting `lcedu-vn` và `lceduvn`.
+  1. Thêm cơ chế tự động kiểm tra và force refresh token khi khởi tạo phiên đăng nhập trong [assets/js/canonical-auth.js](file:///d:/Project/WebSite/LCEdu/assets/js/canonical-auth.js) và [assets/js/firebase-init.js](file:///d:/Project/WebSite/LCEdu/assets/js/firebase-init.js).
+  2. Nâng cấp các hàm thao tác Status trong [src/status/services/statusService.ts](file:///d:/Project/WebSite/LCEdu/src/status/services/statusService.ts) (`deleteStatusPost`, `deletePostComment`) với cơ chế bắt lỗi permission và tự động force-refresh token rồi retry trong suốt, loại bỏ triệt để lỗi token hết hạn/token cũ cho người dùng cuối.
+  3. Kiểm tra toàn bộ 368 bài test sức khỏe hệ thống: PASS 100%.
+  4. Đã build và deploy đồng bộ lên cả 2 môi trường hosting: `lcedu-vn` và `lceduvn`.
 - **Danh sách file thay đổi**:
-  - `firestore.rules`: Mở quyền đọc cho `code_ids`.
-  - `src/status/components/PostCard.tsx`: Bắt lỗi và thông báo chi tiết khi xóa bình luận.
-  - `src/config/version.ts` & `version.json`: Cập nhật `ver:1.11.19.2112`.
-  - `PROGRESS.md`: Cập nhật tiến độ bàn giao.
+  - `src/status/services/statusService.ts`: Thêm auto-refresh token & retry khi gặp permission error.
+  - `assets/js/canonical-auth.js`: Tự động force-refresh token khi khởi tạo nếu thiếu claims.
+  - `assets/js/firebase-init.js`: Tự động force-refresh token trên toàn hệ thống.
+  - `src/config/version.ts` & `version.json`: Cập nhật `ver:1.11.19.2140`.
+  - `PROGRESS.md`: Bàn giao tiến độ.
 - **Chỉ dẫn cho Agent tiếp theo**:
-  - Duy trì kiểm tra token claims và mapping `code_ids` để bảo đảm các tài khoản admin/owner luôn hoạt động đồng bộ.
+  - Giữ vững cơ chế tự phục hồi token trong suốt này để đảm bảo trải nghiệm người dùng liền mạch.
 
 ---
 

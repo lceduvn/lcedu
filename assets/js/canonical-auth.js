@@ -364,10 +364,14 @@
         }
       }
 
-      // Kiểm tra Firebase Auth custom claims
+      // Kiểm tra Firebase Auth custom claims & Force refresh nếu claims chưa có
       try {
         if (typeof user.getIdTokenResult === 'function') {
-          const tokenRes = await user.getIdTokenResult();
+          let tokenRes = await user.getIdTokenResult();
+          if ((!tokenRes?.claims?.codeId || !tokenRes?.claims?.role) && typeof user.getIdToken === 'function') {
+            await user.getIdToken(true);
+            tokenRes = await user.getIdTokenResult();
+          }
           if (tokenRes?.claims?.adminLevel) {
             profile.adminLevel = tokenRes.claims.adminLevel;
           }

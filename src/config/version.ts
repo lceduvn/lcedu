@@ -2,5 +2,5 @@
 // Tự động cập nhật theo quy tắc dự án
 // Định dạng: ver:<năm (2025=0, 2026=1)>.<tháng>.<ngày>.<giờ><phút>
 
-export const SYSTEM_VERSION = "ver:1.11.19.2112";
+export const SYSTEM_VERSION = "ver:1.11.19.2140";
 export const APP_VERSION = SYSTEM_VERSION;

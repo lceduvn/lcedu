@@ -115,12 +115,34 @@ export async function createStatusPost(
 
 /**
  * Xóa bài viết
+ * Tự động làm mới Firebase Auth Token (Force Refresh) nếu gặp lỗi permission
+ * để ngăn chặn tình trạng token cũ (stale token) của phiên đăng nhập lâu ngày.
  */
 export async function deleteStatusPost(postId: string): Promise<void> {
-  const { db, fs } = await getFirestoreModules();
+  const { db, auth, fs } = await getFirestoreModules();
   if (!db) throw new Error('Chưa kết nối được cơ sở dữ liệu Firestore.');
   const postRef = fs.doc(db, 'status_posts', postId);
-  await fs.deleteDoc(postRef);
+
+  try {
+    await fs.deleteDoc(postRef);
+  } catch (err: any) {
+    const isPermissionError =
+      err?.code === 'permission-denied' ||
+      (err?.message && err.message.toLowerCase().includes('insufficient permissions'));
+
+    if (isPermissionError && auth?.currentUser && typeof auth.currentUser.getIdToken === 'function') {
+      try {
+        console.warn('[StatusService] Gặp lỗi phân quyền khi xóa bài viết, tiến hành tự động làm mới Auth Token...');
+        await auth.currentUser.getIdToken(true);
+        // Thử lại thao tác xóa với token mới
+        await fs.deleteDoc(postRef);
+        return;
+      } catch (retryErr) {
+        throw retryErr;
+      }
+    }
+    throw err;
+  }
 }
 
 /**
@@ -516,13 +538,33 @@ export async function toggleLikePostComment(
 
 /**
  * Xóa bình luận
+ * Tự động làm mới Auth Token nếu gặp lỗi phân quyền
  */
 export async function deletePostComment(postId: string, commentId: string): Promise<void> {
-  const { db, fs } = await getFirestoreModules();
+  const { db, auth, fs } = await getFirestoreModules();
   if (!db) return;
 
   const commentRef = fs.doc(db, 'status_posts', postId, 'comments', commentId);
-  await fs.deleteDoc(commentRef);
+
+  try {
+    await fs.deleteDoc(commentRef);
+  } catch (err: any) {
+    const isPermissionError =
+      err?.code === 'permission-denied' ||
+      (err?.message && err.message.toLowerCase().includes('insufficient permissions'));
+
+    if (isPermissionError && auth?.currentUser && typeof auth.currentUser.getIdToken === 'function') {
+      try {
+        console.warn('[StatusService] Gặp lỗi phân quyền khi xóa bình luận, tiến hành tự động làm mới Auth Token...');
+        await auth.currentUser.getIdToken(true);
+        await fs.deleteDoc(commentRef);
+      } catch (retryErr) {
+        throw retryErr;
+      }
+    } else {
+      throw err;
+    }
+  }
 
   // Giảm commentsCount
   const postRef = fs.doc(db, 'status_posts', postId);

@@ -217,10 +217,14 @@ async function initEduFirebase() {
                     }
                 }
 
-                // Check custom claims from token
+                // Check custom claims from token & auto refresh if missing
                 try {
                     if (typeof user.getIdTokenResult === 'function') {
-                        const tokenRes = await user.getIdTokenResult();
+                        let tokenRes = await user.getIdTokenResult();
+                        if ((!tokenRes?.claims?.codeId || !tokenRes?.claims?.role) && typeof user.getIdToken === 'function') {
+                            await user.getIdToken(true);
+                            tokenRes = await user.getIdTokenResult();
+                        }
                         if (tokenRes?.claims?.adminLevel) {
                             adminLevel = tokenRes.claims.adminLevel;
                         }
