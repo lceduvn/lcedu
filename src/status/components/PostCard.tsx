@@ -342,8 +342,9 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
     try {
       await deletePostComment(post.id, commentId);
       showToast?.('Đã xóa bình luận', 'info');
-    } catch {
-      showToast?.('Không thể xóa bình luận', 'error');
+    } catch (err: any) {
+      console.error('[PostCard] Lỗi khi xóa bình luận:', err);
+      showToast?.(err?.message || 'Không thể xóa bình luận', 'error');
     }
   };
 

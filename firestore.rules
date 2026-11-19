@@ -188,6 +188,11 @@ service cloud.firestore {
       allow write: if isSignedIn();
     }
 
+    match /code_ids/{uid} {
+      allow read: if true;
+      allow write: if isSignedIn();
+    }
+
     match /ndids/{ndid} {
       allow read, write: if false;
     }
