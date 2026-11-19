@@ -284,8 +284,9 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
       await deleteStatusPost(post.id);
       onDelete?.(post.id);
       showToast?.('Đã xóa bài viết', 'info');
-    } catch {
-      console.error('[PostCard] Lỗi khi xóa bài viết:', err); showToast?.(err?.message || 'Không thể xóa bài viết', 'error');
+    } catch (err: any) {
+      console.error('[PostCard] Lỗi khi xóa bài viết:', err);
+      showToast?.(err?.message || 'Không thể xóa bài viết', 'error');
     }
   };
 
