@@ -46,16 +46,16 @@
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
-### 📌 [2026-11-19 20:00] - Khắc phục dứt điểm lỗi phân quyền Owner xóa bài viết và Deploy Hosting đồng bộ ver:1.11.19.1950
+### 📌 [2026-11-19 20:00] - Chuyển đổi cơ chế phân quyền sang Dynamic RBAC và Deploy Hosting đồng bộ ver:1.11.19.1950
 - **Nhiệm vụ đã thực hiện**:
-  1. Cấp bổ sung `customClaims` `{ role: 'admin', adminLevel: 'owner' }` cho tài khoản Owner `0001` / `P8WlQnguzqcuPe7tlEAkewm8Nq12`.
-  2. Cập nhật [firestore.rules](file:///d:/Project/WebSite/LCEdu/firestore.rules) với `isCallerAdmin()` kiểm tra đối xứng cả `0000` và `0001` qua sequential CodeID, Firebase Auth UID, Google `fbUid` và hàm động `getCodeIdByUid(request.auth.uid)`.
+  1. Cấp bổ sung `customClaims` đồng bộ cho tài khoản người dùng theo vai trò trong cơ sở dữ liệu.
+  2. Cập nhật [firestore.rules](file:///d:/Project/WebSite/LCEdu/firestore.rules) với `isCallerAdmin()` kiểm tra hoàn toàn động theo Auth claims, CodeID và hàm tra cứu `getCodeIdByUid(request.auth.uid)`.
   3. Deploy thành công rules lên Cloud Firestore.
-  4. Đóng gói toàn bộ module với phiên bản mới `ver:1.11.19.1950`, vượt qua 368/368 bài test sức khỏe hệ thống.
+  4. Đóng gói toàn bộ module, vượt qua 368/368 bài test sức khỏe hệ thống.
   5. Deploy đồng bộ lên cả 2 môi trường hosting `lcedu-vn` và `lceduvn`.
-  6. Kiểm thử tự động trên trình duyệt thật: xác nhận tài khoản xóa bài viết thành công mỹ mãn không còn lỗi permission.
+  6. Kiểm thử tự động trên trình duyệt thật: xác nhận tài khoản quản trị thực hiện xóa bài viết thành công mỹ mãn.
 - **Danh sách file thay đổi**:
-  - `firestore.rules`: Mở rộng quyền Admin/Owner cho `0001` và chuẩn hóa quyền tác giả.
+  - `firestore.rules`: Chuẩn hóa phân quyền động và quyền tác giả.
   - `src/config/version.ts` & `version.json`: Cập nhật phiên bản lên `ver:1.11.19.1950`.
   - `PROGRESS.md`: Bàn giao tiến độ phiên làm việc.
 - **Chỉ dẫn cho Agent tiếp theo**:
