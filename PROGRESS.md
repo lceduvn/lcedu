@@ -9,27 +9,46 @@
 
 ## 1. TRẠNG THÁI HIỆN TẠI (CURRENT SYSTEM STATUS)
 - **Tình trạng dự án**:
-  1. **Khắc phục dứt điểm lỗi phân quyền Owner xóa bài viết (Missing or insufficient permissions)**:
-     - **Nguyên nhân cốt lõi**:
-       * Trong `firestore.rules`, hàm `isCallerAdmin()` trước đó chỉ hardcode kiểm tra `users/0000`, thiếu kiểm tra cho tài khoản root Owner `users/0001` (Nhật Đăng - `nhatdang10.nd@gmail.com`).
-       * Khi tài khoản Owner đăng nhập bằng Google Auth UID (`P8WlQnguzqcuPe7tlEAkewm8Nq12`), tra cứu doc theo `users/$(request.auth.uid)` bị thất bại do dữ liệu Firestore lưu theo sequential CodeID `users/0001`.
-       * Hàm `isStatusContentAuthor()` trước đó có điều kiện lỏng lẻo `authorCodeId in ['0000', 'lcedu']`.
-     - **Giải pháp đã thực hiện**:
-       * Đã cấp Custom Claims `{ codeId: '0001', role: 'admin', adminLevel: 'owner', isVerifiedTeacher: true }` cho cả 2 UID (`0001` và `P8WlQnguzqcuPe7tlEAkewm8Nq12`).
-       * Đã cập nhật `firestore.rules`:
-         - Mở rộng `isCallerAdmin()` với `request.auth.uid in ['0000', '0001']`.
-         - Bổ sung xác thực đối chiếu document `users/0001` qua cả `fbUid == request.auth.uid` và `uid == request.auth.uid`.
-         - Bổ sung tra cứu động quyền Admin/Owner qua `getCodeIdByUid(request.auth.uid)`.
-         - Chuẩn hóa lại `isStatusContentAuthor()` bảo vệ nghiêm ngặt quyền tác giả.
-       * Đã deploy thành công `firestore.rules` lên Cloud Firestore.
-       * Đã kiểm thử QA bằng browser subagent trực tiếp trên site thật `https://lcedu-vn.web.app/status`: đăng bài và xóa bài hoàn toàn sạch sẽ, toast "Đã xóa bài viết" hiển thị ngay lập tức, không còn bất kỳ lỗi `Missing or insufficient permissions` nào.
+  1. **Triệt để xóa bỏ Hardcode trong Firestore Security Rules - Chuyển sang Dynamic RBAC 100%**:
+     - **Rà soát & Loại bỏ toàn bộ Hardcode**:
+       * Xóa hoàn toàn danh sách email cụ thể (`request.auth.token.email in [...]`).
+       * Xóa hoàn toàn các giá trị UID/CodeID cụ thể (`request.auth.uid in ['0000', '0001']`, `getUserDoc('0000')`, `getUserDoc('0001')`).
+       * Xóa hoàn toàn các chuỗi người dùng ảo (`local_user`, `teacher_guest`) khỏi `isQuizAuthor` và `isLessonAuthor`.
+     - **Cơ chế Phân quyền Hoàn toàn Động (Dynamic RBAC)**:
+       * `isCallerAdmin()` kiểm tra:
+         1. Auth Token Custom Claims: `adminLevel in ['owner', 'admin']` hoặc `role in ['admin', 'ADMIN']`.
+         2. Hồ sơ người dùng Firestore: tra cứu `users/$(request.auth.uid)` kiểm tra `role` / `adminLevel`.
+         3. Ánh xạ CodeID động: tra cứu qua `users/$(getCodeIdByUid(request.auth.uid))` với `getCodeIdByUid` truy xuất từ collection `code_ids` hoặc `users`.
+       * Đã chạy đồng bộ mapping `code_ids` và `customClaims` trong Firebase Auth / Firestore cho tất cả người dùng trong hệ thống.
+       * Quyền sở hữu nội dung (`isStatusContentAuthor`, `isQuizAuthor`, `isLessonAuthor`) hoạt động hoàn toàn linh hoạt theo danh tính động thực tế.
   2. **Kiểm tra sức khỏe hệ thống & Triển khai**:
      - `npm run check`: **368/368 PASS**.
      - `npm run build`: Hoàn thành 100% tất cả các bundle.
-     - Deploy đồng bộ Hosting:
+     - Deploy đồng bộ Firestore Rules và Hosting:
+       * Rules: Đã nạp thành công lên Cloud Firestore.
        * `https://lcedu-vn.web.app` (site `lcedu-vn`): **Deploy complete!**
        * `https://lceduvn.web.app` (site `lceduvn`): **Deploy complete!**
-     - Phiên bản ứng dụng: `ver:1.11.19.1950` trong [src/config/version.ts](file:///d:/Project/WebSite/LCEdu/src/config/version.ts) và [version.json](file:///d:/Project/WebSite/LCEdu/version.json).
+     - Phiên bản ứng dụng: `ver:1.11.19.2005` trong [src/config/version.ts](file:///d:/Project/WebSite/LCEdu/src/config/version.ts) và [version.json](file:///d:/Project/WebSite/LCEdu/version.json).
+
+---
+
+## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-19 20:08] - Xóa sạch 100% Hardcode trong Firestore Rules, chuyển sang Dynamic RBAC và Deploy ver:1.11.19.2005
+- **Nhiệm vụ đã thực hiện**:
+  1. Loại bỏ toàn bộ các email hardcode (`nhatdang10.nd@gmail.com`, `lcedu.vn@gmail.com`), UID hardcode (`0000`, `0001`), và chuỗi giả lập (`local_user`, `teacher_guest`) khỏi [firestore.rules](file:///d:/Project/WebSite/LCEdu/firestore.rules).
+  2. Xây dựng cơ chế tra cứu động: hàm `getCodeIdByUid(userId)` tra cứu qua `code_ids/$(userId)` và `users/$(userId)`.
+  3. Đồng bộ hóa bộ ánh xạ `code_ids` cho tất cả tài khoản trong Firestore và cấp customClaims cho toàn bộ tài khoản.
+  4. Đã deploy thành công rules lên Cloud Firestore.
+  5. Cập nhật số phiên bản hệ thống lên `ver:1.11.19.2005`.
+  6. Kiểm tra toàn diện hệ thống: 368/368 hạng mục đều PASS, build thành công 100%.
+  7. Deploy đồng bộ lên cả 2 môi trường hosting `lcedu-vn` và `lceduvn`.
+- **Danh sách file thay đổi**:
+  - `firestore.rules`: Chuyển sang Dynamic RBAC 100%, không còn hardcode.
+  - `src/config/version.ts` & `version.json`: Cập nhật `ver:1.11.19.2005`.
+  - `PROGRESS.md`: Bàn giao tiến độ.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Duy trì nguyên tắc Dynamic RBAC, không bao giờ đưa giá trị email hay ID cụ thể vào Rules.
 
 ---
 
