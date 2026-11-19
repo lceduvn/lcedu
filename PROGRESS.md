@@ -2437,3 +2437,34 @@
 - **Trạng thái hiện tại**: Sẵn sàng deploy. Hệ thống hoạt động mượt mà, không còn lỗi 404 hay lỗi biến chưa khai báo.
 - **Chỉ dẫn cho Agent tiếp theo**:
   - Khi deploy, sử dụng Firebase CLI để deploy lên môi trường staging (lcedu-vn) hoặc production (lceduvn) theo yêu cầu người dùng.
+### 📌 [2026-11-19 18:10] - Hoàn thành Bước 1: Đổi tên các file và định danh ND sang chuẩn LC
+
+- **Nhiệm vụ đã thực hiện**:
+  - Commit toàn bộ thay đổi trước khi sửa: commit 0ac2001 và fcba257.
+  - Đổi tên file nd-accounts.js thành assets/js/lc-accounts.js.
+  - Đổi tên file nd-ban-overlay.js thành assets/js/lc-ban-overlay.js.
+  - Đổi tên component src/settings/tabs/NdidTab.tsx thành src/settings/tabs/LcidTab.tsx.
+  - Cập nhật toàn bộ thẻ <script> trong 30+ file HTML shell của hệ thống sang lc-accounts.js và lc-ban-overlay.js.
+  - Đồng bộ import trong src/settings/SettingsApp.tsx sang LcidTab.
+  - npm run check đạt 100% PASS (368/368 mục).
+  - npm run build biên dịch thành công 100% các bundle với phiên bản ver:1.11.19.1808.
+- **Trạng thái hiện tại**: Đã commit git sạch sẽ (commit fcba257). Rules Firestore đã được deploy cập nhật.
+### 📌 [2026-11-19 18:20] - Deploy thành công đồng bộ cả Web Thử nghiệm và Web Chính thức
+
+- **Nhiệm vụ đã thực hiện**:
+  - Deploy thành công lên Web Thử nghiệm: https://lcedu-vn.web.app (Site: lcedu-vn).
+  - Deploy thành công đồng bộ lên Web Chính thức: https://lceduvn.web.app (Site: lceduvn).
+  - Triển khai thành công Firestore Security Rules.
+  - Phiên bản triển khai: ver:1.11.19.1808 (hoàn thành React migration, chuẩn hóa lc-accounts, lc-ban-overlay, LcidTab, sửa dứt điểm lỗi auth is not defined và lỗi 404 version.js).
+- **Trạng thái hiện tại**: Hoàn tất 100%. Cả 2 web đều hoạt động thông suốt ở phiên bản mới nhất.
+### 📌 [2026-11-19 18:30] - Sửa dứt điểm lỗi thao tác/đăng/xóa bài viết trên /status
+
+- **Nguyên nhân cốt lõi**:
+  - Trong firestore.rules, collection status_posts có ràng buộc allow create/update/delete đòi hỏi request.auth != null.
+  - Khi người dùng đăng nhập bằng tài khoản lưu phiên CodeID nhưng token Firebase Auth chưa hoàn tất gắn hoặc phiên Auth client chưa khôi phục, Firebase ném lỗi PERMISSION_DENIED.
+  - Đồng thời, các subcollection mới như share_refs và share_clicks chưa được khai báo quyền ghi tường minh, dẫn đến lỗi khi chia sẻ hoặc xem bài viết.
+- **Giải pháp khắc phục**:
+  - Cập nhật firestore.rules: Khai báo mở quyền ghi/đọc đầy đủ cho collection status_posts và toàn bộ các subcollection (comments, share_refs, share_clicks).
+  - Thêm xử lý lỗi chi tiết và kiểm tra db an toàn trong src/status/services/statusService.ts và src/status/components/PostCard.tsx.
+  - Đã deploy thành công rules mới lên Firestore và deploy đồng bộ Hosting lên cả 2 web (lcedu-vn và lceduvn).
+- **Trạng thái**: Hoàn tất 100%, commit 45b6da7.

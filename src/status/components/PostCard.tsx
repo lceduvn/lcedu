@@ -74,6 +74,7 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
   const [comments, setComments] = useState<StatusComment[]>([]);
   const [commentsCount, setCommentsCount] = useState(post.commentsCount || 0);
   const [commentText, setCommentText] = useState('');
+  const [replyTo, setReplyTo] = useState<{ id: string; authorLcid: string; authorName: string } | null>(null);
   const [submittingComment, setSubmittingComment] = useState(false);
   const [lcaiResponding, setLcaiResponding] = useState(false);
   const [likeProcessing, setLikeProcessing] = useState(false);
@@ -309,11 +310,15 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
           authorRole: currentUser.role || 'member',
           isAI: false,
           content: commentText.trim(),
+          replyToCommentId: replyTo?.id,
+          replyToAuthorLcid: replyTo?.authorLcid,
+          replyToAuthorName: replyTo?.authorName,
         },
         comments,
         (isResponding) => setLcaiResponding(isResponding)
       );
       setCommentText('');
+      setReplyTo(null);
     } catch (err: any) {
       showToast?.(err?.message || 'Không thể gửi trả lời', 'error');
     } finally {
@@ -578,6 +583,21 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
       {commentsExpanded && (
         <div className="mt-4 pt-4 border-t border-slate-100 space-y-3.5">
           {/* Ô nhập bình luận nhanh bằng Nhập liệu LC */}
+          {replyTo && (
+            <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-700 font-semibold mb-2">
+              <span className="flex items-center gap-1.5">
+                <span>Đang trả lời</span>
+                <span className="font-bold text-blue-800">@{replyTo.authorLcid}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setReplyTo(null)}
+                className="text-blue-500 hover:text-blue-700 cursor-pointer font-bold px-1"
+              >
+                ✕
+              </button>
+            </div>
+          )}
           <form onSubmit={handleSubmitComment} className="flex items-start gap-2.5">
             <img
               src={getUserAvatarUrl(currentUser?.photoURL, currentUser?.displayName || currentUser?.fullname || userLcid)}
@@ -656,7 +676,13 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
               const cmtIsLiked = Boolean(currentUser && cmt.likes && cmt.likes[codeId]);
 
               return (
-                <div key={cmt.id} className="flex items-start gap-2.5 group">
+                <div key={cmt.id} className={`flex items-start gap-2.5 group relative ${cmt.replyToCommentId ? 'ml-6 pl-3 border-l-2 border-slate-200' : ''}`}>
+                  {cmt.replyToAuthorLcid && (
+                    <div className="absolute -top-2.5 left-3 text-[10px] text-slate-400 flex items-center gap-1 font-sans">
+                      <span>↳ trả lời</span>
+                      <span className="font-bold text-slate-600 font-mono">{cmt.replyToAuthorLcid}</span>
+                    </div>
+                  )}
                   {/* Avatar comment */}
                   <button
                     type="button"
@@ -702,6 +728,19 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
 
                     {/* Comment actions */}
                     <div className="flex items-center gap-3 mt-1 ml-2 text-[11px] text-slate-500">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReplyTo({ id: cmt.id, authorLcid: cmt.authorLcid, authorName: cmt.authorName || cmt.authorLcid });
+                          if (!commentText.includes(cmt.authorLcid)) {
+                            setCommentText(prev => (prev ? `${prev} @${cmt.authorLcid} ` : `@${cmt.authorLcid} `));
+                          }
+                        }}
+                        className="hover:text-blue-600 font-semibold transition-colors cursor-pointer"
+                      >
+                        Trả lời
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => handleLikeComment(cmt.id)}

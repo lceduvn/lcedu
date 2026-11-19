@@ -67,6 +67,9 @@ export interface StatusComment {
   likesCount: number;
   createdAt: number;
   replyToCommentId?: string;
+  replyToAuthorLcid?: string;
+  replyToAuthorName?: string;
+  parentCommentId?: string;
 }
 
 export interface PublicProfileConfig {

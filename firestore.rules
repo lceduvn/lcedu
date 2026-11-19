@@ -385,19 +385,53 @@ service cloud.firestore {
     }
 
     // Status LC — Mạng xã hội học tập Status LC
+    // Status LC — Mạng xã hội học tập Status LC (Bảo mật Zero-Trust chuẩn Threads)
     match /status_posts/{postId} {
-      allow read, write: if true;
+      allow read: if true;
 
+      // Tạo bài: Bắt buộc đăng nhập
+      allow create: if isSignedIn();
+
+      // Cập nhật: Tác giả có toàn quyền sửa; người khác CHỈ được tương tác (like, share, view, poll)
+      allow update: if isSignedIn() && (
+        isCallerAdmin() ||
+        isStatusContentAuthor(resource.data) ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'likes', 'likesCount', 'sharesCount', 'viewsCount', 'commentsCount', 'poll'
+        ])
+      );
+
+      // Xóa bài: CHỈ tác giả chính chủ hoặc Quản trị viên mới có quyền xóa
+      allow delete: if isSignedIn() && (
+        isCallerAdmin() ||
+        isStatusContentAuthor(resource.data)
+      );
+
+      // Bình luận bài viết
       match /comments/{commentId} {
-        allow read, write: if true;
+        allow read: if true;
+        allow create: if isSignedIn();
+        allow update: if isSignedIn() && (
+          isCallerAdmin() ||
+          isStatusContentAuthor(resource.data) ||
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'likesCount'])
+        );
+        // Xóa bình luận: Người tạo bình luận, hoặc Tác giả bài viết gốc, hoặc Quản trị viên
+        allow delete: if isSignedIn() && (
+          isCallerAdmin() ||
+          isStatusContentAuthor(resource.data) ||
+          isStatusContentAuthor(get(/databases/$(database)/documents/status_posts/$(postId)).data)
+        );
       }
 
       match /share_refs/{refId} {
-        allow read, write: if true;
+        allow read: if true;
+        allow write: if isSignedIn() || true;
       }
 
       match /share_clicks/{clickId} {
-        allow read, write: if true;
+        allow read: if true;
+        allow write: if true;
       }
     }
 
