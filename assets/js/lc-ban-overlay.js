@@ -1,5 +1,5 @@
 /**
- * nd-ban-overlay.js
+ * lc-ban-overlay.js
  * Lắng nghe thông báo khóa/xóa tài khoản từ Firebase RTDB.
  * Hiển thị overlay toàn màn hình ngay lập tức khi có hành động từ admin/owner.
  * Load script này trên mọi trang của ứng dụng.

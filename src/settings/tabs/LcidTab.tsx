@@ -30,7 +30,7 @@ import { parseCountryInfo, COUNTRY_OPTIONS } from '../utils/countryHelper';
 import { downloadSettingsCardImage } from '../utils/canvasRenderer';
 import { getUserAvatarUrl } from '../../utils/avatarHelper';
 
-interface NdidTabProps {
+interface LcidTabProps {
   user: UserProfile;
   onUserUpdate: (updated: Partial<UserProfile>) => void;
   onOpenPasswordModal: () => void;
@@ -119,12 +119,12 @@ function getRoleAndWorkplaceInfo(user: UserProfile, currentSchool: string, curre
   };
 }
 
-export default function NdidTab({
+export default function LcidTab({
   user,
   onUserUpdate,
   onOpenPasswordModal,
   showToast,
-}: NdidTabProps) {
+}: LcidTabProps) {
   // Local form state - Personal Profile
   const [ndid, setNdid] = useState(user.lcid || user.ndid || '');
   const [fullname, setFullname] = useState(user.fullname || user.displayName || '');

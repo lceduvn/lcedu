@@ -3,7 +3,7 @@ import Navbar from '../components/Navbar';
 import SettingsHeader from './components/SettingsHeader';
 import AccountSwitcherBar from './components/AccountSwitcherBar';
 import SettingsSidebar, { SettingsTabId } from './components/SettingsSidebar';
-import NdidTab from './tabs/NdidTab';
+import LcidTab from './tabs/LcidTab';
 import SecurityTab from './tabs/SecurityTab';
 import PasswordModal from './components/PasswordModal';
 import Toast, { ToastMessage } from './components/Toast';
@@ -407,7 +407,7 @@ export default function SettingsApp({ hideNavbar = false }: { hideNavbar?: boole
             {currentUser ? (
               <>
                 {activeTab === 'general' && (
-                  <NdidTab
+                  <LcidTab
                     user={currentUser}
                     onUserUpdate={handleUserUpdate}
                     onOpenPasswordModal={() => setPasswordModalOpen(true)}
