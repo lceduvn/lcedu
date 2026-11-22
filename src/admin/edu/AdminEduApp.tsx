@@ -588,9 +588,22 @@ export const AdminEduApp: React.FC = () => {
   // Toggle Verified (Đạt chuẩn / Đã kiểm duyệt)
   const handleToggleVerified = async (quizId: string, currentVal: boolean) => {
     try {
+      const targetQuiz = quizzes.find((q) => q.id === quizId);
+      if (!currentVal && targetQuiz) {
+        const score = targetQuiz.auditScore;
+        if (score === undefined || score < 80) {
+          const proceed = window.confirm(
+            `Đề "${targetQuiz.title}" ${
+              score !== undefined ? `chỉ đạt ${score}/100 điểm thẩm định` : 'chưa qua thẩm định AI'
+            }. Theo quy chuẩn, đề cần đạt tối thiểu 80/100 điểm mới đủ điều kiện duyệt đưa lên cổng khảo thí công khai. Bạn có chắc chắn muốn duyệt đưa lên không?`
+          );
+          if (!proceed) return;
+        }
+      }
+
       const newVal = await toggleQuizVerified(quizId, currentVal, user?.ndid || 'Admin');
       addToast(
-        `Đã ${newVal ? 'chứng nhận Đạt chuẩn' : 'hủy kiểm duyệt'} cho đề ${quizId}.`
+        `Đã ${newVal ? 'duyệt đạt chuẩn và đưa lên cổng thi' : 'hủy kiểm duyệt'} cho đề ${quizId}.`
       );
     } catch (e: any) {
       addToast('Lỗi thay đổi trạng thái kiểm duyệt: ' + (e?.message || e), true);
@@ -1316,6 +1329,7 @@ export const AdminEduApp: React.FC = () => {
         questions={questions}
         quizId={pubId || 'quiz_draft'}
         examMeta={{ title: pubTitle, grade: pubClass, subject: pubSubject }}
+        onOpenKeyModal={() => setIsGeminiKeyOpen(true)}
         onApplyFix={(questionIndex, fixedQuestion) => {
           setQuestions((prev) => {
             const next = [...prev];

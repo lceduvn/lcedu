@@ -1,17 +1,135 @@
 /**
- * LCAIAssistantModal.tsx — Hộp thoại Trợ lý Học tập LCAI bằng React 100%
- * Thay thế hoàn toàn script cũ edu_ai.js và data_modal.js.
+ * LCAIAssistantModal.tsx — Hộp thoại Trợ lý Học tập LCAI Đa phiên (Multi-Session Chat)
+ * Hỗ trợ lưu trữ lịch sử nhiều cuộc trò chuyện như ChatGPT/Gemini, ghi nhớ ngữ cảnh đa lượt (Multi-turn),
+ * nhận diện danh tính người dùng và ngữ cảnh trang web, phong cách tự nhiên đa dạng, tuân thủ LCRichEditor.
  */
 import React, { useState, useEffect, useRef } from 'react';
-import { Sparkles, X, Send, Bot, RefreshCw, Paperclip, ChevronDown, Check, Copy } from 'lucide-react';
-import { executeLCAIApiCall } from '../services/lcaiApiService';
+import { 
+  Sparkles, 
+  X, 
+  Send, 
+  Bot, 
+  RefreshCw, 
+  Plus, 
+  Trash2, 
+  MessageSquare, 
+  PanelLeftClose, 
+  PanelLeftOpen, 
+  Clock,
+  ChevronRight,
+  User as UserIcon
+} from 'lucide-react';
+import { executeLCAIApiCall, LCAIContent } from '../services/lcaiApiService';
 import { LCRichEditor } from './LCRichEditor';
+import { RichMediaRenderer } from '../status/components/RichMediaRenderer';
 
-interface Message {
+export interface Message {
   id: string;
   sender: 'user' | 'assistant';
   text: string;
   timestamp: number;
+}
+
+export interface ChatSession {
+  id: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  messages: Message[];
+}
+
+const SESSIONS_STORAGE_KEY = 'lcai_chat_sessions_v2';
+
+function getCurrentUserInfo() {
+  let profile: any = null;
+  try {
+    const raw = localStorage.getItem('nd_user') || localStorage.getItem('lc_user');
+    if (raw) profile = JSON.parse(raw);
+  } catch (_) {}
+  if (!profile && typeof window !== 'undefined' && (window as any).LCAccounts?.getActiveAccount) {
+    try { profile = (window as any).LCAccounts.getActiveAccount(); } catch (_) {}
+  }
+  const name = profile?.displayName || profile?.name || profile?.lcid || profile?.ndid || '';
+  const lcid = profile?.lcid || profile?.ndid || '';
+  const codeId = profile?.codeId || '';
+  const isOwner = profile?.role === 'admin' && (profile?.adminLevel === 'owner' || codeId === '0000');
+  const isAdmin = isOwner || profile?.role === 'admin' || profile?.adminLevel === 'admin';
+  const isTeacher = profile?.eduRole === 'teacher' || profile?.isVerifiedTeacher || profile?.teacherTier === 'verified';
+  
+  let roleName = 'Khách chưa đăng nhập';
+  if (isOwner) roleName = 'Chủ sở hữu hệ thống (Owner)';
+  else if (isAdmin) roleName = 'Quản trị viên (Admin)';
+  else if (isTeacher) roleName = 'Giáo viên LC Edu';
+  else if (profile) roleName = 'Học sinh / Thành viên LC Edu';
+
+  const path = typeof window !== 'undefined' ? window.location.pathname : '/';
+  let pageDesc = 'Trang chủ LC Edu';
+  if (path.startsWith('/teacher/exam')) pageDesc = 'Cổng Giáo viên - Quản lý & Biên soạn Đề thi';
+  else if (path.startsWith('/teacher/learn')) pageDesc = 'Cổng Giáo viên - Soạn thảo Bài học';
+  else if (path.startsWith('/teacher')) pageDesc = 'Cổng Giáo viên LC Edu';
+  else if (path.startsWith('/admin')) pageDesc = 'Trung tâm Quản trị Admin';
+  else if (path.startsWith('/exam')) pageDesc = 'Khảo thí Trực tuyến (Thi & Làm bài kiểm tra)';
+  else if (path.startsWith('/quiz')) pageDesc = 'Đấu trường Quiz LC Edu';
+  else if (path.startsWith('/learn')) pageDesc = 'Học tập & Tài liệu Trực tuyến';
+  else if (path.startsWith('/status')) pageDesc = 'Mạng Xã Hội Status LC Edu';
+  else if (path.startsWith('/timetable')) pageDesc = 'Thời khóa biểu & Lịch học';
+  else if (path.startsWith('/physics-lab')) pageDesc = 'Phòng Thí nghiệm Ảo';
+  else if (path.startsWith('/auth/settings')) pageDesc = 'Cài đặt Tài khoản LC Edu';
+
+  return { profile, name, lcid, codeId, roleName, grade: profile?.grade, path, pageDesc };
+}
+
+function createWelcomeMessage(userInfo: ReturnType<typeof getCurrentUserInfo>): Message {
+  const greeting = userInfo.name
+    ? `Chào <span style="color:#2563eb;font-weight:bold;">${userInfo.name}</span>! Mình là LCAI — Trợ lý học tập của LC Edu. Hôm nay bạn muốn cùng mình ôn tập hay giải quyết bài tập nào?`
+    : `Chào bạn! Mình là <span style="color:#2563eb;font-weight:bold;">LCAI</span> — Trợ lý học tập thông minh của LC Edu. Bạn có câu hỏi nào cần giải đáp không?`;
+  return {
+    id: 'welcome',
+    sender: 'assistant',
+    text: greeting,
+    timestamp: Date.now(),
+  };
+}
+
+function createNewSession(userInfo: ReturnType<typeof getCurrentUserInfo>): ChatSession {
+  const now = Date.now();
+  return {
+    id: `session_${now}_${Math.random().toString(36).substring(2, 7)}`,
+    title: 'Cuộc trò chuyện mới',
+    createdAt: now,
+    updatedAt: now,
+    messages: [createWelcomeMessage(userInfo)],
+  };
+}
+
+function loadSavedSessions(): ChatSession[] {
+  try {
+    const raw = localStorage.getItem(SESSIONS_STORAGE_KEY);
+    if (raw) {
+      const parsed: ChatSession[] = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+    }
+  } catch (_) {}
+  return [];
+}
+
+function saveSessions(sessions: ChatSession[]) {
+  try {
+    localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
+  } catch (err) {
+    console.warn('[LCAI] Lỗi lưu lịch sử trò chuyện:', err);
+  }
+}
+
+function formatSessionTime(timestamp: number): string {
+  const diff = Date.now() - timestamp;
+  if (diff < 60_000) return 'Vừa xong';
+  if (diff < 3600_000) return `${Math.floor(diff / 60_000)} phút trước`;
+  if (diff < 86400_000) return `${Math.floor(diff / 3600_000)} giờ trước`;
+  const date = new Date(timestamp);
+  return `${date.getDate()}/${date.getMonth() + 1}`;
 }
 
 export const LCAIAssistantModal: React.FC<{
@@ -19,28 +137,72 @@ export const LCAIAssistantModal: React.FC<{
   onClose: () => void;
   initialPrompt?: string;
 }> = ({ isOpen, onClose, initialPrompt }) => {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 'welcome',
-      sender: 'assistant',
-      text: 'Xin chào! Mình là **LCAI** — Trợ lý Học tập & Khảo thí thông minh của LC Edu. Bạn đang cần giải đáp câu hỏi nào hay muốn mình hướng dẫn ôn tập nội dung gì?',
-      timestamp: Date.now(),
-    },
-  ]);
+  const [sessions, setSessions] = useState<ChatSession[]>(() => {
+    const saved = loadSavedSessions();
+    if (saved.length > 0) return saved;
+    const initialInfo = getCurrentUserInfo();
+    return [createNewSession(initialInfo)];
+  });
+
+  const [activeSessionId, setActiveSessionId] = useState<string>(() => {
+    return sessions[0]?.id || '';
+  });
+
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  // Đồng bộ session đang kích hoạt
+  const currentSession = sessions.find((s) => s.id === activeSessionId) || sessions[0] || createNewSession(getCurrentUserInfo());
+
+  // Lưu sessions mỗi khi có thay đổi
+  useEffect(() => {
+    if (sessions.length > 0) {
+      saveSessions(sessions);
+    }
+  }, [sessions]);
+
+  // Nhận initialPrompt khi mở từ bên ngoài
   useEffect(() => {
     if (initialPrompt && isOpen) {
       handleSend(initialPrompt);
     }
   }, [initialPrompt, isOpen]);
 
+  // Tự động cuộn xuống cuối khi có tin nhắn mới
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, loading]);
+  }, [currentSession.messages, loading]);
 
+  // Tạo cuộc trò chuyện mới
+  const handleCreateNewSession = () => {
+    const userInfo = getCurrentUserInfo();
+    const newSess = createNewSession(userInfo);
+    setSessions((prev) => [newSess, ...prev]);
+    setActiveSessionId(newSess.id);
+    setInputText('');
+    setIsSidebarOpen(false);
+  };
+
+  // Xóa một cuộc trò chuyện
+  const handleDeleteSession = (sessionId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    const remaining = sessions.filter((s) => s.id !== sessionId);
+    if (remaining.length === 0) {
+      const userInfo = getCurrentUserInfo();
+      const fresh = createNewSession(userInfo);
+      setSessions([fresh]);
+      setActiveSessionId(fresh.id);
+    } else {
+      setSessions(remaining);
+      if (activeSessionId === sessionId) {
+        setActiveSessionId(remaining[0].id);
+      }
+    }
+  };
+
+  // Gửi tin nhắn
   const handleSend = async (textToSend?: string) => {
     const query = (textToSend || inputText).trim();
     if (!query || loading) return;
@@ -52,33 +214,100 @@ export const LCAIAssistantModal: React.FC<{
       timestamp: Date.now(),
     };
 
-    setMessages((prev) => [...prev, userMsg]);
+    // Cập nhật tin nhắn người dùng vào session
+    const updatedMessages = [...currentSession.messages, userMsg];
+    const isFirstQuestion = currentSession.messages.filter((m) => m.sender === 'user').length === 0;
+    const newTitle = isFirstQuestion
+      ? query.slice(0, 32) + (query.length > 32 ? '...' : '')
+      : currentSession.title;
+
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.id === currentSession.id
+          ? {
+              ...s,
+              title: newTitle,
+              updatedAt: Date.now(),
+              messages: updatedMessages,
+            }
+          : s
+      )
+    );
+
     setInputText('');
     setLoading(true);
 
     try {
+      // Chuẩn bị Multi-turn history cho Gemini API
+      const historyContents: LCAIContent[] = updatedMessages
+        .filter((m) => m.id !== 'welcome')
+        .map((m) => ({
+          role: m.sender === 'user' ? 'user' : 'model',
+          parts: [{ text: m.text }],
+        }));
+
+      // Thu thập thông tin người dùng và ngữ cảnh trang web hiện tại
+      const userInfo = getCurrentUserInfo();
+      const userContext = `[THÔNG TIN NGƯỜI DÙNG HIỆN TẠI]:
+- Họ và tên: ${userInfo.name || 'Khách (chưa đăng nhập tài khoản)'}
+- LCID: ${userInfo.lcid || 'Chưa có'}
+- Vai trò: ${userInfo.roleName}
+- Khối lớp: ${userInfo.grade || 'Chưa cập nhật'}
+- Trang web hiện tại: ${userInfo.path} (${userInfo.pageDesc})
+- Thời gian hiện tại: ${new Date().toLocaleString('vi-VN')}`;
+
       const response = await executeLCAIApiCall({
-        prompt: query,
-        context: 'Trợ lý học tập LCAI hỗ trợ giải đáp câu hỏi bài tập, đề thi và hướng dẫn hệ thống LC Edu ngắn gọn, chuẩn xác.',
+        contents: historyContents,
+        context: userContext,
       });
+
+      const responseText =
+        typeof response === 'string'
+          ? response
+          : (response as any).content || String(response);
 
       const aiMsg: Message = {
         id: `ai_${Date.now()}`,
         sender: 'assistant',
-        text: response.content || 'Rất tiếc, LCAI chưa thể trả lời câu hỏi này lúc này. Vui lòng thử lại sau giây lát!',
+        text:
+          responseText ||
+          'Rất tiếc, LCAI chưa thể trả lời câu hỏi này lúc này. Bạn hãy thử lại xem sao nhé!',
         timestamp: Date.now(),
       };
-      setMessages((prev) => [...prev, aiMsg]);
+
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === currentSession.id
+            ? {
+                ...s,
+                updatedAt: Date.now(),
+                messages: [...updatedMessages, aiMsg],
+              }
+            : s
+        )
+      );
     } catch (err: any) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `err_${Date.now()}`,
-          sender: 'assistant',
-          text: 'Đã xảy ra lỗi khi kết nối với LCAI. Vui lòng thử lại!',
-          timestamp: Date.now(),
-        },
-      ]);
+      console.error('[LCAI Modal] Lỗi gọi AI:', err);
+      const errMsg: Message = {
+        id: `err_${Date.now()}`,
+        sender: 'assistant',
+        text:
+          'Đã xảy ra lỗi khi kết nối với LCAI (' +
+          (err.message || 'Lỗi không xác định') +
+          '). Bạn vui lòng kiểm tra lại kết nối hoặc thử lại sau nhé!',
+        timestamp: Date.now(),
+      };
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === currentSession.id
+            ? {
+                ...s,
+                updatedAt: Date.now(),
+                messages: [...updatedMessages, errMsg],
+              }
+            : s
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -87,95 +316,212 @@ export const LCAIAssistantModal: React.FC<{
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="w-full max-w-2xl h-[85vh] max-h-[720px] bg-white rounded-3xl shadow-2xl flex flex-col border border-slate-200 overflow-hidden">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="w-full max-w-4xl h-[90vh] max-h-[780px] bg-white rounded-3xl shadow-2xl flex flex-col border border-slate-200 overflow-hidden relative">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 text-white shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center shadow-xs">
-              <Sparkles className="w-5 h-5 text-amber-300" />
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-slate-100 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 text-white shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            {/* Nút Toggle Sidebar Lịch sử hội thoại */}
+            <button
+              type="button"
+              onClick={() => setIsSidebarOpen((prev) => !prev)}
+              className="p-1.5 sm:p-2 bg-white/15 hover:bg-white/25 text-white rounded-xl transition-all cursor-pointer shrink-0"
+              title={isSidebarOpen ? 'Đóng lịch sử trò chuyện' : 'Mở danh sách các cuộc trò chuyện'}
+              aria-label="Lịch sử trò chuyện"
+            >
+              {isSidebarOpen ? <PanelLeftClose className="w-4 h-4 sm:w-5 sm:h-5" /> : <PanelLeftOpen className="w-4 h-4 sm:w-5 sm:h-5" />}
+            </button>
+
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center shadow-xs shrink-0">
+              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300" />
             </div>
-            <div>
+
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className="font-black text-base tracking-tight">Trợ lý Học tập LCAI</span>
-                <span className="px-2 py-0.5 text-[10px] font-black bg-amber-400 text-blue-950 rounded-full uppercase tracking-wider">
+                <span className="font-black text-sm sm:text-base tracking-tight truncate">
+                  {currentSession.title}
+                </span>
+                <span className="px-1.5 py-0.5 text-[9px] font-black bg-amber-400 text-blue-950 rounded-full uppercase tracking-wider shrink-0">
                   2.0
                 </span>
               </div>
-              <p className="text-xs text-blue-100 font-medium">Được huấn luyện riêng cho khảo thí & bài học LC Edu</p>
+              <p className="text-[11px] text-blue-100 truncate">
+                LCAI · Trợ lý Học tập & Khảo thí LC Edu
+              </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 text-white/80 hover:text-white hover:bg-white/10 rounded-full transition-all cursor-pointer"
-            aria-label="Đóng cửa sổ"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
 
-        {/* Message Viewport */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-slate-50/50">
-          {messages.map((m) => {
-            const isUser = m.sender === 'user';
-            return (
-              <div
-                key={m.id}
-                className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'} animate-in fade-in-50`}
-              >
-                {!isUser && (
-                  <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                    <Bot className="w-4 h-4" />
-                  </div>
-                )}
-                <div
-                  className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-xs ${
-                    isUser
-                      ? 'bg-blue-600 text-white rounded-br-xs'
-                      : 'bg-white border border-slate-200/80 text-slate-800 rounded-bl-xs'
-                  }`}
-                >
-                  <div className="whitespace-pre-wrap break-words">{m.text}</div>
-                </div>
-              </div>
-            );
-          })}
-          {loading && (
-            <div className="flex gap-3 justify-start items-center text-slate-500 text-xs italic pl-11">
-              <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />
-              <span>LCAI đang suy nghĩ và tổng hợp câu trả lời...</span>
-            </div>
-          )}
-          <div ref={messagesEndRef} />
-        </div>
-
-        {/* Input Bar */}
-        <div className="p-3 sm:p-4 border-t border-slate-100 bg-white shrink-0">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSend();
-            }}
-            className="flex items-center gap-2"
-          >
-            <input
-              type="text"
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              placeholder="Nhập câu hỏi hoặc yêu cầu hướng dẫn bài tập..."
-              className="flex-1 px-4 py-3 bg-slate-100 border border-slate-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-              disabled={loading}
-            />
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            {/* Nút tạo cuộc trò chuyện mới nhanh trên header */}
             <button
-              type="submit"
-              disabled={!inputText.trim() || loading}
-              className="px-5 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-2xl transition-all shadow-md flex items-center gap-1.5 cursor-pointer shrink-0"
+              type="button"
+              onClick={handleCreateNewSession}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/15 hover:bg-white/25 text-white text-xs font-bold rounded-xl transition-all cursor-pointer"
+              title="Bắt đầu cuộc trò chuyện mới"
             >
-              <Send className="w-4 h-4" />
-              <span className="hidden sm:inline text-xs">Gửi</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Đoạn chat mới</span>
             </button>
-          </form>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 text-white/80 hover:text-white hover:bg-white/10 rounded-full transition-all cursor-pointer"
+              aria-label="Đóng cửa sổ"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Main Content: Sidebar + Chat Box */}
+        <div className="flex-1 flex min-h-0 relative overflow-hidden bg-slate-50/50">
+          {/* Sidebar Danh Sách Các Cuộc Trò Chuyện (Giống ChatGPT / Gemini) */}
+          {isSidebarOpen && (
+            <>
+              {/* Mobile overlay */}
+              <div
+                className="sm:hidden fixed inset-0 z-20 bg-slate-900/30 backdrop-blur-2xs"
+                onClick={() => setIsSidebarOpen(false)}
+                aria-hidden="true"
+              />
+              <aside className="absolute sm:relative z-30 left-0 top-0 bottom-0 w-[260px] sm:w-[280px] bg-white border-r border-slate-200/90 flex flex-col shadow-xl sm:shadow-none animate-in slide-in-from-left duration-200 shrink-0">
+                {/* Header Sidebar */}
+                <div className="p-3 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleCreateNewSession}
+                    className="flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Cuộc trò chuyện mới</span>
+                  </button>
+                </div>
+
+                {/* Danh sách các đoạn chat */}
+                <div className="flex-1 overflow-y-auto p-2 space-y-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                  <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                    Lịch sử ({sessions.length})
+                  </div>
+                  {sessions.map((sess) => {
+                    const isActive = sess.id === currentSession.id;
+                    return (
+                      <div
+                        key={sess.id}
+                        onClick={() => {
+                          setActiveSessionId(sess.id);
+                          setIsSidebarOpen(false);
+                        }}
+                        className={`group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs transition-all cursor-pointer ${
+                          isActive
+                            ? 'bg-blue-50 text-blue-700 font-bold border border-blue-200/80 shadow-2xs'
+                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <MessageSquare className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate leading-tight">{sess.title}</p>
+                            <span className="text-[10px] text-slate-400 font-normal">
+                              {formatSessionTime(sess.updatedAt)}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteSession(sess.id, e)}
+                          className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all shrink-0"
+                          title="Xóa đoạn chat này"
+                          aria-label="Xóa đoạn chat"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Footer Sidebar */}
+                <div className="p-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between shrink-0">
+                  <div className="flex items-center gap-1.5 truncate">
+                    <UserIcon className="w-3 h-3 text-slate-400 shrink-0" />
+                    <span className="truncate">{getCurrentUserInfo().name || 'Khách'}</span>
+                  </div>
+                  <span className="font-mono text-[9px] text-slate-300">LC Edu</span>
+                </div>
+              </aside>
+            </>
+          )}
+
+          {/* Chat Messages Viewport */}
+          <div className="flex-1 flex flex-col min-w-0 h-full">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+              {currentSession.messages.map((m) => {
+                const isUser = m.sender === 'user';
+                return (
+                  <div
+                    key={m.id}
+                    className={`flex gap-2.5 sm:gap-3 ${isUser ? 'justify-end' : 'justify-start'} animate-in fade-in-50`}
+                  >
+                    {!isUser && (
+                      <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
+                        <Bot className="w-4 h-4" />
+                      </div>
+                    )}
+                    <div
+                      className={`max-w-[88%] sm:max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-xs ${
+                        isUser
+                          ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-br-xs [&_*]:text-white'
+                          : 'bg-white border border-slate-200/80 text-slate-800 rounded-bl-xs'
+                      }`}
+                    >
+                      <RichMediaRenderer
+                        content={m.text}
+                        className={isUser ? '[&_*]:text-white [&_.katex]:text-white' : ''}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+
+              {loading && (
+                <div className="flex gap-3 justify-start items-center text-slate-500 text-xs italic pl-10 sm:pl-11 animate-pulse">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                  <span>LCAI đang suy nghĩ...</span>
+                </div>
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+
+            {/* Input Bar — Sử dụng Nhập liệu LC (LCRichEditor) chuẩn hệ thống LC Edu */}
+            <div className="p-3 sm:p-4 border-t border-slate-100 bg-white shrink-0 space-y-2">
+              <LCRichEditor
+                value={inputText}
+                onChange={setInputText}
+                placeholder="Nhập câu hỏi hoặc yêu cầu hướng dẫn bài tập (hỗ trợ $LaTeX$, ảnh, tệp)..."
+                minRows={2}
+                disabled={loading}
+                enableMention={true}
+                showToolbar={true}
+                enableImageUpload={true}
+                enableFileUpload={true}
+              />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-400 truncate">
+                  Công cụ chuẩn <b>Nhập liệu LC</b> · Hỗ trợ Toán LaTeX & Đa phương tiện
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleSend()}
+                  disabled={!inputText.trim() || loading}
+                  className="px-4 sm:px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition-all shadow-sm flex items-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Gửi</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

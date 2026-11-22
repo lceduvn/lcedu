@@ -27,6 +27,7 @@ import {
   voteStatusPoll,
   updateStatusPostSettings,
 } from '../services/statusService';
+import { triggerReAuthNotice, isFirebasePermissionError } from '../../utils/reauthHelper';
 import { RichMediaRenderer } from './RichMediaRenderer';
 import { PollRenderer } from './PollRenderer';
 import { ThreadsPostMenu } from './ThreadsPostMenu';
@@ -193,6 +194,12 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
       setLiked(wasLiked);
       setLikesCount((prev) => (wasLiked ? prev + 1 : prev - 1));
       showToast?.('Không thể tương tác, vui lòng thử lại', 'error');
+      if (isFirebasePermissionError(err)) {
+        triggerReAuthNotice({
+          errorMessage: 'Lỗi 403 Forbidden / Permission Denied khi tương tác với bài viết.',
+          sourceContext: 'Thích bài viết (Status LC)',
+        });
+      }
     } finally {
       setLikeProcessing(false);
     }
@@ -234,6 +241,12 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
       showToast?.('Đã ghi nhận bình chọn của bạn!', 'success');
     } catch (err: any) {
       showToast?.(err?.message || 'Không thể bình chọn', 'error');
+      if (isFirebasePermissionError(err)) {
+        triggerReAuthNotice({
+          errorMessage: 'Lỗi 403 Forbidden / Permission Denied khi bình chọn.',
+          sourceContext: 'Bình chọn thăm dò ý kiến (Status LC)',
+        });
+      }
     }
   };
 
@@ -287,6 +300,12 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
     } catch (err: any) {
       console.error('[PostCard] Lỗi khi xóa bài viết:', err);
       showToast?.(err?.message || 'Không thể xóa bài viết', 'error');
+      if (isFirebasePermissionError(err)) {
+        triggerReAuthNotice({
+          errorMessage: 'Lỗi 403 Forbidden / Permission Denied khi xóa bài viết.',
+          sourceContext: 'Xóa bài viết (Status LC)',
+        });
+      }
     }
   };
 
@@ -322,6 +341,12 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
       setReplyTo(null);
     } catch (err: any) {
       showToast?.(err?.message || 'Không thể gửi trả lời', 'error');
+      if (isFirebasePermissionError(err)) {
+        triggerReAuthNotice({
+          errorMessage: 'Lỗi 403 Forbidden / Permission Denied khi gửi bình luận.',
+          sourceContext: 'Gửi bình luận (Status LC)',
+        });
+      }
     } finally {
       setSubmittingComment(false);
     }
@@ -345,6 +370,12 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
     } catch (err: any) {
       console.error('[PostCard] Lỗi khi xóa bình luận:', err);
       showToast?.(err?.message || 'Không thể xóa bình luận', 'error');
+      if (isFirebasePermissionError(err)) {
+        triggerReAuthNotice({
+          errorMessage: 'Lỗi 403 Forbidden / Permission Denied khi xóa bình luận.',
+          sourceContext: 'Xóa bình luận (Status LC)',
+        });
+      }
     }
   };
 

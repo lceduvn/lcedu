@@ -655,10 +655,12 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
         }
         .lc-editor-body .is-editor-empty:first-child::before {
           content: attr(data-placeholder);
-          float: left;
           color: #94a3b8;
           pointer-events: none;
-          height: 0;
+          display: block;
+          white-space: normal;
+          word-break: break-word;
+          overflow-wrap: break-word;
         }
         .lc-editor-body mark {
           border-radius: 2px;

@@ -1,36 +1,35 @@
 import React, { useState, useEffect } from 'react';
 import {
-  GraduationCap,
   FileEdit,
-  FileText,
   Users,
-  BarChart3,
   BookOpen,
-  Sparkles,
-  ShieldCheck,
-  Key,
-  ExternalLink,
-  ArrowRight,
-  Clock,
-  CheckCircle,
-  HelpCircle,
-  ChevronRight,
-  Layers,
-  Settings,
-  FolderKanban,
-  FileQuestion,
-  UserCheck,
   Zap,
-  Trophy
+  HelpCircle,
+  ArrowRight,
+  X,
+  CheckCircle2,
+  Sparkles
 } from 'lucide-react';
 import { listenToAdminAuth } from './services/firebaseService';
 import type { AdminUser } from './types';
-import { GeminiKeyModal } from './components/modals/GeminiKeyModal';
+import { AmbientCaroBackground } from '../../components/AmbientCaroBackground';
+
+interface ToolDetail {
+  id: string;
+  title: string;
+  actionUrl: string;
+  icon: any;
+  iconBg: string;
+  btnBg: string;
+  summary: string;
+  features: string[];
+  useCases: string[];
+}
 
 export const TeacherHubApp: React.FC = () => {
   const [user, setUser] = useState<AdminUser | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
-  const [isGeminiKeyOpen, setIsGeminiKeyOpen] = useState(false);
+  const [selectedTool, setSelectedTool] = useState<ToolDetail | null>(null);
 
   useEffect(() => {
     let unsubAuth: (() => void) | null = null;
@@ -46,6 +45,15 @@ export const TeacherHubApp: React.FC = () => {
     };
   }, []);
 
+  // Lắng nghe phím ESC để đóng modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedTool(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   const displayLcid = user?.lcid || user?.ndid || user?.displayName || user?.uid || 'Giáo viên';
   const isAdmin =
     user?.adminLevel === 'owner' || user?.role === 'admin' || user?.adminLevel === 'admin';
@@ -55,116 +63,101 @@ export const TeacherHubApp: React.FC = () => {
     user?.role === 'teacher' ||
     user?.role === 'manager';
 
-  const teacherTools = [
+  const teacherTools: ToolDetail[] = [
     {
-      id: 'teacher-learn',
-      title: 'Biên Soạn Tài Liệu & Bài Giảng Trực Tuyến',
-      badge: 'Bố cục Docx & AI Studio',
-      badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-      desc: 'Soạn thảo bài học trực quan dạng trang giấy Word A4, hỗ trợ hình ảnh, video, âm thanh, bảng biểu, công thức LaTeX, vẽ hình đồ thị LaTeX/SVG và AI chuyển đổi từ tệp Word (.docx), PowerPoint (.pptx), PDF.',
-      icon: BookOpen,
-      iconBg: 'bg-emerald-500/10 text-emerald-600',
-      actionText: 'Mở Studio Bài Giảng',
-      actionUrl: '/teacher/learn',
+      id: 'teacher-exam',
+      title: 'Tạo bài kiểm tra',
+      actionUrl: '/teacher/exam',
+      icon: FileEdit,
+      iconBg: 'bg-blue-50 text-blue-600 border border-blue-100',
+      btnBg: 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-500/20',
+      summary: 'Biên soạn, nhập khẩu và quản lý toàn diện các kỳ thi, bài kiểm tra đánh giá theo cấu trúc chuẩn GDPT 2018.',
       features: [
-        'Trình soạn thảo trực quan dạng trang giấy A4 Word (WYSIWYG)',
-        'Vẽ đồ thị hàm số và sơ đồ hình học bằng mã LaTeX / SVG trực tiếp',
-        'Trợ lý AI bóc tách bài học từ tệp Word (.docx), PowerPoint (.pptx) và PDF',
-        'Tích hợp đa phương tiện (Video YouTube/MP4, Audio bài giảng, Bảng biểu)',
+        'Hỗ trợ 4 định dạng câu hỏi chuẩn: Trắc nghiệm 4 lựa chọn, Đúng/Sai nhiều ý, Trả lời ngắn, và Tự luận.',
+        'Nhập đề siêu tốc tự động từ tệp Word (.docx) hoặc mã JSON đề thi.',
+        'Trợ lý Gemini AI hỗ trợ tạo đề thi thông minh theo ma trận kiến thức và chủ đề.',
+        'Tích hợp công thức Toán học LaTeX, hình vẽ SVG/hình học và bảng biểu khoa học.',
+        'Cấu hình chế độ giám sát thi thông minh: toàn màn hình, chống rời tab, ghi nhận vi phạm.',
+        'Hỗ trợ trộn đề tự động, phân chia mã đề con (variants) và đính kèm tài liệu tham khảo.'
       ],
+      useCases: [
+        'Tạo đề thi 15 phút, 1 tiết, giữa kỳ và cuối học kỳ cho học sinh.',
+        'Biên soạn ngân hàng đề thi thử tốt nghiệp THPT chuẩn cấu trúc mới.',
+        'Tổ chức khảo sát năng lực đầu năm hoặc kiểm tra chuyên đề.'
+      ]
     },
     {
       id: 'teacher-quiz',
-      title: 'Đấu Trí Trực Tiếp (Quiz LC)',
-      badge: 'Gamified tương tác',
-      badgeColor: 'bg-purple-50 text-purple-700 border-purple-200',
-      desc: 'Tổ chức phòng thi đấu trắc nghiệm trực tiếp Quiz LC với mã PIN 6 số, mã QR, bảng xếp hạng và ma trận tiến độ cả lớp cập nhật theo thời gian thực (chuẩn hệ thống đề thi LC Edu).',
-      icon: Zap,
-      iconBg: 'bg-purple-500/10 text-purple-600',
-      actionText: 'Mở Phòng Quiz LC',
+      title: 'Tạo câu hỏi Quiz',
       actionUrl: '/teacher/quiz',
+      icon: Zap,
+      iconBg: 'bg-purple-50 text-purple-600 border border-purple-100',
+      btnBg: 'bg-purple-600 hover:bg-purple-700 text-white shadow-purple-500/20',
+      summary: 'Tạo ngân hàng câu hỏi trắc nghiệm tương tác và tổ chức phòng thi đấu trực tiếp theo thời gian thực (Gamified Learning).',
       features: [
-        'Mở phòng trực tiếp với mã PIN 6 số và mã QR quét nhanh',
-        'Soạn đề tương tự hệ thống Exam của LC Edu (loại trừ tự luận)',
-        'Cài đặt chế độ thi đấu (Tự do hoặc Cả lớp đồng bộ) do giáo viên quản lý',
-        'Bảng xếp hạng (Leaderboard) & Ma trận câu hỏi thời gian thực',
+        'Tạo câu hỏi trắc nghiệm sinh động với hình ảnh minh họa, âm thanh và giới hạn thời gian cho từng câu.',
+        'Mở phòng thi đấu trực tiếp ngay trên lớp bằng mã PIN 6 số hoặc mã QR để học sinh tham gia bằng điện thoại/máy tính.',
+        'Chế độ thi linh hoạt: Cả lớp làm đồng bộ theo nhịp giáo viên chuyển câu hoặc Học sinh tự do làm theo tốc độ riêng.',
+        'Bảng xếp hạng (Leaderboard) trực tiếp cập nhật điểm số và thứ hạng ngay sau mỗi câu hỏi.',
+        'Báo cáo ma trận trả lời của cả lớp theo thời gian thực giúp giáo viên chữa bài ngay tại chỗ.'
       ],
+      useCases: [
+        'Khởi động đầu giờ học bằng mini-game trả lời nhanh để tạo hứng thú.',
+        'Củng cố kiến thức cuối bài học, kiểm tra độ hiểu bài ngay lập tức.',
+        'Tổ chức các cuộc thi đấu trí, rung chuông vàng trong lớp học hoặc sinh hoạt ngoại khóa.'
+      ]
     },
     {
-      id: 'teacher-exam',
-      title: 'Biên soạn & Quản lý Đề thi',
-      badge: 'Công cụ cốt lõi',
-      badgeColor: 'bg-blue-50 text-blue-700 border-blue-200',
-      desc: 'Soạn thảo đề thi chuẩn cấu trúc GDPT 2018 (Trắc nghiệm 4 lựa chọn, Đúng/Sai, Trả lời ngắn, Tự luận), hỗ trợ ngữ liệu chung, đa phương tiện và phòng thi mô phỏng.',
-      icon: FileEdit,
-      iconBg: 'bg-blue-500/10 text-blue-600',
-      actionText: 'Mở Trình Soạn Đề',
-      actionUrl: '/teacher/exam',
+      id: 'teacher-learn',
+      title: 'Tạo bài học',
+      actionUrl: '/teacher/learn',
+      icon: BookOpen,
+      iconBg: 'bg-emerald-50 text-emerald-600 border border-emerald-100',
+      btnBg: 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/20',
+      summary: 'Studio biên soạn giáo án điện tử, bài giảng số và tài liệu học tập trực quan định dạng trang chuẩn A4.',
       features: [
-        'Soạn đề thủ công hoặc nạp từ file Word (.docx) & JSON',
-        'Tạo đề thi tự động bằng trí tuệ nhân tạo Gemini AI',
-        'Cấu hình giám sát thi toàn diện (Cam, Mic, Chặn rời tab)',
-        'Cộng tác đồng tác giả & phân quyền theo CodeID',
+        'Trình soạn thảo trực quan WYSIWYG theo bố cục trang giấy Word A4 thực tế, dễ in ấn và xuất bản.',
+        'AI Studio: Tự động trích xuất và chuyển đổi nhanh từ file Word (.docx), PowerPoint (.pptx) và PDF sang bài học số.',
+        'Vẽ đồ thị hàm số và sơ đồ hình học giải tích trực tiếp bằng mã LaTeX / SVG chuyên nghiệp.',
+        'Nhúng đa phương tiện phong phú: Video YouTube/MP4, Audio bài giảng, bảng biểu, hộp ghi chú trực quan.',
+        'Đồng bộ tài liệu học tập với hệ thống câu hỏi kiểm tra liên kết trực tiếp vào bài.'
       ],
+      useCases: [
+        'Biên soạn bài giảng lý thuyết chuyên đề để học sinh tự học trước ở nhà (lớp học đảo ngược).',
+        'Lưu trữ và chia sẻ đề cương ôn tập, cẩm nang kiến thức từng chương.',
+        'Xây dựng kho học liệu số dùng chung cho tổ bộ môn hoặc nhà trường.'
+      ]
     },
     {
       id: 'teacher-class',
-      title: 'Quản lý Lớp học & Giám sát',
-      badge: 'Không gian lớp học',
-      badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-      desc: 'Tổ chức các lớp học trực tuyến riêng tư hoặc công khai, thêm học sinh theo LCID, giao đề thi trực tiếp và theo dõi lịch sử làm bài chi tiết.',
+      title: 'Quản lí lớp học',
+      actionUrl: '/teacher/class',
       icon: Users,
-      iconBg: 'bg-emerald-500/10 text-emerald-600',
-      actionText: 'Quản Lý Lớp Học',
-      actionUrl: '/teacher/class',
+      iconBg: 'bg-amber-50 text-amber-600 border border-amber-100',
+      btnBg: 'bg-amber-600 hover:bg-amber-700 text-white shadow-amber-500/20',
+      summary: 'Không gian tổ chức lớp học ảo, kết nối học sinh theo LCID, phân phối bài thi và theo dõi tiến độ toàn diện.',
       features: [
-        'Tạo lớp học công khai hoặc mã mời tham gia nhanh',
-        'Giao đề thi đã xuất bản cho từng lớp chỉ với 1 click',
-        'Bảng xếp hạng thời gian thực và lịch sử thao tác của thí sinh',
-        'Phân tích phổ điểm và phát hiện gian lận bằng AI',
+        'Tạo lớp học theo môn, khối lớp với mã mời tham gia nhanh hoặc thêm học sinh qua LCID.',
+        'Giao bài kiểm tra và bài giảng tới từng lớp chỉ với 1 thao tác, đặt lịch mở/đóng bài làm linh hoạt.',
+        'Thống kê phổ điểm trực quan, tỷ lệ hoàn thành, thời gian nộp bài và phân tích câu hỏi học sinh hay làm sai.',
+        'Lịch sử làm bài và giám sát thí sinh chi tiết: xem lại từng câu trả lời, cảnh báo rời tab thi.',
+        'Xuất bảng điểm chi tiết hỗ trợ tổng kết điểm số lớp học.'
       ],
-    },
-    {
-      id: 'exam-analytics',
-      title: 'Thống kê & Phân tích Đề thi',
-      badge: 'Báo cáo năng lực',
-      badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-      desc: 'Báo cáo chi tiết các đợt làm bài, tỷ lệ câu đúng/sai theo từng ma trận nhận thức, phân loại mức độ học sinh và cảnh báo gian lận khách quan.',
-      icon: BarChart3,
-      iconBg: 'bg-indigo-500/10 text-indigo-600',
-      actionText: 'Xem Thống Kê Điểm',
-      actionUrl: '/teacher/class',
-      features: [
-        'Phổ điểm trực quan và điểm trung bình lớp học',
-        'Xác định các dạng câu hỏi học sinh còn yếu',
-        'Lịch sử thoát toàn màn hình và hành vi bất thường',
-        'Xuất dữ liệu kết quả phục vụ chấm thi',
-      ],
-    },
-    {
-      id: 'edu-portal',
-      title: 'Cổng Khám phá & Làm thử Đề',
-      badge: 'Góc nhìn học sinh',
-      badgeColor: 'bg-amber-50 text-amber-700 border-amber-200',
-      desc: 'Truy cập cổng LC Edu trung tâm để trải nghiệm toàn bộ kho đề thi đã xuất bản công khai từ góc nhìn của học sinh.',
-      icon: BookOpen,
-      iconBg: 'bg-amber-500/10 text-amber-600',
-      actionText: 'Về Cổng LC Edu',
-      actionUrl: '/',
-      features: [
-        'Duyệt đề thi theo khối lớp (Lớp 10, 11, 12, ĐH...) và môn học',
-        'Kiểm tra đề thi có gắn nhãn Đạt chuẩn GDPT 2018',
-        'Vào phòng thi nhanh bằng mã đề hoặc đường dẫn rút gọn',
-      ],
+      useCases: [
+        'Quản lý danh sách học sinh các lớp giảng dạy chính khóa và bồi dưỡng.',
+        'Giao bài tập về nhà và kiểm tra định kỳ cho từng nhóm đối tượng học sinh.',
+        'Theo dõi tiến bộ học tập của từng cá nhân qua từng giai đoạn.'
+      ]
     },
   ];
 
   if (authChecking) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs font-bold text-slate-500">Đang kiểm tra tài khoản Giáo viên...</p>
+      <div className="relative min-h-screen flex items-center justify-center">
+        <AmbientCaroBackground />
+        <div className="relative z-10 flex flex-col items-center gap-2">
+          <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs font-semibold text-slate-500">Đang tải...</p>
         </div>
       </div>
     );
@@ -173,20 +166,21 @@ export const TeacherHubApp: React.FC = () => {
   // Not logged in
   if (!user) {
     return (
-      <div className="min-h-[75vh] flex items-center justify-center px-4 bg-slate-50">
-        <div className="bg-white rounded-3xl p-8 max-w-md w-full text-center border border-slate-200/90 shadow-sm space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto text-2xl font-black">
+      <div className="relative min-h-[70vh] flex items-center justify-center p-4">
+        <AmbientCaroBackground />
+        <div className="relative z-10 bg-white/90 backdrop-blur-md rounded-2xl p-6 max-w-sm w-full text-center border border-slate-200/80 shadow-sm space-y-3">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto text-lg font-black">
             🔒
           </div>
-          <h2 className="text-xl font-black text-slate-900">Yêu cầu đăng nhập</h2>
-          <p className="text-xs text-slate-500 font-medium leading-relaxed">
-            Khu vực này chỉ dành cho giáo viên và người ra đề thi. Vui lòng đăng nhập bằng tài khoản NDID để tiếp tục.
+          <h2 className="text-base font-bold text-slate-900">Yêu cầu đăng nhập</h2>
+          <p className="text-xs text-slate-500">
+            Dành cho giáo viên LC Edu. Vui lòng đăng nhập để tiếp tục.
           </p>
           <a
             href={`/auth/login/?redirect=${encodeURIComponent(window.location.pathname)}`}
-            className="inline-block w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black transition-all shadow-xs"
+            className="inline-block w-full py-2 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white rounded-lg text-xs font-bold transition-all shadow-xs"
           >
-            Đăng nhập tài khoản NDID
+            Đăng nhập
           </a>
         </div>
       </div>
@@ -196,27 +190,28 @@ export const TeacherHubApp: React.FC = () => {
   // Logged in but not teacher
   if (!isTeacher) {
     return (
-      <div className="min-h-[75vh] flex items-center justify-center px-4 bg-slate-50">
-        <div className="bg-white rounded-3xl p-8 max-w-lg w-full text-center border border-amber-200 shadow-sm space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto text-2xl font-black">
-            <GraduationCap className="w-7 h-7" />
+      <div className="relative min-h-[70vh] flex items-center justify-center p-4">
+        <AmbientCaroBackground />
+        <div className="relative z-10 bg-white/90 backdrop-blur-md rounded-2xl p-6 max-w-sm w-full text-center border border-slate-200/80 shadow-sm space-y-3">
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto text-lg font-black">
+            ⚠️
           </div>
-          <h2 className="text-xl font-black text-slate-900">Không có quyền truy cập Cổng Giáo viên</h2>
-          <p className="text-xs text-slate-600 font-medium leading-relaxed">
-            Tài khoản <span className="font-bold text-slate-800">{displayLcid}</span> chưa được cấp quyền Giáo viên. Để được kích hoạt vai trò này và sử dụng các công cụ biên soạn đề thi, vui lòng liên hệ quản trị viên thông qua mục hỗ trợ trên thanh điều hướng.
+          <h2 className="text-base font-bold text-slate-900">Chưa cấp quyền Giáo viên</h2>
+          <p className="text-xs text-slate-500">
+            Tài khoản <span className="font-semibold text-slate-700">{displayLcid}</span> chưa có quyền Giáo viên.
           </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+          <div className="flex items-center justify-center gap-2 pt-1">
             <a
               href="/"
-              className="w-full sm:w-auto px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs rounded-xl transition-all"
+              className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 active:scale-98 text-slate-700 font-semibold text-xs rounded-lg transition-all"
             >
-              Về cổng LC Edu
+              Về trang chủ
             </a>
             <a
-              href="/class/"
-              className="w-full sm:w-auto px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs rounded-xl shadow-xs transition-all"
+              href="/class"
+              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white font-semibold text-xs rounded-lg transition-all shadow-xs"
             >
-              Lớp học của tôi
+              Lớp học
             </a>
           </div>
         </div>
@@ -225,202 +220,163 @@ export const TeacherHubApp: React.FC = () => {
   }
 
   return (
-    <div className="h-full w-full bg-slate-50 text-slate-800 flex flex-col overflow-hidden min-h-0">
-      {/* Header Banner */}
-      <div className="shrink-0 bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 py-8 md:px-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-black tracking-wide uppercase border border-blue-200">
-                  <GraduationCap className="w-4 h-4" />
-                  Cổng Giáo Viên • Teacher Hub
-                </span>
-                {isAdmin && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[11px] font-black border border-purple-200">
-                    <ShieldCheck className="w-3.5 h-3.5" /> Quản trị viên
-                  </span>
-                )}
-              </div>
-              <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight">
-                Không Gian Dành Cho Giáo Viên &amp; Người Ra Đề
-              </h1>
-              <p className="text-xs md:text-sm text-slate-500 max-w-2xl font-medium leading-relaxed">
-                Nền tảng công cụ giáo dục toàn diện của LC Edu: Quản lý kho đề thi chuẩn GDPT 2018, tổ chức lớp học, giám sát phòng thi thông minh và phân tích kết quả bài làm.
-              </p>
-            </div>
+    <div className="relative h-full w-full text-slate-800 flex flex-col overflow-hidden min-h-0">
+      {/* Nền CaroLC */}
+      <AmbientCaroBackground />
 
-            {/* Quick Actions / User Info */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-              <div className="flex items-center gap-2.5 px-3.5 py-2 bg-slate-50 rounded-2xl border border-slate-200">
-                <div className="w-7 h-7 rounded-xl bg-blue-600 text-white font-black flex items-center justify-center text-xs">
-                  {displayLcid.charAt(0).toUpperCase()}
+      {/* Main Container - Compact Grid */}
+      <div className="relative z-10 flex-1 min-h-0 w-full overflow-y-auto px-4 py-8 md:px-6 flex flex-col justify-center">
+        <div className="max-w-3xl w-full mx-auto space-y-4">
+          <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight text-center">
+            Giáo viên
+          </h1>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {teacherTools.map((tool) => {
+              const Icon = tool.icon;
+
+              return (
+                <div
+                  key={tool.id}
+                  className="group relative bg-white/85 hover:bg-white backdrop-blur-md rounded-2xl border border-slate-200/80 hover:border-blue-400/80 p-3.5 sm:p-4 shadow-xs hover:shadow-md transition-all duration-200 flex items-center justify-between gap-3"
+                >
+                  {/* Phần Icon và Tiêu đề */}
+                  <a
+                    href={tool.actionUrl}
+                    className="flex items-center gap-3 min-w-0 flex-1 group/title cursor-pointer"
+                  >
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${tool.iconBg}`}>
+                      <Icon className="w-4.5 h-4.5" />
+                    </div>
+                    <h2 className="text-sm font-bold text-slate-800 group-hover/title:text-blue-600 transition-colors truncate">
+                      {tool.title}
+                    </h2>
+                  </a>
+
+                  {/* Bộ nút: Nút ? công dụng và Nút Mở trang */}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      aria-label={`Xem chi tiết công dụng ${tool.title}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setSelectedTool(tool);
+                      }}
+                      className="w-7 h-7 rounded-lg flex items-center justify-center bg-slate-100 hover:bg-blue-50 text-slate-500 hover:text-blue-600 border border-slate-200/80 hover:border-blue-200 active:scale-95 transition-all duration-150 cursor-pointer"
+                      title="Xem tính năng và công dụng chi tiết"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5" />
+                    </button>
+
+                    <a
+                      href={tool.actionUrl}
+                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-150 active:scale-95 cursor-pointer shadow-xs hover:brightness-105 ${tool.btnBg}`}
+                    >
+                      <span>Mở</span>
+                      <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                    </a>
+                  </div>
                 </div>
-                <div className="text-left">
-                  <span className="font-extrabold text-slate-900 text-xs block truncate max-w-[150px]">
-                    {displayLcid}
-                  </span>
-                  <span className="text-[10px] text-slate-500 font-bold block">
-                    {isAdmin ? 'Quản trị viên' : isTeacher ? 'Giáo viên đã duyệt' : 'Người dùng NDID'}
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Modal Khung To Miêu Tả Chi Tiết Tính Năng & Công Dụng */}
+      {selectedTool && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-200"
+          onClick={() => setSelectedTool(null)}
+        >
+          <div
+            className="relative bg-white rounded-3xl border border-slate-200 max-w-xl w-full max-h-[85vh] overflow-hidden flex flex-col shadow-2xl animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header Modal */}
+            <div className="flex items-center justify-between p-5 md:p-6 border-b border-slate-100 bg-slate-50/60">
+              <div className="flex items-center gap-3">
+                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${selectedTool.iconBg}`}>
+                  {React.createElement(selectedTool.icon, { className: 'w-6 h-6' })}
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-slate-900 tracking-tight">
+                    {selectedTool.title}
+                  </h3>
+                  <span className="text-xs font-mono font-semibold text-slate-400">
+                    {selectedTool.actionUrl}
                   </span>
                 </div>
               </div>
 
               <button
                 type="button"
-                onClick={() => setIsGeminiKeyOpen(true)}
-                className="px-3.5 py-2.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-extrabold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
-                title="Cài đặt API Key Gemini cá nhân"
+                onClick={() => setSelectedTool(null)}
+                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 active:scale-95 transition-all cursor-pointer"
+                title="Đóng (ESC)"
               >
-                <Key className="w-3.5 h-3.5 text-amber-600" />
-                <span>Gemini Key</span>
+                <X className="w-4 h-4" />
               </button>
-
-              {isAdmin && (
-                <a
-                  href="/admin/exam"
-                  className="px-3.5 py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-extrabold text-xs rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-xs"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Duyệt Đề Thi</span>
-                </a>
-              )}
             </div>
-          </div>
-        </div>
-      </div>
 
-      {/* Main Tools Container - Scrollable */}
-      <div className="flex-1 min-h-0 w-full overflow-y-auto px-4 py-8 md:px-8">
-        <div className="max-w-7xl mx-auto space-y-8 pb-20">
-          {/* Verification Alert if not teacher/admin */}
-        {!isTeacher && (
-          <div className="bg-amber-50 border border-amber-200 rounded-3xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 font-black">
-                <HelpCircle className="w-5 h-5" />
+            {/* Nội dung chi tiết - Scrollable */}
+            <div className="flex-1 overflow-y-auto p-5 md:p-6 space-y-5">
+              {/* Tóm tắt công dụng */}
+              <div className="bg-blue-50/50 border border-blue-100/80 rounded-2xl p-4 text-xs md:text-sm text-slate-700 font-medium leading-relaxed">
+                {selectedTool.summary}
               </div>
-              <div>
-                <h4 className="text-xs md:text-sm font-black text-amber-900">
-                  Bạn muốn kích hoạt vai trò Giáo viên chính thức?
-                </h4>
-                <p className="text-xs text-amber-700 mt-0.5 leading-relaxed">
-                  Để xuất bản đề thi công khai và dùng các công cụ nâng cao, bạn có thể gửi yêu cầu hỗ trợ tới Quản trị viên thông qua nút Trợ giúp trên thanh điều hướng.
-                </p>
+
+              {/* Tính năng nổi bật */}
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs font-black text-slate-900 uppercase tracking-wider">
+                  <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Tính năng cốt lõi:</span>
+                </div>
+                <div className="space-y-2">
+                  {selectedTool.features.map((feat, idx) => (
+                    <div key={idx} className="flex items-start gap-2.5 text-xs text-slate-600 font-medium leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                      <span>{feat}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Trường hợp áp dụng */}
+              <div className="space-y-2.5 pt-3 border-t border-slate-100">
+                <span className="text-xs font-black text-slate-900 uppercase tracking-wider block">
+                  Trường hợp sử dụng thực tế:
+                </span>
+                <ul className="list-disc list-inside space-y-1.5 text-xs text-slate-600 font-medium leading-relaxed pl-1">
+                  {selectedTool.useCases.map((useCase, idx) => (
+                    <li key={idx}>{useCase}</li>
+                  ))}
+                </ul>
               </div>
             </div>
-            <a
-              href="/teacher/exam"
-              className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs rounded-xl shrink-0 text-center shadow-xs transition-all"
-            >
-              Thử soạn đề ngay
-            </a>
-          </div>
-        )}
 
-        {/* Tools Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {teacherTools.map((tool) => {
-            const Icon = tool.icon;
-            return (
-              <div
-                key={tool.id}
-                className="bg-white rounded-3xl border border-slate-200/90 hover:border-blue-400 p-6 md:p-8 flex flex-col justify-between shadow-xs hover:shadow-md transition-all group"
+            {/* Footer Modal với nút Mở trang */}
+            <div className="p-4 md:p-5 border-t border-slate-100 bg-slate-50/60 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setSelectedTool(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl active:scale-95 transition-all cursor-pointer"
               >
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${tool.iconBg}`}>
-                        <Icon className="w-6 h-6" />
-                      </div>
-                      <div>
-                        <h2 className="text-lg md:text-xl font-black text-slate-900 group-hover:text-blue-600 transition-colors">
-                          {tool.title}
-                        </h2>
-                        <span className={`inline-block px-2.5 py-0.5 rounded-lg text-[10px] font-black border mt-0.5 ${tool.badgeColor}`}>
-                          {tool.badge}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                    {tool.desc}
-                  </p>
-
-                  <div className="space-y-2 pt-2 border-t border-slate-100">
-                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                      Tính năng nổi bật:
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {tool.features.map((feat, idx) => (
-                        <div key={idx} className="flex items-center gap-1.5 text-xs text-slate-700 font-semibold">
-                          <CheckCircle className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                          <span className="truncate">{feat}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-6 mt-6 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] font-mono font-bold text-slate-400">
-                    Đường dẫn: {tool.actionUrl}
-                  </span>
-                  <a
-                    href={tool.actionUrl}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs rounded-2xl shadow-sm transition-all group-hover:translate-x-0.5 cursor-pointer"
-                  >
-                    <span>{tool.actionText}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </a>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Quick Links Footer Bar */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200/90 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-black shrink-0">
-              <FolderKanban className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-extrabold text-slate-900 text-sm">Cần tìm hiểu cấu trúc GDPT 2018?</h3>
-              <p className="text-xs text-slate-500 font-medium">
-                Xem hướng dẫn quy chuẩn 3 phần ma trận: Trắc nghiệm 4 lựa chọn, Đúng/Sai đa ý và Trả lời ngắn.
-              </p>
+                Đóng
+              </button>
+              <a
+                href={selectedTool.actionUrl}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl active:scale-95 transition-all cursor-pointer shadow-xs ${selectedTool.btnBg}`}
+              >
+                <span>Mở trang ngay</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </a>
             </div>
           </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <a
-              href="/teacher/exam"
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all"
-            >
-              Xem ma trận đề
-            </a>
-            <a
-              href="/class"
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all"
-            >
-              Khám phá lớp học
-            </a>
-          </div>
         </div>
-        </div>
-      </div>
-
-      {/* Gemini API Key Modal */}
-      <GeminiKeyModal
-        isOpen={isGeminiKeyOpen}
-        onClose={() => setIsGeminiKeyOpen(false)}
-        onSaved={() => {
-          // Toast or state update if needed
-        }}
-      />
+      )}
     </div>
   );
 };
-

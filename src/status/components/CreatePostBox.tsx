@@ -20,6 +20,7 @@ import type { PostMediaItem, StatusPost, PostPoll } from '../types';
 import { createStatusPost } from '../services/statusService';
 import { RichMediaRenderer, isYouTubeUrl, isVideoUrl, isAudioUrl, isImageUrl } from './RichMediaRenderer';
 import { LCRichEditor } from '../../components/LCRichEditor';
+import { triggerReAuthNotice, isFirebasePermissionError } from '../../utils/reauthHelper';
 import { getUserAvatarUrl } from '../../utils/avatarHelper';
 import { uploadImageToImgBB, uploadFileToImgBB } from '../../services/storageService';
 
@@ -203,6 +204,12 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
       showToast?.('Đã đăng bài viết mới thành công!', 'success');
     } catch (err: any) {
       showToast?.(err?.message || 'Không thể đăng bài viết', 'error');
+      if (isFirebasePermissionError(err)) {
+        triggerReAuthNotice({
+          errorMessage: 'Lỗi 403 Forbidden / Permission Denied khi đăng bài viết.',
+          sourceContext: 'Đăng bài viết mới (Status LC)',
+        });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -234,7 +241,7 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
             </div>
           </div>
 
-          {/* Threads Who can reply toggle */}
+          {/* Chế độ hiển thị bài viết */}
           <div className="flex items-center gap-1.5 text-xs text-slate-500">
             <button
               type="button"
@@ -242,10 +249,10 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
                 setReplyPrivacy((p) => p === 'anyone' ? 'following' : p === 'following' ? 'mentioned' : 'anyone');
               }}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-600 transition-colors cursor-pointer"
-              title="Ai có thể trả lời"
+              title="Chế độ hiển thị bài viết"
             >
-              {replyPrivacy === 'anyone' ? <Globe size={11} /> : replyPrivacy === 'following' ? <Users size={11} /> : <AtSign size={11} />}
-              <span>{replyPrivacy === 'anyone' ? 'Mọi người' : replyPrivacy === 'following' ? 'Người theo dõi' : 'Được nhắc đến'}</span>
+              {replyPrivacy === 'anyone' ? <Globe size={11} /> : replyPrivacy === 'following' ? <Users size={11} /> : <EyeOff size={11} />}
+              <span>{replyPrivacy === 'anyone' ? 'Công khai' : replyPrivacy === 'following' ? 'Chỉ người theo dõi' : 'Riêng tư'}</span>
             </button>
           </div>
         </div>

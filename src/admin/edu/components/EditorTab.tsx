@@ -333,10 +333,17 @@ export const EditorTab: React.FC<EditorTabProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    if (ext !== 'pdf' && file.type !== 'application/pdf') {
+      onToast('Hệ thống hiện tại chỉ hỗ trợ tệp đề thi định dạng PDF (.pdf). Vui lòng chọn tệp PDF.', true);
+      e.target.value = '';
+      return;
+    }
+
     try {
       setIsUploadingDoc(true);
       setUploadProgress({ percent: 10, text: `Bắt đầu xử lý "${file.name}"...` });
-      onToast(`Đang tải lên tệp "${file.name}"...`);
+      onToast(`Đang tải lên tệp PDF "${file.name}"...`);
       const res = await uploadFileToImgBB(file, {
         onProgress: (percent, text) => {
           setUploadProgress({ percent, text });
@@ -346,17 +353,11 @@ export const EditorTab: React.FC<EditorTabProps> = ({
       if (!cleanUrl) {
         throw new Error('Không nhận được địa chỉ liên kết tệp.');
       }
-      const ext = file.name.split('.').pop()?.toLowerCase() || '';
-      let fType: 'pdf' | 'docx' | 'image' | 'pptx' | 'doc' = 'pdf';
-      if (ext === 'docx') fType = 'docx';
-      else if (ext === 'doc') fType = 'doc';
-      else if (ext === 'pptx') fType = 'pptx';
-      else if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg'].includes(ext)) fType = 'image';
 
       const docObj: AttachedExamDocument = {
         fileUrl: cleanUrl,
         fileName: file.name,
-        fileType: fType,
+        fileType: 'pdf',
         fileSize: file.size,
         allowDownload: false,
       };
@@ -1320,17 +1321,17 @@ export const EditorTab: React.FC<EditorTabProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 <Upload className="w-3.5 h-3.5 text-blue-600" />
-                <span>Tệp đề thi đính kèm (DOCX, PDF, JPG, PNG, WebP)</span>
+                <span>Tệp đề thi đính kèm (Chỉ hỗ trợ PDF)</span>
               </span>
 
               <div className="flex items-center gap-2">
                 {/* Nút Upload */}
                 <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all">
                   <Upload className="w-3.5 h-3.5" />
-                  <span>{isUploadingDoc ? 'Đang tải lên...' : attachedDocument ? 'Đổi tệp khác' : 'Tải tệp đề thi lên'}</span>
+                  <span>{isUploadingDoc ? 'Đang tải lên...' : attachedDocument ? 'Đổi tệp PDF khác' : 'Tải tệp PDF đề thi'}</span>
                   <input
                     type="file"
-                    accept=".docx,.pdf,.doc,image/*,.pptx"
+                    accept=".pdf,application/pdf"
                     className="hidden"
                     onChange={handleUploadExamDocument}
                     disabled={isUploadingDoc}
@@ -1488,26 +1489,26 @@ export const EditorTab: React.FC<EditorTabProps> = ({
   };
 
   return (
-    <div className="space-y-4 animate-in fade-in pb-16">
-      {/* Top Executive Action Bar */}
-      <div className="bg-white rounded-2xl p-3 sm:p-3.5 shadow-xs border border-slate-200/80 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-        {/* Left: View Mode Toggle & Quick Badge */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
+    <div className="space-y-3.5 animate-in fade-in pb-16 font-sans">
+      {/* Top Executive Action Bar: Nhóm công cụ tinh gọn & Trượt ngang mượt trên điện thoại */}
+      <div className="bg-white rounded-2xl p-2 sm:p-2.5 shadow-2xs border border-slate-200/80">
+        <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap scrollbar-none py-0.5">
+          {/* Nhóm 1: Chế độ soạn thảo */}
+          <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-xl border border-slate-200/70 shrink-0">
             <button
               type="button"
               onClick={() => {
                 if (setExamDisplayMode) setExamDisplayMode('file_only');
                 handleToggleViewMode('visual');
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
                 examDisplayMode === 'file_only' && activeEditorViewMode === 'visual'
-                  ? 'bg-blue-600 text-white shadow-xs'
+                  ? 'bg-blue-600 text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>📄 Đề bằng Tệp &amp; Phiếu</span>
+              <span>Đề PDF &amp; Phiếu</span>
             </button>
 
             <button
@@ -1516,185 +1517,193 @@ export const EditorTab: React.FC<EditorTabProps> = ({
                 if (examDisplayMode === 'file_only' && setExamDisplayMode) setExamDisplayMode('interactive_only');
                 handleToggleViewMode('visual');
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
                 activeEditorViewMode === 'visual' && examDisplayMode !== 'file_only'
-                  ? 'bg-white text-blue-700 shadow-xs border border-slate-200/60'
+                  ? 'bg-white text-blue-700 shadow-2xs border border-slate-200/60'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>📝 Soạn câu hỏi</span>
+              <span>Soạn câu hỏi</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleToggleViewMode('settings')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
                 activeEditorViewMode === 'settings'
-                  ? 'bg-white text-blue-700 shadow-xs border border-slate-200/60'
+                  ? 'bg-white text-blue-700 shadow-2xs border border-slate-200/60'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Sliders className="w-3.5 h-3.5" />
-              <span>Cài đặt &amp; Ma trận</span>
+              <span>Ma trận</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleToggleViewMode('json')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
                 activeEditorViewMode === 'json'
-                  ? 'bg-white text-blue-700 shadow-xs border border-slate-200/60'
+                  ? 'bg-white text-blue-700 shadow-2xs border border-slate-200/60'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Code className="w-3.5 h-3.5" />
-              <span>Mã JSON</span>
+              <span>JSON</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-200/80 rounded-lg text-xs font-black text-slate-700">
+          {/* Huy hiệu số câu & tổng điểm */}
+          <div className="flex items-center gap-1.5 px-2 py-1 bg-slate-50 border border-slate-200/80 rounded-lg text-xs font-black text-slate-700 shrink-0">
             <span>{questions.length} câu</span>
             <span className="text-slate-300">•</span>
             <span className={Math.abs(roundedPoints - 10.0) < 0.01 ? 'text-emerald-700' : 'text-blue-700'}>
               {roundedPoints}đ
             </span>
           </div>
-        </div>
 
-        {/* Center & Right: Action Buttons */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {/* Nạp đề từ Cloud hoặc JSON */}
-          <button
-            type="button"
-            onClick={() => setIsLoadExamOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-lg border border-slate-200/90 shadow-2xs transition-all cursor-pointer"
-            title="Nạp đề thi có sẵn từ đám mây hoặc tải lên từ tệp JSON"
-          >
-            <FolderOpen className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Nạp đề</span>
-          </button>
+          <div className="h-5 w-px bg-slate-200 shrink-0 mx-0.5" />
 
-          {/* Xem Bài Nộp & Thao Tác Học Sinh */}
-          <button
-            type="button"
-            onClick={() => {
-              if (!pubId) {
-                onToast('Vui lòng lưu đề hoặc nạp một đề thi để xem bài làm của học sinh.', true);
-                return;
-              }
-              setIsAnalyticsOpen(true);
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs rounded-lg border border-blue-200 shadow-2xs transition-all cursor-pointer"
-            title="Xem bài làm chi tiết của từng học sinh, phổ điểm và lịch sử thao tác gian lận"
-          >
-            <Users className="w-3.5 h-3.5 text-blue-600" />
-            <span>Bài nộp &amp; Thao tác HS</span>
-          </button>
+          {/* Nhóm 2: AI Trợ lý */}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenAIGen}
+              className="flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-lg border border-indigo-200/80 shadow-2xs transition-all cursor-pointer shrink-0"
+              title="Tạo đề bằng AI"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+              <span>AI Tạo đề</span>
+            </button>
 
-          {/* AI Sinh đề */}
-          <button
-            type="button"
-            onClick={onOpenAIGen}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-lg border border-indigo-200 shadow-2xs transition-all cursor-pointer"
-            title="Tạo đề bằng AI (Tạo mới, từ tài liệu, số hóa, theo ma trận)"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-            <span>AI Soạn đề</span>
-          </button>
+            <button
+              type="button"
+              onClick={onOpenAIReview}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border shadow-2xs transition-all cursor-pointer font-bold text-xs shrink-0 ${
+                auditScore !== undefined && auditScore >= 80
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                  : auditScore !== undefined
+                  ? 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
+                  : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+              }`}
+              title="Thẩm định chất lượng đề thi theo chuẩn GDPT 2018"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-current" />
+              <span>
+                {auditScore !== undefined
+                  ? auditScore >= 80
+                    ? `Đạt ${auditScore}đ`
+                    : `Sửa: ${auditScore}đ`
+                  : 'AI Thẩm định'}
+              </span>
+            </button>
+          </div>
 
-          {/* AI Audit button with status score */}
-          <button
-            type="button"
-            onClick={onOpenAIReview}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border shadow-2xs transition-all cursor-pointer font-bold text-xs ${
-              auditScore !== undefined && auditScore >= 80
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                : auditScore !== undefined
-                ? 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
-                : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
-            }`}
-            title="Thẩm định chất lượng đề thi theo chuẩn GDPT 2018 (Bắt buộc trước khi lưu)"
-          >
-            <ShieldCheck className="w-3.5 h-3.5 text-current" />
-            <span>
-              {auditScore !== undefined
-                ? auditScore >= 80
-                  ? `Đạt: ${auditScore}/100`
-                  : `Cần sửa: ${auditScore}/100`
-                : 'AI Thẩm định (Bắt buộc)'}
-            </span>
-          </button>
+          <div className="h-5 w-px bg-slate-200 shrink-0 mx-0.5" />
 
-          {/* Toggle Split Live Preview */}
-          <button
-            type="button"
-            onClick={() => setShowLivePreview(!showLivePreview)}
-            className={`hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border shadow-2xs transition-all cursor-pointer font-bold text-xs ${
-              showLivePreview
-                ? 'bg-slate-900 text-white border-slate-900'
-                : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200/90'
-            }`}
-            title="Bật/Tắt xem trước phòng thi song song cạnh màn hình soạn thảo"
-          >
-            <Columns2 className="w-3.5 h-3.5" />
-            <span>{showLivePreview ? 'Tắt xem trước' : 'Xem trước'}</span>
-          </button>
+          {/* Nhóm 3: Kiểm thử & Học sinh */}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowLivePreview(!showLivePreview)}
+              className={`hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-lg border shadow-2xs transition-all cursor-pointer font-bold text-xs shrink-0 ${
+                showLivePreview
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200/90'
+              }`}
+              title="Bật/Tắt xem trước phòng thi song song"
+            >
+              <Columns2 className="w-3.5 h-3.5" />
+              <span>{showLivePreview ? 'Tắt xem trước' : 'Xem trước'}</span>
+            </button>
 
-          {/* Test in runner simulator */}
-          <button
-            type="button"
-            onClick={onTestInRunner}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs rounded-lg border border-slate-200/90 shadow-2xs transition-all cursor-pointer"
-            title="Thử nghiệm phòng thi với các câu hỏi hiện tại"
-          >
-            <PlayCircle className="w-3.5 h-3.5 text-slate-600" />
-            <span>Thử làm đề</span>
-          </button>
+            <button
+              type="button"
+              onClick={onTestInRunner}
+              className="flex items-center gap-1 px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-lg border border-slate-200/90 shadow-2xs transition-all cursor-pointer shrink-0"
+              title="Thử nghiệm phòng thi với câu hỏi hiện tại"
+            >
+              <PlayCircle className="w-3.5 h-3.5 text-slate-600" />
+              <span>Làm thử</span>
+            </button>
 
-          {/* Guide Modal button */}
-          <button
-            type="button"
-            onClick={() => setIsGuideOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs rounded-lg border border-slate-200/90 shadow-2xs transition-all cursor-pointer"
-            title="Xem sổ tay hướng dẫn soạn đề, cú pháp Markdown &amp; KaTeX"
-          >
-            <HelpCircle className="w-3.5 h-3.5 text-blue-600" />
-            <span>Hướng dẫn</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!pubId) {
+                  onToast('Vui lòng lưu đề hoặc nạp một đề thi để xem bài làm của học sinh.', true);
+                  return;
+                }
+                setIsAnalyticsOpen(true);
+              }}
+              className="flex items-center gap-1 px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs rounded-lg border border-blue-200/80 shadow-2xs transition-all cursor-pointer shrink-0"
+              title="Xem bài làm chi tiết của từng học sinh"
+            >
+              <Users className="w-3.5 h-3.5 text-blue-600" />
+              <span>Bài nộp HS</span>
+            </button>
+          </div>
 
-          {/* Export JSON */}
-          <button
-            type="button"
-            onClick={onExportJson}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs rounded-lg border border-slate-200/90 shadow-2xs transition-all cursor-pointer"
-            title="Tải tệp JSON về máy"
-          >
-            <Download className="w-3.5 h-3.5 text-slate-500" />
-            <span>Xuất JSON</span>
-          </button>
+          <div className="h-5 w-px bg-slate-200 shrink-0 mx-0.5" />
 
-          {/* Clear Exam & Cache button */}
-          <button
-            type="button"
-            onClick={() => setIsClearExamModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 font-semibold text-xs rounded-lg border border-slate-200/90 shadow-2xs transition-all cursor-pointer"
-            title="Xóa toàn bộ đề thi đang soạn thảo và dọn sạch bộ nhớ cache trình duyệt"
-          >
-            <Trash2 className="w-3.5 h-3.5 text-slate-400" />
-            <span>Xóa đề</span>
-          </button>
+          {/* Nhóm 4: Nạp, Xuất & Quản lý */}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsLoadExamOpen(true)}
+              className="flex items-center gap-1 px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-lg border border-slate-200/90 shadow-2xs transition-all cursor-pointer shrink-0"
+              title="Nạp đề thi có sẵn từ đám mây hoặc tệp JSON"
+            >
+              <FolderOpen className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Nạp đề</span>
+            </button>
 
-          {/* Publish to Cloud */}
-          <button
-            type="button"
-            onClick={onPublish}
-            disabled={isPublishing}
-            className="flex items-center gap-1.5 px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg shadow-2xs transition-all cursor-pointer disabled:opacity-50"
-          >
-            <CloudUpload className="w-3.5 h-3.5" />
-            <span>{isPublishing ? 'Đang lưu...' : 'Lưu & Xuất bản'}</span>
-          </button>
+            <button
+              type="button"
+              onClick={onExportJson}
+              className="flex items-center gap-1 px-2 py-1.5 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-lg border border-slate-200/90 shadow-2xs transition-all cursor-pointer shrink-0"
+              title="Tải tệp JSON về máy"
+            >
+              <Download className="w-3.5 h-3.5 text-slate-500" />
+              <span>Xuất JSON</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsGuideOpen(true)}
+              className="flex items-center gap-1 px-2 py-1.5 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-lg border border-slate-200/90 shadow-2xs transition-all cursor-pointer shrink-0"
+              title="Xem hướng dẫn soạn đề"
+            >
+              <HelpCircle className="w-3.5 h-3.5 text-blue-600" />
+              <span>Hướng dẫn</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsClearExamModalOpen(true)}
+              className="flex items-center gap-1 px-2 py-1.5 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 font-bold text-xs rounded-lg border border-slate-200/90 shadow-2xs transition-all cursor-pointer shrink-0"
+              title="Xóa toàn bộ đề thi đang soạn"
+            >
+              <Trash2 className="w-3.5 h-3.5 text-slate-400" />
+              <span>Xóa</span>
+            </button>
+          </div>
+
+          <div className="h-5 w-px bg-slate-200 shrink-0 mx-0.5" />
+
+          {/* Nhóm 5: Lưu & Xuất bản */}
+          <div className="flex items-center gap-1 shrink-0 ml-auto">
+            <button
+              type="button"
+              onClick={onPublish}
+              disabled={isPublishing}
+              className="flex items-center gap-1 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs rounded-lg shadow-2xs transition-all cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              <CloudUpload className="w-3.5 h-3.5" />
+              <span>{isPublishing ? 'Đang lưu...' : 'Lưu đề'}</span>
+            </button>
+          </div>
         </div>
       </div>
 

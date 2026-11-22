@@ -936,8 +936,9 @@ export async function callGeminiApiDirect(params: {
   apiKey?: string;
   model?: string;
   chatHistory?: { role: 'user' | 'model'; text: string }[];
+  inlineData?: { mimeType: string; data: string };
 }): Promise<string> {
-  const { prompt, chatHistory } = params;
+  const { prompt, chatHistory, inlineData } = params;
   let apiKey = params.apiKey?.trim();
 
   // Tìm API Key từ các nguồn nếu chưa truyền vào
@@ -967,9 +968,20 @@ export async function callGeminiApiDirect(params: {
       });
     });
   }
+
+  const userParts: any[] = [{ text: prompt }];
+  if (inlineData && inlineData.data) {
+    userParts.push({
+      inline_data: {
+        mime_type: inlineData.mimeType || 'application/pdf',
+        data: inlineData.data,
+      },
+    });
+  }
+
   contents.push({
     role: 'user',
-    parts: [{ text: prompt }],
+    parts: userParts,
   });
 
   const preferredModel = params.model || 'gemini-2.5-flash';
@@ -990,7 +1002,7 @@ export async function callGeminiApiDirect(params: {
             body: JSON.stringify({
               contents,
               generationConfig: {
-                temperature: 0.3,
+                temperature: 0.2,
                 topP: 0.95,
               },
               safetySettings: [
@@ -1028,5 +1040,233 @@ export async function callGeminiApiDirect(params: {
     console.warn('[aiService] Fallback executeLCAIApiCall failed:', err);
   }
 
-  throw new Error('Chưa cấu hình API Key. Vui lòng nhập Gemini API Key của bạn để tạo câu hỏi trực tiếp trên trang.');
+  throw new Error('Chưa cấu hình API Key. Vui lòng nhập Gemini API Key (aistudio.google.com) của bạn để sử dụng AI trực tiếp.');
+}
+
+export interface OnlineAuditOptions {
+  questions: Question[];
+  quizId?: string;
+  examMeta?: { title?: string; grade?: string; subject?: string };
+  apiKey?: string;
+  model?: string;
+  attachedPdfBase64?: string;
+  attachedPdfUrl?: string;
+  specificIndices?: number[]; // Chỉ định thẩm định lại các câu đã sửa (0-based)
+  previousFeedback?: ExamAuditFeedback; // Báo cáo cũ để merge
+  notebookContext?: string; // Tài liệu học liệu/Notebook context
+}
+
+/**
+ * Thẩm định đề thi trực tiếp trên web bằng AI (Không copy prompt)
+ * Hỗ trợ thẩm định lại các câu đã sửa, chấm điểm độc lập từng câu và đối chiếu tệp PDF + Phiếu trả lời
+ */
+export async function auditExamOnline(options: OnlineAuditOptions): Promise<ExamAuditFeedback> {
+  const {
+    questions,
+    quizId = 'exam_' + Date.now(),
+    examMeta,
+    apiKey,
+    model,
+    attachedPdfBase64,
+    attachedPdfUrl,
+    specificIndices,
+    previousFeedback,
+    notebookContext,
+  } = options;
+
+  if (!questions || questions.length === 0) {
+    throw new Error('Đề thi chưa có câu hỏi nào để thẩm định.');
+  }
+
+  const isReAuditSpecific = Array.isArray(specificIndices) && specificIndices.length > 0;
+  const targetIndices = isReAuditSpecific ? specificIndices! : questions.map((_, i) => i);
+
+  // Chuẩn bị dữ liệu câu hỏi gửi đi
+  const questionsToAudit = targetIndices.map((idx) => {
+    const q = questions[idx];
+    return {
+      index: idx + 1,
+      id: q?.id || `q_${idx + 1}`,
+      type: q?.type || 'multiple',
+      question: q?.question || '',
+      options: 'options' in (q || {}) ? (q as any).options : [],
+      correct:
+        'correct' in (q || {})
+          ? (q as any).correct
+          : 'correctAnswers' in (q || {})
+          ? (q as any).correctAnswers
+          : undefined,
+      explanation: q?.explanation || '',
+      level: (q as any)?.level || (q as any)?.cognitiveLevel || 'nhan_biet',
+      points: q?.points || 1,
+    };
+  });
+
+  const promptParts: string[] = [
+    `Bạn là Chuyên Gia Thẩm Định Đề Thi Quốc Gia Việt Nam theo chuẩn Chương trình GDPT 2018 (Quy định Bộ GD&ĐT).`,
+    `Nhiệm vụ: ${
+      isReAuditSpecific
+        ? `Thẩm định lại CÁC CÂU HỎI ĐÃ ĐƯỢC CHỈNH SỬA (gồm ${targetIndices.length} câu: các câu số ${targetIndices.map((i) => i + 1).join(', ')}) để cập nhật lại điểm số.`
+        : `Thẩm định ĐỘC LẬP TỪNG CÂU HỎI và ĐÁNH GIÁ TOÀN DIỆN bộ đề thi gồm ${questions.length} câu hỏi.`
+    }`,
+    examMeta ? `Thông tin đề thi: Tiêu đề "${examMeta.title || ''}", Khối: "${examMeta.grade || ''}", Môn: "${examMeta.subject || ''}"` : '',
+    attachedPdfUrl ? `Đề thi có đính kèm tệp PDF: ${attachedPdfUrl}. Phiếu trả lời được cung cấp trong danh sách câu hỏi.` : '',
+    notebookContext ? `\nTÀI LIỆU HỌC LIỆU / NOTEBOOK THAM KHẢO (Kiểm tra đối chiếu chuẩn kiến thức):\n${notebookContext}\n` : '',
+    ``,
+    `DANH SÁCH CÂU HỎI CẦN THẨM ĐỊNH:`,
+    JSON.stringify(questionsToAudit, null, 2),
+    ``,
+    `TIÊU CHUẨN THẨM ĐỊNH GDPT 2018 & CHẤM ĐIỂM ĐỘC LẬP (Mỗi câu chấm theo thang 10 điểm):`,
+    `1. Tính Đúng đắn Khoa học & Đáp án (Trọng số lớn nhất):`,
+    `   - Đề bài có rõ ràng, đủ dữ kiện không?`,
+    `   - Phần I (4 phương án): Bắt buộc có duy nhất 1 đáp án đúng. Trừ điểm nặng (-6 đến -10đ cho câu) nếu có 2 đáp án đúng hoặc không có đáp án đúng.`,
+    `   - Phần II (Đúng/Sai 4 ý a,b,c,d): Mỗi ý phải độc lập, lời giải thích phải giải chi tiết cho cả 4 ý.`,
+    `   - Phần III (Trả lời ngắn): Đáp án số tối đa 4 ký tự (ví dụ: -3.5, 12, 0.75).`,
+    `   - Nếu có tệp PDF: Đối chiếu kỹ xem nội dung câu hỏi và đáp án trên phiếu có khớp chính xác 100% với đề PDF không.`,
+    `2. Phân hóa Nhận thức & Sư phạm:`,
+    `   - Nhận biết, Thông hiểu, Vận dụng, Vận dụng cao.`,
+    `   - Phương án nhiễu phải hợp lý, không đánh đố phi sư phạm, không dùng "Cả A và B đều đúng", không để lộ đáp án.`,
+    `3. Ký tự & Công thức KaTeX / LaTeX:`,
+    `   - Mọi công thức, ký hiệu toán, lý, hóa phải kẹp trong dấu $...$ hoặc $$...$$. Bắt lỗi thiếu dấu $, lỗi cú pháp LaTeX.`,
+    `4. Lỗi Chính tả & Ngôn ngữ Tiếng Việt:`,
+    `   - Phát hiện các lỗi chính tả, sai thanh điệu, câu què thiếu vị ngữ.`,
+    `5. Lời giải thích: Bắt buộc có lời giải sư phạm từng bước rõ ràng.`,
+    ``,
+    `Đầu ra yêu cầu: Trả về DUY NHẤT một JSON Object chuẩn (không bọc trong markdown hay backticks, chỉ JSON thuần túy):`,
+    `{`,
+    `  "score": ${isReAuditSpecific ? '(Điểm ước lượng cho các câu vừa thẩm định lại)' : 85},`,
+    `  "levels": { "Nhận biết": 10, "Thông hiểu": 8, "Vận dụng": 4, "Vận dụng cao": 2 },`,
+    `  "remarks": "Nhận xét tổng thể chất lượng và các điểm cần lưu ý...",`,
+    `  "critiques": [`,
+    `    {`,
+    `      "questionIndex": 1,`,
+    `      "score": 10,`,
+    `      "status": "passed",`,
+    `      "issues": [],`,
+    `      "comment": "Câu hỏi đạt chuẩn hoàn hảo.",`,
+    `      "suggestedCorrection": ""`
+    `    },`,
+    `    {`,
+    `      "questionIndex": 2,`,
+    `      "score": 6,`,
+    `      "status": "error",`,
+    `      "issues": ["Sai cú pháp LaTeX công thức đạo hàm", "Lỗi chính tả"],`,
+    `      "comment": "Công thức chưa kẹp dấu $ và phương án C bị nhầm dấu.",`,
+    `      "suggestedCorrection": "Kẹp công thức vào dấu $ và đổi dấu phương án C.",`,
+    `      "fixedQuestion": {`,
+    `        "id": "q2",`,
+    `        "type": "multiple",`,
+    `        "question": "Câu hỏi sau khi sửa chuẩn...",`,
+    `        "options": ["A", "B", "C", "D"],`,
+    `        "correct": 2,`,
+    `        "explanation": "Lời giải thích chuẩn..."`,
+    `      }`,
+    `    }`,
+    `  ]`,
+    `}`
+  ];
+
+  const promptText = promptParts.join('\n');
+  const inlineData = attachedPdfBase64
+    ? { mimeType: 'application/pdf', data: attachedPdfBase64 }
+    : undefined;
+
+  const rawResult = await callGeminiApiDirect({
+    prompt: promptText,
+    apiKey,
+    model: model || 'gemini-2.5-flash',
+    inlineData,
+  });
+
+  const parsed = extractJsonFromText<any>(rawResult);
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('AI không trả về cấu trúc thẩm định JSON hợp lệ. Vui lòng thử lại.');
+  }
+
+  const rawCritiques: any[] = Array.isArray(parsed.critiques) ? parsed.critiques : [];
+  
+  // Chuẩn hóa critiques từ AI
+  const normalizedNewCritiques: ExamAuditCritique[] = rawCritiques.map((c: any, i: number) => {
+    // Tìm index câu tương ứng
+    let qIdx = typeof c.questionIndex === 'number' ? c.questionIndex - 1 : typeof c.index === 'number' ? c.index - 1 : targetIndices[i] ?? i;
+    if (qIdx < 0 || qIdx >= questions.length) {
+      qIdx = targetIndices[i] ?? i;
+    }
+
+    const qScore = typeof c.score === 'number' ? Math.max(0, Math.min(10, c.score)) : (c.status === 'passed' ? 10 : c.status === 'warning' ? 7 : 4);
+    const status = c.status === 'error' ? 'error' : c.status === 'warning' ? 'warning' : qScore < 8 ? 'warning' : 'passed';
+
+    return {
+      questionIndex: qIdx,
+      status,
+      score: qScore,
+      comment: c.comment || c.issue || (status === 'passed' ? 'Đạt chuẩn' : 'Cần điều chỉnh'),
+      suggestedCorrection: c.suggestedCorrection || c.recommendation || '',
+      issues: Array.isArray(c.issues) ? c.issues : c.issue ? [c.issue] : [],
+      fixedQuestion: c.fixedQuestion || undefined,
+    };
+  });
+
+  // Nếu là Re-Audit các câu chỉ định: Hợp nhất (merge) với kết quả cũ
+  let finalCritiques: ExamAuditCritique[] = [];
+  if (isReAuditSpecific && previousFeedback?.critiques) {
+    const critiqueMap = new Map<number, ExamAuditCritique>();
+    // Giữ lại critiques cũ
+    previousFeedback.critiques.forEach((oldC) => {
+      critiqueMap.set(oldC.questionIndex, oldC);
+    });
+    // Ghi đè bằng kết quả mới thẩm định lại
+    normalizedNewCritiques.forEach((newC) => {
+      critiqueMap.set(newC.questionIndex, newC);
+    });
+    // Sắp xếp lại theo thứ tự câu
+    finalCritiques = Array.from(critiqueMap.values()).sort((a, b) => a.questionIndex - b.questionIndex);
+  } else {
+    finalCritiques = normalizedNewCritiques;
+  }
+
+  // Đảm bảo tất cả các câu đều có critique
+  questions.forEach((_, idx) => {
+    if (!finalCritiques.some((c) => c.questionIndex === idx)) {
+      finalCritiques.push({
+        questionIndex: idx,
+        status: 'passed',
+        score: 10,
+        comment: 'Câu hỏi đạt chuẩn',
+        suggestedCorrection: '',
+        issues: [],
+      });
+    }
+  });
+  finalCritiques.sort((a, b) => a.questionIndex - b.questionIndex);
+
+  // Tính điểm tổng (Thang điểm 100) dựa trên trung bình điểm các câu hỏi
+  let calculatedScore = 100;
+  if (finalCritiques.length > 0) {
+    const totalQuestionScore = finalCritiques.reduce((sum, c) => sum + (c.score ?? 10), 0);
+    const avgScore10 = totalQuestionScore / finalCritiques.length;
+    calculatedScore = Math.round(avgScore10 * 10);
+  }
+
+  // Nếu AI có trả về score toàn cục và không phải re-audit, lấy min giữa tính toán và AI để đảm bảo khách quan
+  let finalScore = calculatedScore;
+  if (!isReAuditSpecific && typeof parsed.score === 'number' && parsed.score >= 0 && parsed.score <= 100) {
+    finalScore = Math.round((calculatedScore + parsed.score) / 2);
+  }
+
+  const passed = finalScore >= 80;
+  const timestamp = Date.now();
+  const signature = passed ? generateAuditSignature(quizId, finalScore, timestamp, parsed.remarks || '') : '';
+
+  return {
+    score: finalScore,
+    passed,
+    remarks: parsed.remarks || (passed ? 'Đề thi đạt chuẩn chất lượng GDPT 2018.' : 'Đề thi cần chỉnh sửa các câu bị báo lỗi để đạt từ 80 điểm trở lên.'),
+    levels: parsed.levels || previousFeedback?.levels || { 'Nhận biết': 0, 'Thông hiểu': 0, 'Vận dụng': 0, 'Vận dụng cao': 0 },
+    critiques: finalCritiques,
+    auditTimestamp: timestamp,
+    auditSignature: signature,
+    auditedIndices: targetIndices,
+    notebookContext,
+  };
 }

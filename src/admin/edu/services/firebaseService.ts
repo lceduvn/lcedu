@@ -907,6 +907,16 @@ export async function publishQuizToFirestore(
     isVerified: isAdmin ? Boolean(quizRecord.isVerified) : Boolean(existingData.isVerified),
     verifiedAt: existingData.verifiedAt || (quizRecord.isVerified ? serverTimestamp() : null),
     verifiedBy: existingData.verifiedBy || (quizRecord.isVerified ? user?.ndid || 'Admin' : null),
+    auditScore: quizRecord.auditScore !== undefined ? quizRecord.auditScore : (existingData.auditScore ?? null),
+    auditPassed: quizRecord.auditPassed !== undefined ? quizRecord.auditPassed : (existingData.auditPassed ?? false),
+    auditRemarks: quizRecord.auditRemarks || existingData.auditRemarks || '',
+    auditSignature: quizRecord.auditSignature || existingData.auditSignature || '',
+    auditTimestamp: quizRecord.auditTimestamp || existingData.auditTimestamp || null,
+    auditDetails: quizRecord.auditDetails || existingData.auditDetails || null,
+    eligibleForPublicApproval: Boolean(
+      ((quizRecord.auditScore !== undefined ? quizRecord.auditScore : existingData.auditScore) >= 80) &&
+      (user?.isVerifiedTeacher || user?.teacherTier === 'verified' || isAdmin || existingData.isVerifiedTeacher)
+    ),
     visibility: quizRecord.visibility || existingData.visibility || 'public',
     allowReview: quizRecord.allowReview !== undefined ? quizRecord.allowReview : (existingData.allowReview ?? true),
     attachedDocument: safeAttachedDoc,

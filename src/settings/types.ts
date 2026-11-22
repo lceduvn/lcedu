@@ -32,6 +32,7 @@ export interface UserProfile {
   teachingGrades?: string[];
   subjects?: string[];
   lastSchoolYearUpdate?: string;
+  customGeminiKey?: string;
 }
 
 export interface ActiveSession {

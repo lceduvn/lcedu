@@ -537,6 +537,8 @@ export interface ExamAuditCritique {
   comment: string;
   suggestedCorrection?: string;
   fixedQuestion?: Question;
+  score?: number; // Điểm độc lập của câu hỏi (thang 10 hoặc thang điểm câu)
+  issues?: string[]; // Danh sách lỗi chi tiết (chính tả, LaTeX, đáp án, phân hóa...)
 }
 
 export interface ExamAuditFeedback {
@@ -553,6 +555,8 @@ export interface ExamAuditFeedback {
   critiques?: ExamAuditCritique[];
   auditTimestamp?: number;
   auditSignature?: string;
+  auditedIndices?: number[];
+  notebookContext?: string;
 }
 
 export interface StudentSubmissionRecord {

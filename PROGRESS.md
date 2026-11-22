@@ -9,24 +9,208 @@
 
 ## 1. TRẠNG THÁI HIỆN TẠI (CURRENT SYSTEM STATUS)
 - **Tình trạng dự án**:
-  1. **Cơ chế Tự động Làm mới Token Thông minh (Zero-Downtime Token Auto-Refresh)**:
-     - **Giải pháp dứt điểm cho người dùng cũ**:
-       * Đã tích hợp cơ chế tự động phát hiện và làm mới token ngầm (Silent Force Refresh) vào hệ thống:
-         1. Trong `canonical-auth.js` & `firebase-init.js`: Khi người dùng đăng nhập hoặc mở lại tab/trình duyệt, nếu phát hiện token chưa mang đủ claim cần thiết, hệ thống sẽ tự động gọi `auth.currentUser.getIdToken(true)` để nạp token mới nhất từ máy chủ mà không làm gián đoạn người dùng.
-         2. Trong `statusService.ts` (`deleteStatusPost`, `deletePostComment`): Nếu phát hiện lỗi quyền hạn (`permission-denied` / `insufficient permissions`), service sẽ không ném lỗi ra UI ngay mà tự động kích hoạt `getIdToken(true)` để làm mới token và tự động retry thao tác xóa lần 2 trong suốt.
-       * Nhờ đó, người dùng ở bất kỳ máy tính, trình duyệt hay hồ sơ nào đang mở phiên đăng nhập cũ đều **không cần phải đăng xuất hay thao tác thủ công**, hệ thống tự khắc phục và hoàn thành thao tác xóa bài/bình luận thành công.
-  2. **Kiểm tra sức khỏe hệ thống & Triển khai**:
-     - `npm run check`: **368/368 PASS**.
-     - `npm run build`: Hoàn thành 100% tất cả các bundle.
-     - Deploy đồng bộ Firestore Rules và Hosting:
-       * Rules: Đã nạp thành công lên Cloud Firestore.
-       * `https://lcedu-vn.web.app` (site `lcedu-vn`): **Deploy complete!**
-       * `https://lceduvn.web.app` (site `lceduvn`): **Deploy complete!**
-     - Phiên bản ứng dụng: `ver:1.11.19.2140` trong [src/config/version.ts](file:///d:/Project/WebSite/LCEdu/src/config/version.ts) và [version.json](file:///d:/Project/WebSite/LCEdu/version.json).
+  1. **Nâng Cấp Hệ Thống Hội Thoại LCAI Đa Phiên (Multi-Session Chat History như ChatGPT / Gemini)**:
+     - **Quản lý danh sách các cuộc trò chuyện**: Lưu trữ và quản lý nhiều phiên chat độc lập (`localStorage: lcai_chat_sessions_v2`), hỗ trợ nút "Cuộc trò chuyện mới", danh sách lịch sử với thời gian và nút xóa từng đoạn chat.
+     - **Sidebar lịch sử hội thoại**: Tích hợp sidebar trượt êm ái mở/đóng bằng nút `PanelLeftOpen / PanelLeftClose` trên header.
+     - **Ghi nhớ ngữ cảnh đa lượt (Multi-turn Context)**: Toàn bộ tin nhắn trước đó của phiên chat được chuyển đổi thành cấu trúc `contents` đa lượt gửi sang Gemini API, giúp LCAI nhớ chính xác những gì người dùng vừa hỏi ở các lượt trước.
+  2. **Nhận Diện Danh Tính Người Dùng & Ngữ Cảnh Trang Web**:
+     - **Tự động nhận diện danh tính**: LCAI được nạp thông tin người dùng đang trò chuyện (Họ tên, LCID, CodeID, Vai trò: Owner/Admin/Giáo viên/Học sinh, Khối lớp).
+     - **Nhận diện trang web đang đứng**: LCAI biết rõ người dùng đang ở trang nào (ví dụ Cổng Giáo viên quản lý đề thi `/teacher/exam`, Khảo thí `/exam`, Bài học `/learn`...).
+     - Khi người dùng hỏi "Mình tên gì?", "Tôi là ai?", "Bạn biết tôi không?", LCAI trả lời chính xác ngay lập tức mà không bảo chưa biết.
+  3. **Loại Bỏ Hoàn Toàn Sự Rập Khuôn Đuôi Câu ("nhaaa ✨") & Đa Dạng Hóa Ngôn Ngữ**:
+     - Cấm tiệt việc câu nào cũng chèn đuôi câu cố định "nhaaa", "nè" hay emoji "✨".
+     - Ngôn từ biến hóa linh hoạt, thông minh, tự nhiên như người thật: lúc dí dỏm thân thiện, lúc súc tích điềm tĩnh, chuẩn xác kiến thức.
+  4. **Kiểm Tra Sức Khỏe & Biên Dịch Hệ Thống**:
+     - `npm run check`: **373/373 PASS** (JS, TS, TSX, HTML, JSON, Rules, Version).
+     - Phiên bản hệ thống: `ver:1.11.22.1316`.
 
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-22 13:16] - Nâng Cấp LCAI Đa Phiên (Multi-Session History), Nhận Diện Danh Tính & Ngữ Cảnh Người Dùng, Xóa Rập Khuôn "nhaaa" (ver:1.11.22.1316)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Loại bỏ rập khuôn "nhaaa ✨" & Đa dạng hóa phản hồi**:
+     - Cập nhật [src/services/lcaiApiService.ts](file:///d:/Project/WebSite/LCEdu/src/services/lcaiApiService.ts): Sửa `LCAI_GLOBAL_PERSONA`, cấm tiệt việc kết thúc câu bằng các đuôi rập khuôn ("nhaaa", "nè", emoji lặp lại), bắt buộc biến đổi phong cách linh hoạt, ngắn gọn, tự nhiên như người thật.
+  2. **Cung cấp danh tính người dùng và ngữ cảnh trang web**:
+     - Trong [src/components/LCAIAssistantModal.tsx](file:///d:/Project/WebSite/LCEdu/src/components/LCAIAssistantModal.tsx), hàm `getCurrentUserInfo()` tự động thu thập: Họ tên, LCID, CodeID, Vai trò (Owner, Admin, Giáo viên, Học sinh), Khối lớp và Trang web hiện tại (`path`, `pageDesc`).
+     - Tự động truyền ngữ cảnh vào `executeLCAIApiCall`. Khi người dùng hỏi danh tính hoặc vị trí, LCAI nhận diện và trả lời chính xác.
+  3. **Lịch sử nhiều cuộc trò chuyện (Multi-Session Chat History như ChatGPT / Gemini)**:
+     - Xây dựng giao diện Sidebar danh sách cuộc trò chuyện với nút "Cuộc trò chuyện mới", hiển thị tiêu đề tóm tắt, thời gian cập nhật, nút xóa từng cuộc trò chuyện.
+     - Tự động sinh tiêu đề session từ câu hỏi đầu tiên của người dùng.
+     - Lưu trữ persistent vào `localStorage` (`lcai_chat_sessions_v2`).
+     - Gửi toàn bộ lịch sử trò chuyện `contents: LCAIContent[]` đa lượt (Multi-turn) sang Gemini API để AI ghi nhớ ngữ cảnh xuyên suốt cuộc hội thoại.
+  4. **Kiểm tra sức khỏe & Cập nhật phiên bản**:
+     - Nâng số phiên bản lên `ver:1.11.22.1316` trong [src/config/version.ts](file:///d:/Project/WebSite/LCEdu/src/config/version.ts) và [version.json](file:///d:/Project/WebSite/LCEdu/version.json).
+     - Chạy `npm run check`: **373/373 PASS**.
+     - Đã biên dịch hoàn tất `home` và `admin-edu`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**:
+  - Tiếp tục kiểm tra trải nghiệm người dùng trên LCAI Modal.
+  - Sẵn sàng deploy hoặc hỗ trợ thêm theo yêu cầu tiếp theo của người dùng.
+
+---
+- **Nhiệm vụ đã thực hiện**:
+  1. **Navbar lướt mượt hơn & Viền đen nhỏ quanh tab**:
+     - Cập nhật [src/components/Navbar.tsx](file:///d:/Project/WebSite/LCEdu/src/components/Navbar.tsx): thêm wheel scroll handler và mouse drag scroll trên desktop navigation bar.
+     - Thêm `border border-black/25 hover:border-black/50 shadow-2xs` quanh từng tab `navLinks`, tab Lớp học, tab Giáo viên, tab Admin trên màn hình ngang desktop.
+     - Đảm bảo trên màn hình dọc (mobile menu) không có viền đen này.
+  2. **Mobile Menu 3 gạch dạng Popover Card giống mục User**:
+     - Cập nhật cấu trúc menu 3 gạch thành popover card lơ lửng `w-[320px] max-w-[calc(100vw-1rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 p-3 max-h-[82vh] overflow-y-auto no-scrollbar`.
+     - Tích hợp backdrop mờ và click-outside tự động đóng.
+  3. **Đổi mới Persona LCAI & Tích hợp Skill toàn hệ thống**:
+     - Cập nhật [src/services/lcaiApiService.ts](file:///d:/Project/WebSite/LCEdu/src/services/lcaiApiService.ts) với `LCAI_GLOBAL_PERSONA`: trả lời cực kỳ ngắn gọn (chào chỉ 1 câu), phong cách hoạt bát, dễ thương, đùa cợt nhẹ, khuyến khích tô màu chữ bằng `<span style="color:...">`, công thức LaTeX `$x$`, vận dụng đầy đủ các kỹ năng (chuẩn đề thi GDPT 2018, barem điểm, giải bài).
+     - Cập nhật [src/components/LCAIAssistantModal.tsx](file:///d:/Project/WebSite/LCEdu/src/components/LCAIAssistantModal.tsx): xóa dòng subtitle "Được huấn luyện riêng cho khảo thí & bài học LC Edu", cập nhật câu chào mặc định thân thiện, súc tích có tô màu.
+  4. **Kiểm tra sức khỏe & Cập nhật phiên bản**:
+     - Nâng số phiên bản lên `ver:1.11.22.1303` trong [src/config/version.ts](file:///d:/Project/WebSite/LCEdu/src/config/version.ts) và [version.json](file:///d:/Project/WebSite/LCEdu/version.json).
+     - Chạy `npm run check`: **374/374 PASS**.
+     - Đang biên dịch bundle `home`, `admin-edu`, `settings`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**:
+  - Kiểm tra kết quả build hoàn tất.
+  - Sẵn sàng deploy bản thử nghiệm hoặc hỗ trợ thêm theo yêu cầu tiếp theo của người dùng.
+
+---
+- **Nhiệm vụ đã thực hiện**:
+  1. **SKILL Quy chuẩn Việt Nam**: Viết tài liệu [src/skills/vietnam_exam_standard_skill.md](file:///d:/Project/WebSite/LCEdu/src/skills/vietnam_exam_standard_skill.md) quy định chi tiết cấu trúc 3 phần (I: 4 lựa chọn, II: Đúng/Sai đa ý 0.1-0.25-0.5-1.0, III: Điền số tối đa 4 ký tự), ma trận 4 mức nhận thức và thang điểm 100 với các tiêu chí trừ điểm khắt khe.
+  2. **AI Thẩm định trực tiếp trong web (Bỏ copy prompt)**:
+     - Viết lại [src/admin/edu/components/modals/AIReviewModal.tsx](file:///d:/Project/WebSite/LCEdu/src/admin/edu/components/modals/AIReviewModal.tsx) và hàm `auditExamOnline` trong [src/admin/edu/services/aiService.ts](file:///d:/Project/WebSite/LCEdu/src/admin/edu/services/aiService.ts).
+     - Chấm điểm độc lập từng câu hỏi (0-10đ/câu), tổng điểm toàn đề (thang 100), chỉ ra lỗi chính tả, LaTeX, đáp án, phân hóa.
+     - Hỗ trợ **Thẩm định lại những câu đã sửa**: chỉ gửi lại các câu vừa chỉnh sửa để AI chấm lại điểm mà không cần thẩm định lại từ đầu.
+     - Hỗ trợ nạp tệp PDF đề thi + phiếu trả lời cho AI đối chiếu số câu và đáp án.
+     - Hỗ trợ nạp ngữ cảnh Gemini Notebook / tài liệu chuyên môn SGK.
+  3. **Tối giản giao diện tạo đề & Toolbar trượt ngang**:
+     - Thiết kế lại toolbar trong [src/admin/edu/components/EditorTab.tsx](file:///d:/Project/WebSite/LCEdu/src/admin/edu/components/EditorTab.tsx) trượt ngang mượt mà trên mobile, nhóm các công cụ tinh gọn.
+     - Đặt lại tên các nút ngắn gọn, chuyên nghiệp ("Đề PDF & Phiếu", "Soạn câu hỏi", "Ma trận", "JSON", "AI Tạo đề", "AI Thẩm định", "Làm thử", "Bài nộp HS", "Lưu đề").
+  4. **Chính sách Gemini API Key**:
+     - Bắt buộc nhập API key từ `aistudio.google.com` cho các công cụ AI trong `/teacher`.
+     - Thêm card quản lý API Key vào [src/settings/tabs/LcidTab.tsx](file:///d:/Project/WebSite/LCEdu/src/settings/tabs/LcidTab.tsx).
+     - Thêm banner gợi ý nhập key tại [src/admin/edu/TeacherEduApp.tsx](file:///d:/Project/WebSite/LCEdu/src/admin/edu/TeacherEduApp.tsx).
+  5. **Tạm thời chỉ cho phép file PDF**:
+     - Giới hạn `accept=".pdf,application/pdf"` tại `EditorTab.tsx` và `src/learn/TeacherLearnEditorApp.tsx`.
+  6. **Phân quyền Giáo viên & Admin duyệt đề**:
+     - Cập nhật [src/admin/edu/EduPortalApp.tsx](file:///d:/Project/WebSite/LCEdu/src/admin/edu/EduPortalApp.tsx): Giáo viên chưa xác thực chỉ có thể lưu đề, đề không xuất hiện trên cổng `/exam` công khai cho đến khi tài khoản được xác thực và đề được Admin duyệt.
+     - Đề thi phải đạt từ 80/100 điểm mới đủ điều kiện Admin duyệt đưa lên trang tìm đề thi công khai.
+     - Cập nhật [src/admin/edu/AdminEduApp.tsx](file:///d:/Project/WebSite/LCEdu/src/admin/edu/AdminEduApp.tsx) có kiểm tra điểm thẩm định $\ge 80$ trước khi duyệt.
+  7. **Kiểm tra sức khỏe & Biên dịch**:
+     - `src/config/version.ts` & `version.json`: `ver:1.11.22.1235`.
+     - `npm run check`: **373/373 PASS**.
+     - `npm run build:admin-edu` và `npm run build:settings`: Biên dịch thành công 100%.
+- **Danh sách file thay đổi**:
+  - `src/skills/vietnam_exam_standard_skill.md`: SKILL quy chuẩn tạo & thẩm định đề thi GDPT 2018.
+  - `src/admin/edu/services/aiService.ts`: Bổ sung `auditExamOnline` và nâng cấp `callGeminiApiDirect` hỗ trợ multimodal PDF & Notebook context.
+  - `src/admin/edu/types.ts`: Bổ sung trường cho `ExamAuditCritique` và `ExamAuditFeedback`.
+  - `src/admin/edu/components/modals/AIReviewModal.tsx`: Viết lại giao diện thẩm định trực tuyến, chấm điểm từng câu, thẩm định lại câu đã sửa.
+  - `src/admin/edu/components/EditorTab.tsx`: Toolbar tinh gọn, trượt ngang mobile, đổi tên nút, giới hạn chỉ nhận file PDF.
+  - `src/admin/edu/TeacherEduApp.tsx`: Ràng buộc API Key, banner gợi ý, xử lý trạng thái xuất bản pending_approval.
+  - `src/admin/edu/AdminEduApp.tsx`: Nâng cấp duyệt đề có đối chiếu điểm thẩm định $\ge 80$.
+  - `src/admin/edu/EduPortalApp.tsx`: Bộ lọc đề thi công khai yêu cầu giáo viên xác thực + đạt chuẩn + admin duyệt.
+  - `src/admin/edu/components/ExamAuditSection.tsx`: Cập nhật văn bản giải thích chuẩn quy định 80/100 điểm.
+  - `src/learn/TeacherLearnEditorApp.tsx`: Giới hạn tải lên chỉ nhận file PDF.
+  - `src/settings/tabs/LcidTab.tsx` & `src/settings/types.ts`: Thêm giao diện quản lý Google Gemini API Key.
+  - `src/config/version.ts` & `version.json`: Cập nhật `ver:1.11.22.1235`.
+- **Trạng thái hiện tại**: Đã build và kiểm tra cú pháp AST/JSX toàn bộ hệ thống đạt 100% PASS. Hoạt động trơn tru.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**:
+  1. Kiểm thử trực quan trên trình duyệt các thao tác tạo đề bằng file PDF + phiếu trả lời và thẩm định trực tuyến với Gemini API.
+  2. Khi người dùng yêu cầu deploy, thực hiện deploy đồng bộ lên web thử nghiệm `https://lcedu-vn.web.app` (Firebase Hosting site: `lcedu-vn`).
+     - Chuẩn hóa payload hỗ trợ cả `prompt`, `context` và `contents` linh hoạt.
+  3. Cải tiến [src/components/Navbar.tsx](file:///d:/Project/WebSite/LCEdu/src/components/Navbar.tsx):
+     - Thêm tab **"Trang chủ"** (`/`) vào danh sách `navLinks`.
+     - Thêm nút mũi tên nhấp nháy bên trái (`desktopNavOverflow.left`) khi danh sách bị tràn về trước.
+     - Khắc phục hiện tượng cuộn khựng giật khi kéo/lướt tab.
+     - Sửa lỗi huy hiệu avatar: người dùng thông thường không bị gán nhãn `OW` ảo.
+  4. Cập nhật `ver:1.11.22.1152` trong `version.ts` và `version.json`, `npm run check` 373/373 PASS, build hoàn tất các bundle.
+- **Danh sách file thay đổi**:
+  - `src/components/LCAIAssistantModal.tsx`: Tích hợp LCRichEditor & RichMediaRenderer.
+  - `src/services/lcaiApiService.ts`: Nạp key từ ai_config và fix payload.
+  - `src/components/Navbar.tsx`: Tab Trang chủ, icon trái/phải, fix mượt cuộn, fix badge OW.
+  - `assets/js/canonical-auth.js`: Chống rò rỉ quyền adminLevel khi đổi tài khoản.
+  - `src/config/version.ts` & `version.json`: `ver:1.11.22.1152`.
+  - `PROGRESS.md`: Cập nhật bàn giao.
+
+### 📌 [2026-11-22 11:33] - Ra mắt Trang Chủ Bento Grid, Cấu hình Mạng Xã Hội (/admin/owner) & Tối ưu Điều hướng Navbar (ver:1.11.22.1133)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo component [src/pages/HomePage.tsx](file:///d:/Project/WebSite/LCEdu/src/pages/HomePage.tsx):
+     - Giao diện Trang chủ hiện đại với Bento Grid chia ô bất đối xứng, hiệu ứng ánh sáng ambient và viền mảnh sang trọng.
+     - Khối thông tin giới thiệu LC Edu nạp linh hoạt từ Firestore `system_config/portal_homepage`.
+     - Danh sách mạng xã hội động với logo/icon, tên kênh và link mở tab mới.
+     - 9 thẻ điều hướng nhanh tới toàn bộ các phân hệ con của LC Edu.
+  2. Định tuyến Trang chủ trong [src/admin/edu/AppShell.tsx](file:///d:/Project/WebSite/LCEdu/src/admin/edu/AppShell.tsx):
+     - Chuyển route `/` và `/index.html` sang nạp `<HomePage />` thay vì StatusApp trước đây.
+     - Trang Status hoạt động độc lập tại `/status`.
+  3. Nâng cấp [src/admin/owner/AdminOwnerApp.tsx](file:///d:/Project/WebSite/LCEdu/src/admin/owner/AdminOwnerApp.tsx):
+     - Bổ sung tab `portal-config` ("Trang chủ & Mạng xã hội").
+     - Hỗ trợ chỉnh sửa toàn diện nội dung giới thiệu LC Edu.
+     - Hỗ trợ thêm, sửa, xóa liên kết mạng xã hội (tự động nhận diện icon hoặc nạp URL logo tùy chỉnh).
+     - Ghi dữ liệu vào `system_config/portal_homepage`.
+  4. Nâng cấp [src/components/Navbar.tsx](file:///d:/Project/WebSite/LCEdu/src/components/Navbar.tsx):
+     - Thêm icon xanh nhấp nháy (`desktopNavOverflow.right`) hiển thị khi thanh điều hướng bị tràn/che phủ sang phải.
+     - Chuyển tab "Thí nghiệm" lên trước tab "TKB".
+     - Xóa việc tự động focus tab Tài liệu khi truy cập các route con như `/teacher/learn`.
+     - Đồng bộ active state cho tab Status (chỉ active khi ở `/status`).
+  5. Cập nhật phiên bản hệ thống `ver:1.11.22.1133` trong `src/config/version.ts` và `version.json`. Kiểm tra `npm run check` 373/373 PASS và hoàn thành toàn bộ các bundle build.
+- **Danh sách file thay đổi**:
+  - `src/pages/HomePage.tsx`: Trang chủ mới với Bento Grid và kết nối mạng xã hội.
+  - `src/admin/edu/AppShell.tsx`: Định tuyến `/` sang HomePage.
+  - `src/admin/owner/AdminOwnerApp.tsx`: Tab quản trị cấu hình Trang chủ và Mạng xã hội.
+  - `src/components/Navbar.tsx`: Thêm icon lướt sang phải nhấp nháy, đổi vị trí tab Thí nghiệm, sửa active tab logic.
+  - `src/config/version.ts` & `version.json`: `ver:1.11.22.1133`.
+  - `PROGRESS.md`: Bàn giao công việc.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Khi người dùng yêu cầu deploy thử nghiệm hoặc chính thức, tuân thủ quy định môi trường hosting: thử nghiệm deploy lên `lcedu-vn`, chính thức deploy lên `lceduvn`.
+
+### 📌 [2026-11-21 12:28] - Tích hợp Khung Thông Báo Khuyên Đăng Xuất (5s Countdown) & Lập Kế Hoạch Sửa Lỗi 403 (ver:1.11.21.1228)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo component [src/components/ReloginNoticeModal.tsx](file:///d:/Project/WebSite/LCEdu/src/components/ReloginNoticeModal.tsx):
+     - Modal kích thước lớn, giao diện sang trọng cảnh báo lỗi 403 / permission-denied.
+     - Khóa nút đóng trong 5 giây đầu với đồng hồ đếm ngược từng giây (`countdown`). Sau 5 giây mở khóa nút "Từ chối & Đóng".
+     - Nút "Đăng xuất & Đăng nhập lại" tự động dọn sạch token, tài khoản và đưa người dùng về trang đăng nhập với link quay lại trang hiện tại.
+  2. Tạo helper [src/utils/reauthHelper.ts](file:///d:/Project/WebSite/LCEdu/src/utils/reauthHelper.ts) và gắn modal vào [src/admin/edu/AppShell.tsx](file:///d:/Project/WebSite/LCEdu/src/admin/edu/AppShell.tsx).
+  3. Xử lý sửa trực tiếp lỗi 403 khi bình chọn Poll trong [src/status/services/statusService.ts](file:///d:/Project/WebSite/LCEdu/src/status/services/statusService.ts): thay thế update path lồng nhau `'poll.options'` bằng cập nhật object `poll`, thêm auto-refresh token retry.
+  4. Tạo tài liệu kế hoạch hành động 4 giai đoạn chi tiết tại [PLAN_FIX_DB_PERMISSION_403.md](file:///C:/Users/nhatd/.gemini/antigravity/brain/2a735936-6f00-458b-8507-222028c4e774/PLAN_FIX_DB_PERMISSION_403.md).
+  5. Cập nhật số phiên bản `ver:1.11.21.1228` trong `version.ts` và `version.json`. Kiểm tra `npm run check` 372/372 PASS và build bundle hoàn thành.
+- **Danh sách file thay đổi**:
+  - `src/components/ReloginNoticeModal.tsx`: Component khung thông báo lớn với đếm ngược 5s.
+  - `src/utils/reauthHelper.ts`: Helper phát hiện lỗi 403 và phát tín hiệu mở modal.
+  - `src/admin/edu/AppShell.tsx`: Nhúng modal và lắng nghe sự kiện toàn hệ thống.
+  - `src/status/components/PostCard.tsx`: Tích hợp triggerReAuthNotice khi bắt lỗi 403.
+  - `src/status/components/CreatePostBox.tsx`: Tích hợp triggerReAuthNotice.
+  - `src/status/services/statusService.ts`: Sửa logic update poll object và auto-refresh token retry.
+  - `src/config/version.ts` & `version.json`: `ver:1.11.21.1228`.
+  - `PROGRESS.md`: Cập nhật bàn giao.
+  - `PLAN_FIX_DB_PERMISSION_403.md`: Kế hoạch sửa triệt để lỗi 403.
+
+---
+
+### 📌 [2026-11-21 12:07] - Thêm tiêu đề "Giáo viên" & Xóa ô huy hiệu phiên bản trên toàn bộ Navbar (ver:1.11.21.1207)
+- **Nhiệm vụ đã thực hiện**:
+  1. Thêm tiêu đề `Giáo viên` ở trên 4 nút công cụ trong [src/admin/edu/TeacherHubApp.tsx](file:///d:/Project/WebSite/LCEdu/src/admin/edu/TeacherHubApp.tsx).
+  2. Xóa ô huy hiệu hiển thị phiên bản `ver:...` trên thanh Navbar dùng chung ([src/components/Navbar.tsx](file:///d:/Project/WebSite/LCEdu/src/components/Navbar.tsx)), giúp thanh header toàn bộ các trang gọn gàng, liền mạch.
+  3. Cập nhật phiên bản duy nhất `ver:1.11.21.1207` trong [src/config/version.ts](file:///d:/Project/WebSite/LCEdu/src/config/version.ts) và [version.json](file:///d:/Project/WebSite/LCEdu/version.json).
+  4. Chạy `npm run check`: 370/370 PASS và build thành công các bundle liên quan.
+- **Danh sách file thay đổi**:
+  - `src/admin/edu/TeacherHubApp.tsx`: Thêm tiêu đề "Giáo viên".
+  - `src/components/Navbar.tsx`: Xóa ô phiên bản khỏi Navbar chung.
+  - `src/config/version.ts` & `version.json`: Cập nhật `ver:1.11.21.1207`.
+  - `PROGRESS.md`: Cập nhật tiến độ.
+
+---
+
+### 📌 [2026-11-21 11:59] - Thêm nền CaroLC & Nút "?" mô tả công dụng cho từng nút /teacher (ver:1.11.21.1159)
+- **Nhiệm vụ đã thực hiện**:
+  1. Nâng cấp [src/admin/edu/TeacherHubApp.tsx](file:///d:/Project/WebSite/LCEdu/src/admin/edu/TeacherHubApp.tsx):
+     - Tích hợp `AmbientCaroBackground` (nền họa tiết CaroLC).
+     - Xóa thanh header trên và thẻ gợi ý GDPT 2018 ở dưới.
+     - Xóa dòng hiển thị đường dẫn.
+     - Thêm nút `?` (`HelpCircle`) tại mỗi khối, bấm vào để toggle hiển thị công dụng chi tiết của từng công cụ mà không làm rối mắt giao diện ban đầu.
+     - Thêm micro-interactions cho các nút: `active:scale-95`, hover glow, transition mượt mà.
+  2. Cập nhật số phiên bản duy nhất `ver:1.11.21.1159` trong [src/config/version.ts](file:///d:/Project/WebSite/LCEdu/src/config/version.ts) và [version.json](file:///d:/Project/WebSite/LCEdu/version.json).
+  3. Chạy `npm run check`: 370/370 PASS và build bundle `admin-edu` thành công.
+- **Danh sách file thay đổi**:
+  - `src/admin/edu/TeacherHubApp.tsx`: Nền CaroLC, xóa header & footer, bỏ hiển thị đường dẫn, thêm nút `?` miêu tả công dụng và hiệu ứng nút.
+  - `src/config/version.ts`: Cập nhật `ver:1.11.21.1159`.
+  - `version.json`: Cập nhật `ver:1.11.21.1159`.
+  - `PROGRESS.md`: Cập nhật tiến độ.
+
+---
 
 ### 📌 [2026-11-19 21:42] - Triển khai cơ chế Tự Động Làm Mới Token & Retry Trong Suốt (ver:1.11.19.2140)
 - **Nhiệm vụ đã thực hiện**:

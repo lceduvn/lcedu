@@ -109,7 +109,7 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
   const [isDenied, setIsDenied] = useState(false);
 
   // Active Tab
-  const [activeTab, setActiveTab] = useState<'users' | 'notifications' | 'ai-config' | 'support-config' | 'env-config'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'notifications' | 'ai-config' | 'support-config' | 'env-config' | 'portal-config'>('users');
 
   // Tab 5: Multi-Site Environment State (Công khai & Thử nghiệm)
   const [stagingActive, setStagingActive] = useState<boolean>(true);
@@ -126,6 +126,24 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
   const [envPreviewOpen, setEnvPreviewOpen] = useState<boolean>(false);
   const [envPreviewSite, setEnvPreviewSite] = useState<'staging' | 'production'>('staging');
   const [envToastMsg, setEnvToastMsg] = useState<{ text: string; type: 'success' | 'danger' } | null>(null);
+
+  // Tab 6: Portal Homepage & Social Links State
+  const [portalIntroTitle, setPortalIntroTitle] = useState('LC Edu — Nền tảng Giáo dục & Khảo thí Trực tuyến');
+  const [portalIntroTagline, setPortalIntroTagline] = useState('Học tập thông minh · Khảo thí chuẩn mực · Tương tác thời gian thực');
+  const [portalIntroDescription, setPortalIntroDescription] = useState('Hệ thống tích hợp toàn diện các phân hệ: Soạn bài học & tài liệu đa phương tiện, khảo thí GDPT 2018, đấu trí Quiz trực tiếp, mô phỏng thí nghiệm vật lý, thời khóa biểu và quản lý lớp học trực tuyến.');
+  const [portalSocialLinks, setPortalSocialLinks] = useState<Array<{ id: string; name: string; url: string; icon?: string; color?: string }>>([
+    { id: 'fb', name: 'Facebook', url: 'https://facebook.com', icon: 'facebook' },
+    { id: 'yt', name: 'YouTube', url: 'https://youtube.com', icon: 'youtube' },
+    { id: 'tt', name: 'TikTok', url: 'https://tiktok.com', icon: 'tiktok' },
+  ]);
+  const [portalStatus, setPortalStatus] = useState<'idle' | 'loading' | 'saved' | 'error'>('idle');
+  const [portalLastUpdated, setPortalLastUpdated] = useState('');
+  const [portalUpdatedBy, setPortalUpdatedBy] = useState('');
+  const [newSocialName, setNewSocialName] = useState('');
+  const [newSocialUrl, setNewSocialUrl] = useState('');
+  const [newSocialIcon, setNewSocialIcon] = useState('facebook');
+  const [customIconUrl, setCustomIconUrl] = useState('');
+
 
   // In-Page Owner Login State (Chỉ mở khi truy cập đúng đường dẫn /admin/owner)
   const [loginIdentity, setLoginIdentity] = useState('');
@@ -294,13 +312,13 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
 
     // Sync tab from hash
     const hash = window.location.hash.replace('#/', '');
-    if (hash === 'users' || hash === 'notifications' || hash === 'ai-config' || hash === 'support-config' || hash === 'env-config') {
+    if (hash === 'users' || hash === 'notifications' || hash === 'ai-config' || hash === 'support-config' || hash === 'env-config' || hash === 'portal-config') {
       setActiveTab(hash as any);
     }
 
     const onHashChange = () => {
       const h = window.location.hash.replace('#/', '');
-      if (h === 'users' || h === 'notifications' || h === 'ai-config' || h === 'support-config' || h === 'env-config') {
+      if (h === 'users' || h === 'notifications' || h === 'ai-config' || h === 'support-config' || h === 'env-config' || h === 'portal-config') {
         setActiveTab(h as any);
       }
     };
@@ -436,7 +454,7 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
   };
 
   // Change tab helper
-  const switchTab = (tab: 'users' | 'notifications' | 'ai-config' | 'support-config' | 'env-config') => {
+  const switchTab = (tab: 'users' | 'notifications' | 'ai-config' | 'support-config' | 'env-config' | 'portal-config') => {
     setActiveTab(tab);
     window.location.hash = `#/${tab}`;
   };
@@ -590,6 +608,8 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
       loadSupportConfig();
     } else if (activeTab === 'env-config') {
       loadEnvironmentConfig();
+    } else if (activeTab === 'portal-config') {
+      loadPortalConfig();
     }
   }, [activeTab, currentUser, isDenied]);
 
@@ -1543,6 +1563,19 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
                   <span className={`w-2 h-2 rounded-full ${productionActive ? 'bg-emerald-500' : 'bg-rose-500'}`} title="Web Công khai"></span>
                   <span className={`w-2 h-2 rounded-full ${stagingActive ? 'bg-emerald-500' : 'bg-rose-500'}`} title="Web Thử nghiệm"></span>
                 </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchTab('portal-config')}
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                  activeTab === 'portal-config'
+                    ? 'bg-rose-600 text-white shadow-md shadow-rose-600/20'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Globe size={16} />
+                <span>Trang chủ & Mạng xã hội</span>
               </button>
             </div>
 
@@ -2753,6 +2786,232 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
                 </div>
               </div>
             )}
+
+            {/* TAB 6: HOMEPAGE & SOCIAL LINKS CONFIG */}
+            {activeTab === 'portal-config' && (
+              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-xs max-w-4xl space-y-8 animate-in fade-in duration-200">
+                <div className="border-b border-slate-100 pb-5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-rose-600 uppercase tracking-wider mb-1">
+                    <Globe size={16} />
+                    <span>Cấu hình Trang Chủ & Mạng Xã Hội</span>
+                  </div>
+                  <h2 className="text-xl font-black text-slate-900 tracking-tight">
+                    Thông tin Giới thiệu & Kênh Kết nối LC Edu
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Tùy chỉnh thông tin giới thiệu xuất hiện trên Trang chủ (<code>/</code>) và quản lý danh sách các mạng xã hội chính thức của LC Edu.
+                  </p>
+                </div>
+
+                {/* Section 1: Introduction Details */}
+                <div className="space-y-4 text-xs">
+                  <h3 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-2">
+                    1. Giới thiệu nền tảng LC Edu
+                  </h3>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Tiêu đề chính Trang chủ</label>
+                    <input
+                      type="text"
+                      value={portalIntroTitle}
+                      onChange={(e) => setPortalIntroTitle(e.target.value)}
+                      placeholder="VD: LC Edu — Nền tảng Giáo dục & Khảo thí Trực tuyến"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500 text-xs font-semibold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Khẩu hiệu / Tagline ngắn</label>
+                    <input
+                      type="text"
+                      value={portalIntroTagline}
+                      onChange={(e) => setPortalIntroTagline(e.target.value)}
+                      placeholder="VD: Học tập thông minh · Khảo thí chuẩn mực · Tương tác thời gian thực"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500 text-xs font-semibold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Đoạn văn Giới thiệu chi tiết</label>
+                    <textarea
+                      rows={4}
+                      value={portalIntroDescription}
+                      onChange={(e) => setPortalIntroDescription(e.target.value)}
+                      placeholder="Mô tả tóm tắt về mục đích, các phân hệ và giá trị của LC Edu..."
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-rose-500 text-xs font-medium resize-y leading-relaxed"
+                    />
+                  </div>
+                </div>
+
+                {/* Section 2: Social Media Links */}
+                <div className="space-y-4 text-xs pt-4 border-t border-slate-100">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-black text-slate-900">
+                        2. Các liên kết mạng xã hội
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        Hiển thị dạng badge/card kết nối trên Trang chủ cho học sinh & giáo viên truy cập nhanh.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* List of current social links */}
+                  <div className="space-y-2">
+                    {portalSocialLinks.length === 0 ? (
+                      <div className="p-4 rounded-xl border border-dashed border-slate-200 text-center text-slate-400 font-medium">
+                        Chưa có liên kết mạng xã hội nào. Hãy thêm ở khung bên dưới.
+                      </div>
+                    ) : (
+                      portalSocialLinks.map((item, idx) => (
+                        <div
+                          key={item.id || idx}
+                          className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center font-bold text-slate-600 text-xs shrink-0">
+                              {item.icon && item.icon.startsWith('http') ? (
+                                <img src={item.icon} alt="" className="w-4 h-4 object-contain" />
+                              ) : (
+                                item.name.charAt(0).toUpperCase()
+                              )}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 truncate">{item.name}</div>
+                              <a
+                                href={item.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[11px] text-blue-600 hover:underline truncate block"
+                              >
+                                {item.url}
+                              </a>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSocialLink(item.id)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-white transition-colors cursor-pointer shrink-0"
+                            title="Xóa liên kết này"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {/* Add New Social Link Form */}
+                  <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200 space-y-3">
+                    <div className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
+                      <Plus size={14} className="text-rose-600" />
+                      <span>Thêm mạng xã hội mới</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Tên mạng xã hội</label>
+                        <input
+                          type="text"
+                          value={newSocialName}
+                          onChange={(e) => setNewSocialName(e.target.value)}
+                          placeholder="VD: Facebook, YouTube, TikTok, Zalo..."
+                          className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-rose-500 text-xs font-semibold"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Đường dẫn liên kết (URL)</label>
+                        <input
+                          type="text"
+                          value={newSocialUrl}
+                          onChange={(e) => setNewSocialUrl(e.target.value)}
+                          placeholder="https://..."
+                          className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-rose-500 text-xs font-semibold"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Icon / Logo có sẵn</label>
+                        <select
+                          value={newSocialIcon}
+                          onChange={(e) => setNewSocialIcon(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-rose-500 text-xs font-bold"
+                        >
+                          <option value="facebook">Facebook</option>
+                          <option value="youtube">YouTube</option>
+                          <option value="tiktok">TikTok</option>
+                          <option value="zalo">Zalo</option>
+                          <option value="telegram">Telegram</option>
+                          <option value="discord">Discord</option>
+                          <option value="github">GitHub</option>
+                          <option value="globe">Trang Web / Khác</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Hoặc URL ảnh logo tùy chỉnh (không bắt buộc)</label>
+                        <input
+                          type="text"
+                          value={customIconUrl}
+                          onChange={(e) => setCustomIconUrl(e.target.value)}
+                          placeholder="https://... (URL ảnh png/svg)"
+                          className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-rose-500 text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleAddSocialLink}
+                      className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
+                    >
+                      <Plus size={14} />
+                      <span>Thêm vào danh sách</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Section 3: Save Button & Status */}
+                <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={portalStatus === 'loading'}
+                    onClick={savePortalConfig}
+                    className="px-6 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-md shadow-rose-600/20 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <Check size={16} />
+                    <span>{portalStatus === 'loading' ? 'Đang lưu...' : 'Lưu Cấu Hình Trang Chủ'}</span>
+                  </button>
+
+                  <a
+                    href="/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center gap-2 cursor-pointer"
+                  >
+                    <Eye size={16} />
+                    <span>Xem Trang Chủ</span>
+                  </a>
+
+                  {portalStatus === 'saved' && (
+                    <span className="text-xs font-bold text-emerald-600 flex items-center gap-1">
+                      <CheckCircle2 size={16} /> Đã lưu thành công!
+                    </span>
+                  )}
+
+                  {portalLastUpdated && (
+                    <span className="text-[11px] text-slate-400 ml-auto">
+                      Cập nhật lần cuối: {portalLastUpdated} {portalUpdatedBy ? `bởi ${portalUpdatedBy}` : ''}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
           </div>
         )}
       </main>

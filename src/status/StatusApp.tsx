@@ -292,74 +292,6 @@ export function StatusApp({
   return (
     <>
     <div className="h-full flex flex-col overflow-hidden bg-transparent">
-      {/* Fixed Top Bar */}
-      <div className="shrink-0 px-4 pt-3 pb-2 bg-white/90 backdrop-blur-sm border-b border-slate-200/60 shadow-xs">
-        <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-black text-slate-900 flex items-center gap-2">
-              <Rss size={18} className="text-blue-600" />
-              <span>Status LC</span>
-            </h1>
-            <p className="text-[11px] text-slate-500 font-medium">
-              LaTeX · Markdown · Hình ảnh · Video · Âm thanh ·{' '}
-              <span className="font-black text-indigo-600">@LCAI</span>
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* Gợi ý tính năng */}
-            <button
-              type="button"
-              onClick={() => setShowFeatureTips(!showFeatureTips)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer border ${
-                showFeatureTips
-                  ? 'bg-amber-100 text-amber-700 border-amber-300'
-                  : 'bg-white text-slate-600 border-slate-200 hover:border-amber-300 hover:text-amber-700'
-              }`}
-              title="Tính năng"
-            >
-              <Lightbulb size={13} />
-              <span className="hidden sm:inline">Tính năng</span>
-            </button>
-
-            {/* Cá nhân hóa */}
-            <button
-              type="button"
-              onClick={() => { setShowPersonalization(!showPersonalization); setShowFeatureTips(false); }}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer border ${
-                showPersonalization
-                  ? 'bg-blue-100 text-blue-700 border-blue-300'
-                  : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300 hover:text-blue-700'
-              }`}
-              title="Cá nhân hóa"
-            >
-              <Settings2 size={13} />
-              <span className="hidden sm:inline">Giao diện</span>
-            </button>
-
-            {/* Avatar / Profile button */}
-            {currentUser && (
-              <button
-                type="button"
-                onClick={() => handleNavigateLcid(currentUser.lcid || currentUser.ndid)}
-                className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 shadow-xs text-xs font-bold text-slate-700 hover:border-blue-400 hover:text-blue-700 transition-all cursor-pointer"
-                title="Trang cá nhân"
-              >
-                <img
-                  src={getUserAvatarUrl(currentUser.photoURL, currentUser.displayName || currentUser.lcid || currentUser.ndid)}
-                  alt="me"
-                  className="w-5 h-5 rounded-full object-cover"
-                  onError={(e) => { 
-                    (e.target as HTMLImageElement).src = getUserAvatarUrl('', currentUser.displayName || currentUser.lcid || currentUser.ndid); 
-                  }}
-                />
-                <span className="hidden sm:inline">Trang của tôi</span>
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
       {/* Feature Tips Panel */}
       {showFeatureTips && (
         <div className="shrink-0 bg-white border-b border-slate-200 shadow-sm">
@@ -396,22 +328,7 @@ export function StatusApp({
       {/* Scrollable Feed */}
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-2xl mx-auto px-4 py-4 space-y-4 pb-20">
-          {/* @LCAI Info Banner */}
-          {prefs.showLCAIBanner && (
-          <div className="flex items-center gap-3 p-3 rounded-2xl bg-gradient-to-r from-indigo-50/80 to-blue-50/60 border border-indigo-200/60 shadow-xs">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-              <Bot size={16} />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-extrabold text-indigo-800">
-                Tag <span className="text-indigo-600">@LCAI</span> trong bài viết hoặc bình luận để nhận trả lời AI tức thì!
-              </div>
-              <div className="text-[10px] text-slate-500 font-medium mt-0.5">
-                LCAI phân tích toán học, lý, hóa... · Trả lời ngắn gọn, vui vẻ
-              </div>
-            </div>
-          </div>
-          )}
+
 
           {/* Create Post Box */}
           <CreatePostBox

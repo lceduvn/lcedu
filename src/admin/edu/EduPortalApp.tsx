@@ -149,10 +149,14 @@ export const EduPortalApp: React.FC = () => {
   // Visible quizzes
   const accessibleQuizzes = useMemo(() => {
     return quizzes.filter((q) => {
-      // Đề nháp chưa xuất bản: tuyệt đối không hiển thị trên kho đề thi công khai
-      if (q.isDraft || q.status === 'draft' || q.quizData?.isDraft) {
-        return false;
+      // Đề nháp chưa xuất bản hoặc đang chờ duyệt:
+      if (q.isDraft || q.status === 'draft' || q.status === 'pending_approval' || q.quizData?.isDraft) {
+        const isSysAdmin =
+          user?.adminLevel === 'owner' || user?.role === 'admin' || user?.adminLevel === 'admin';
+        const isCreatorOrCollab = canUserSeeQuizInList(user, q, false);
+        return Boolean(isSysAdmin || isCreatorOrCollab);
       }
+
       // Ẩn đề thi tạm thời:
       if (q.isHidden) {
         const hideLevel = q.hideLevel || q.quizData?.hideLevel || 'standard';
@@ -168,9 +172,26 @@ export const EduPortalApp: React.FC = () => {
           return false;
         }
       }
+
       if (q.visibility === 'private') {
         return canUserViewQuiz(user, q);
       }
+
+      // Quy định GDPT 2018: Để xuất hiện trên cổng khảo thí chính thức công khai cho học sinh tìm đề làm:
+      // BẮT BUỘC: Giáo viên đã xác thực VÀ đề đã được Admin duyệt chuẩn
+      const isTeacherVerified = Boolean(q.isVerifiedTeacher || q.authorVerified);
+      const isApprovedByAdmin = Boolean(q.isVerified || (q as any).isApprovedByAdmin);
+      const isSysAdmin =
+        user?.adminLevel === 'owner' || user?.role === 'admin' || user?.adminLevel === 'admin';
+      const isCreatorOrCollab = canUserSeeQuizInList(user, q, false);
+
+      // Nếu không phải là tác giả, cộng tác viên hoặc admin: Phải thỏa mãn đã xác thực & đã duyệt
+      if (!isSysAdmin && !isCreatorOrCollab) {
+        if (!isTeacherVerified || !isApprovedByAdmin) {
+          return false;
+        }
+      }
+
       return true;
     });
   }, [quizzes, user]);

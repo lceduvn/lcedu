@@ -241,6 +241,35 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
   const [isAIExplanationOpen, setIsAIExplanationOpen] = useState(false);
   const [isGeminiKeyOpen, setIsGeminiKeyOpen] = useState(false);
 
+  // Helper kiểm tra API Key bắt buộc cho công cụ AI
+  const checkHasApiKey = () => {
+    try {
+      let key = user?.customGeminiKey || '';
+      if (!key) {
+        const rawUser = localStorage.getItem('nd_user');
+        if (rawUser) {
+          const u = JSON.parse(rawUser);
+          key = u.customGeminiKey || '';
+        }
+      }
+      if (!key) {
+        key = localStorage.getItem('custom_gemini_key') || localStorage.getItem('gemini_api_key') || '';
+      }
+      return Boolean(key && key.trim() && !key.includes('PLACEHOLDER'));
+    } catch (_) {
+      return false;
+    }
+  };
+
+  const handleOpenAiFeature = (action: () => void) => {
+    if (!checkHasApiKey()) {
+      addToast('Vui lòng nhập Google Gemini API Key từ aistudio.google.com để sử dụng công cụ AI này.', true);
+      setIsGeminiKeyOpen(true);
+      return;
+    }
+    action();
+  };
+
   // Toasts
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -683,24 +712,30 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
     const invalidShort = questions.findIndex(
       (q) => q.type === 'short' && !isValidShortDecimalAnswer((q as any).correct)
     );
+    // Kiểm tra tính hợp lệ của câu hỏi ngắn
     if (invalidShort >= 0) {
       addToast(`Câu ${invalidShort + 1}: đáp án trả lời ngắn phải là số thập phân.`, true);
       return;
     }
 
-    // Bắt buộc thẩm định đề trước khi được đăng đề (chấm điểm >= 80 & có chữ ký số xác thực)
-    if (auditScore === undefined || auditScore < 80 || !auditSignature) {
-      addToast(
-        'Đề thi bắt buộc phải được Hội đồng Thẩm định AI kiểm định và đạt tối thiểu 80/100 điểm trước khi xuất bản.',
-        true
-      );
-      setIsAIReviewOpen(true);
-      return;
+    const isTeacherVerified = Boolean(
+      user?.isVerifiedTeacher ||
+      user?.teacherTier === 'verified' ||
+      user?.adminLevel === 'owner' ||
+      user?.role === 'admin'
+    );
+    const isAuditPassed = auditScore !== undefined && auditScore >= 80;
+
+    // Trạng thái xuất bản theo quy định:
+    // - Giáo viên chưa xác thực hoặc đề chưa đạt chuẩn 80/100 điểm: Chuyển sang pending_approval (chờ duyệt)
+    let publishStatus: 'published' | 'pending_approval' = 'published';
+    if (!isTeacherVerified || !isAuditPassed) {
+      publishStatus = 'pending_approval';
     }
 
     setIsPublishing(true);
     try {
-      addToast('Đang xuất bản đề thi lên hệ thống...', false, 'info');
+      addToast('Đang lưu và xuất bản đề thi lên hệ thống...', false, 'info');
 
       // Check existing permissions
       const existing = await fetchQuizById(id);
@@ -799,7 +834,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         examVariants: examVariants && examVariants.length > 0 ? examVariants : undefined,
         variantShuffleMode,
         isDraft: false,
-        status: 'published' as const,
+        status: publishStatus,
       };
 
       const quizRecord: QuizRecord = {
@@ -855,7 +890,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         ),
         visibility: 'public',
         isDraft: false,
-        status: 'published',
+        status: publishStatus,
         linkedLessonId: linkedLessonId || undefined,
         linkedLessonTitle: linkedLessonTitle || undefined,
         attachedDocument: attachedDocument || undefined,
@@ -881,7 +916,20 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
       }
       setIsDraft(false);
       setPubId(id);
-      addToast(`Đã xuất bản đề "${pubTitle}" (Mã: ${id.toUpperCase()}) thành công!`);
+
+      if (!isTeacherVerified) {
+        addToast(
+          `Đã lưu đề "${pubTitle}" (Mã: ${id.toUpperCase()}). Tài khoản giáo viên cần xác thực và được Admin duyệt để hiển thị trên cổng khảo thí chính thức.`
+        );
+      } else if (!isAuditPassed) {
+        addToast(
+          `Đã lưu đề "${pubTitle}" (Mã: ${id.toUpperCase()}). Cần thẩm định đạt từ 80/100 điểm để đủ điều kiện Admin duyệt đưa lên trang tìm đề công khai.`
+        );
+      } else {
+        addToast(
+          `Đã gửi đề đạt chuẩn "${pubTitle}" (Mã: ${id.toUpperCase()}) tới Admin phê duyệt đưa lên cổng khảo thí chính thức!`
+        );
+      }
     } catch (err: any) {
       addToast('Lỗi xuất bản đề: ' + (err?.message || err), true);
     } finally {
@@ -1168,8 +1216,8 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                 </p>
               </div>
 
-              <div className="flex items-center gap-2.5 flex-wrap">
-                {/* Nút Tạo đề bằng Tệp nổi bật */}
+              <div className="flex items-center gap-2 flex-wrap">
+                {/* Nút Tạo đề bằng tệp PDF */}
                 <button
                   type="button"
                   onClick={() => {
@@ -1180,11 +1228,11 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                       window.location.href = '/teacher/exam/taode?mode=file';
                     }
                   }}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 hover:from-indigo-500 hover:to-blue-500 active:scale-98 text-white text-xs font-black rounded-xl shadow-md shadow-indigo-500/25 transition-all cursor-pointer"
-                  title="Tải lên tệp Word, PDF hoặc Ảnh đề thi và chấm chọn phiếu đáp án trực quan"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 hover:from-indigo-500 hover:to-blue-500 active:scale-98 text-white text-xs font-black rounded-xl shadow-xs transition-all cursor-pointer"
+                  title="Tải lên tệp đề thi PDF và điền phiếu đáp án"
                 >
-                  <FileText className="w-4 h-4" />
-                  <span>Tạo Đề Bằng Tệp (Word / PDF / Ảnh)</span>
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Đề PDF &amp; Phiếu</span>
                 </button>
 
                 {/* Nút Tạo đề mới nổi bật */}
@@ -1198,17 +1246,17 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                       window.location.href = '/teacher/exam/taode';
                     }
                   }}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 active:scale-98 text-slate-700 text-xs font-bold rounded-xl shadow-2xs transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 active:scale-98 text-slate-700 text-xs font-bold rounded-xl shadow-2xs transition-all cursor-pointer"
                   title="Biên soạn từng câu hỏi tương tác"
                 >
-                  <Plus className="w-4 h-4 text-slate-500" />
-                  <span>Soạn Đề Tương Tác</span>
+                  <Plus className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Soạn đề mới</span>
                 </button>
 
                 {/* AI Generator Button */}
                 <button
-                  onClick={() => setIsAIGenOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-black rounded-xl shadow-md shadow-purple-500/20 transition-all active:scale-98 cursor-pointer"
+                  onClick={() => handleOpenAiFeature(() => setIsAIGenOpen(true))}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-black rounded-xl shadow-xs transition-all active:scale-98 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>AI Tạo đề</span>
@@ -1244,6 +1292,33 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                 </a>
               </div>
             </header>
+
+            {/* Banner Nhắc nhở Cấu hình Gemini API Key nếu chưa có */}
+            {!checkHasApiKey() && (
+              <div className="mb-4 p-3 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl flex items-center justify-between gap-3 text-xs text-amber-900 shadow-2xs">
+                <div className="flex items-center gap-2">
+                  <Key className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>
+                    Để sử dụng các tính năng AI (AI Tạo đề, Thẩm định GDPT 2018), vui lòng cấu hình <b>Google Gemini API Key</b> từ{' '}
+                    <a
+                      href="https://aistudio.google.com/app/apikey"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold underline text-amber-800"
+                    >
+                      aistudio.google.com
+                    </a>.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsGeminiKeyOpen(true)}
+                  className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-[11px] shrink-0 transition cursor-pointer"
+                >
+                  Cài đặt Key
+                </button>
+              </div>
+            )}
 
             {/* PostsTab Component */}
             <PostsTab
@@ -1569,10 +1644,10 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                       onPublish={handlePublish}
                       onTestInRunner={() => setEditorSubTab('runner')}
                       onExportJson={handleExportJson}
-                      onOpenAIGen={() => setIsAIGenOpen(true)}
+                      onOpenAIGen={() => handleOpenAiFeature(() => setIsAIGenOpen(true))}
                       auditScore={auditScore}
-                      onOpenAIReview={() => setIsAIReviewOpen(true)}
-                      onOpenAIExplanation={() => setIsAIExplanationOpen(true)}
+                      onOpenAIReview={() => handleOpenAiFeature(() => setIsAIReviewOpen(true))}
+                      onOpenAIExplanation={() => handleOpenAiFeature(() => setIsAIExplanationOpen(true))}
                       onToast={addToast}
                       onLoadToEditor={(id) => handleLoadPostToEditor(id, true)}
                       quizzes={quizzes}
@@ -1613,9 +1688,9 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                       onPublish={handlePublish}
                       onTestInRunner={() => setEditorSubTab('runner')}
                       onExportJson={handleExportJson}
-                      onOpenAIGen={() => setIsAIGenOpen(true)}
-                      onOpenAIReview={() => setIsAIReviewOpen(true)}
-                      onOpenAIExplanation={() => setIsAIExplanationOpen(true)}
+                      onOpenAIGen={() => handleOpenAiFeature(() => setIsAIGenOpen(true))}
+                      onOpenAIReview={() => handleOpenAiFeature(() => setIsAIReviewOpen(true))}
+                      onOpenAIExplanation={() => handleOpenAiFeature(() => setIsAIExplanationOpen(true))}
                       onToast={addToast}
                       onLoadToEditor={(id) => handleLoadPostToEditor(id, true)}
                     />
@@ -1686,7 +1761,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                   auditSignature={auditSignature}
                   auditDetails={auditDetails}
                   questions={questions}
-                  onOpenAIReview={() => setIsAIReviewOpen(true)}
+                  onOpenAIReview={() => handleOpenAiFeature(() => setIsAIReviewOpen(true))}
                   onSaveDraft={handleSaveDraft}
                   onPublish={handlePublish}
                   isPublishing={isPublishing}
@@ -1756,6 +1831,8 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         questions={questions}
         quizId={pubId || 'quiz_draft'}
         examMeta={{ title: pubTitle, grade: pubClass, subject: pubSubject }}
+        attachedDocument={attachedDocument}
+        onOpenKeyModal={() => setIsGeminiKeyOpen(true)}
         onApplyFix={(questionIndex, fixedQuestion) => {
           setQuestions((prev) => {
             const next = [...prev];

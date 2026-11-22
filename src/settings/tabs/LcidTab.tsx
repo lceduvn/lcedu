@@ -149,6 +149,11 @@ export default function LcidTab({
   const [isSaving, setIsSaving] = useState(false);
   const [isGoogleLinking, setIsGoogleLinking] = useState(false);
 
+  // Gemini API Key state
+  const [geminiKey, setGeminiKey] = useState(user.customGeminiKey || localStorage.getItem('custom_gemini_key') || '');
+  const [showGeminiKey, setShowGeminiKey] = useState(false);
+  const [isSavingKey, setIsSavingKey] = useState(false);
+
   // Password verification & reveal modal state
   const [unlockedPassword, setUnlockedPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -1280,6 +1285,100 @@ export default function LcidTab({
           >
             <Key size={15} />
             <span>Đổi mật khẩu</span>
+          </button>
+        </div>
+      </div>
+
+      {/* ── 6. KHÓA TRÍ TUỆ NHÂN TẠO (GOOGLE AI STUDIO GEMINI KEY) ── */}
+      <div className="bg-white/80 border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-sm backdrop-blur-md flex flex-col gap-3">
+        <div className="flex items-center justify-between pb-2 border-b border-slate-100 flex-wrap gap-2">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
+              <Key size={18} />
+            </div>
+            <div>
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-800">
+                Google Gemini API Key (AI Studio)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Khóa cá nhân dùng cho tính năng AI Tạo đề, AI Thẩm định và Trợ lý học tập
+              </p>
+            </div>
+          </div>
+          <a
+            href="https://aistudio.google.com/app/apikey"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1"
+          >
+            <span>Lấy Key miễn phí tại Google AI Studio</span>
+            <ExternalLink size={12} />
+          </a>
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-xs font-bold text-slate-700 block">
+            Gemini API Key:
+          </label>
+          <div className="relative">
+            <input
+              type={showGeminiKey ? 'text' : 'password'}
+              value={geminiKey}
+              onChange={(e) => setGeminiKey(e.target.value)}
+              placeholder="AIzaSy..."
+              className="w-full px-3.5 py-2.5 pr-20 bg-slate-50 border border-slate-200 rounded-xl font-mono text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
+            <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setShowGeminiKey(!showGeminiKey)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+                title={showGeminiKey ? 'Ẩn khóa' : 'Hiện khóa'}
+              >
+                {showGeminiKey ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            Khóa này được lưu bảo mật trong hồ sơ của bạn trên Firestore và bộ nhớ cục bộ, không bao giờ được chia sẻ công khai.
+          </p>
+        </div>
+
+        <div>
+          <button
+            type="button"
+            disabled={isSavingKey}
+            onClick={async () => {
+              setIsSavingKey(true);
+              try {
+                const trimmed = geminiKey.trim();
+                localStorage.setItem('custom_gemini_key', trimmed);
+                const primaryDocId = user.codeId || user.uid;
+                if (primaryDocId) {
+                  const { doc, setDoc } = await import(
+                    'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js'
+                  );
+                  const db = (window as any).db;
+                  if (db) {
+                    await setDoc(doc(db, 'users', primaryDocId), { customGeminiKey: trimmed }, { merge: true });
+                  }
+                }
+                const updated = { ...user, customGeminiKey: trimmed };
+                onUserUpdate(updated);
+                try {
+                  localStorage.setItem('nd_user', JSON.stringify(updated));
+                } catch (_) {}
+                showToast('Đã lưu Google Gemini API Key thành công!', 'success');
+              } catch (err: any) {
+                showToast('Lỗi lưu khóa API: ' + (err?.message || err), 'error');
+              } finally {
+                setIsSavingKey(false);
+              }
+            }}
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-amber-600/25 transition-all cursor-pointer disabled:opacity-50"
+          >
+            <Save size={14} />
+            <span>{isSavingKey ? 'Đang lưu...' : 'Lưu API Key'}</span>
           </button>
         </div>
       </div>

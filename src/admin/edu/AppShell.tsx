@@ -35,6 +35,8 @@ import { TeacherLearnEditorApp } from '../../learn/TeacherLearnEditorApp';
 import { AdminExamApp } from '../exam/AdminExamApp';
 import { AdminLearnApp } from '../learn/AdminLearnApp';
 import { MicrosoftViewerLabApp } from '../../learn/MicrosoftViewerLabApp';
+import { ReloginNoticeModal } from '../../components/ReloginNoticeModal';
+import HomePage from '../../pages/HomePage';
 
 function cleanPathname(pathname: string): string {
   let p = (pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
@@ -104,6 +106,7 @@ export function AppShell() {
   };
 
   const [currentUser, setCurrentUser] = useState<any>(getActiveUser);
+  const [reauthModalState, setReauthModalState] = useState<{ isOpen: boolean; errorMessage?: string; sourceContext?: string }>({ isOpen: false });
 
   useEffect(() => {
     const handleAuthChange = (e: any) => {
@@ -126,6 +129,15 @@ export function AppShell() {
     window.addEventListener('popstate', handleAccountSwitched);
     window.addEventListener('cl-route-changed', handleAccountSwitched);
 
+    const handleReAuthNotice = (e: any) => {
+      setReauthModalState({
+        isOpen: true,
+        errorMessage: e?.detail?.errorMessage,
+        sourceContext: e?.detail?.sourceContext,
+      });
+    };
+    window.addEventListener('lc-reauth-notice', handleReAuthNotice);
+
     return () => {
       window.removeEventListener('lc-auth-state-changed', handleAuthChange);
       window.removeEventListener('nd-auth-state-changed', handleAuthChange);
@@ -134,6 +146,7 @@ export function AppShell() {
       window.removeEventListener('storage', handleAuthChange);
       window.removeEventListener('popstate', handleAccountSwitched);
       window.removeEventListener('cl-route-changed', handleAccountSwitched);
+      window.removeEventListener('lc-reauth-notice', handleReAuthNotice);
     };
   }, []);
 
@@ -505,16 +518,15 @@ export function AppShell() {
     // 15. Default Trang Chủ (/) hoặc /index.html
     if (currentPath === '/' || currentPath === '/index.html') {
       return (
-        <StatusApp
-          key="/status-home"
+        <HomePage
+          key="/portal-home"
           currentUser={currentUser}
-          initialPath="/status"
+          onRequestLogin={handleOpenLogin}
           showToast={(msg: string, type?: 'success' | 'error' | 'info') => {
             if ((window as any).showToast) {
               (window as any).showToast(msg, type);
             }
           }}
-          onRequestLogin={handleOpenLogin}
         />
       );
     }
@@ -580,6 +592,13 @@ export function AppShell() {
           </main>
         );
       })()}
+      {/* Modal khuyên đăng xuất và đăng nhập lại khi gặp lỗi DB / 403 */}
+      <ReloginNoticeModal
+        isOpen={reauthModalState.isOpen}
+        onClose={() => setReauthModalState((prev) => ({ ...prev, isOpen: false }))}
+        errorMessage={reauthModalState.errorMessage}
+        sourceContext={reauthModalState.sourceContext}
+      />
     </div>
   );
 }

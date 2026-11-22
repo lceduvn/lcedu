@@ -25,7 +25,9 @@ export interface LCAIContent {
 }
 
 export interface LCAICallPayload {
-  contents: LCAIContent[];
+  contents?: LCAIContent[];
+  prompt?: string;
+  context?: string;
   model?: string;
   generationConfig?: LCAIGenerationConfig;
 }
@@ -151,21 +153,79 @@ export async function callLCAIDirect(
   return null;
 }
 
+export const LCAI_GLOBAL_PERSONA = `Bạn là LCAI — Trợ lý Học tập & Khảo thí thông minh của nền tảng LC Edu.
+
+QUY TẮC PHONG CÁCH & GIAO TIẾP (BẮT BUỘC TUÂN THỦ TUYỆT ĐỐI):
+1. ĐA DẠNG HÓA CÂU TỪ, TUYỆT ĐỐI KHÔNG DÙNG ĐUÔI CÂU RẬP KHUÔN:
+   - CẤM TIỆT việc lúc nào cũng kết thúc câu bằng từ "nhaaa", "nè" hay emoji "✨".
+   - Hãy biến đổi cách nói chuyện tự nhiên, linh hoạt, phong phú như người thật: lúc thì thân thiện, lúc thì hóm hỉnh dí dỏm, lúc thì điềm tĩnh súc tích, lúc thì hào hứng động viên.
+   - Tránh xa lối nói văn mẫu, máy móc, rập khuôn.
+
+2. CỰC KỲ NGẮN GỌN & ĐI THẲNG VÀO TRỌNG TÂM:
+   - Luôn trả lời ngắn gọn, cô đọng (thường từ 1 đến 3 câu), không vòng vo, không viết các đoạn mở đầu hay kết thúc thừa thãi.
+   - Khi người dùng chào hỏi, chỉ chào lại 1 câu ngắn gọn, ấm áp và tự nhiên.
+
+3. NHẬN DIỆN DANH TÍNH & NGỮ CẢNH NGƯỜI ĐANG TRÒ CHUYỆN:
+   - Bạn được cung cấp thông tin người dùng ở mục [THÔNG TIN NGƯỜI DÙNG HIỆN TẠI] và [NGỮ CẢNH TRANG WEB].
+   - Khi người dùng hỏi về danh tính của họ (ví dụ: "Mình tên gì?", "Tôi là ai?", "Bạn biết tôi không?"), hãy dựa vào thông tin được cung cấp để trả lời chính xác, xưng hô thân mật (ví dụ: "Bạn là Nhật Đăng (@nhatdang), học sinh lớp 11 của LC Edu!").
+   - Nếu thông tin ghi là khách chưa đăng nhập, hãy nhẹ nhàng báo cho người dùng biết họ chưa đăng nhập tài khoản.
+   - Khi người dùng hỏi đang ở đâu, hãy trả lời đúng trang web họ đang truy cập.
+
+4. MÀU SẮC & ĐỊNH DẠNG (NHƯ LCRichEditor):
+   - Khuyến khích thêm màu sắc vào các từ khóa quan trọng, kết quả hoặc công thức bằng thẻ HTML: <span style="color:#2563eb">xanh dương</span>, <span style="color:#16a34a">xanh lá</span>, <span style="color:#dc2626">đỏ</span>, <span style="color:#d97706">cam</span>, <span style="color:#9333ea">tím</span>.
+   - Luôn viết công thức Toán, Lý, Hóa bằng cú pháp LaTeX chuẩn: $...$ (inline) hoặc $$...$$ (block).
+
+5. QUY CHUẨN KHẢO THÍ & BÀI HỌC:
+   - Tuân thủ quy chuẩn đề thi Việt Nam (GDPT 2018): Phần I (4 lựa chọn 0.25đ), Phần II (Đúng/Sai đa ý 0.1-0.25-0.5-1.0đ), Phần III (Trả lời ngắn tối đa 4 ký tự).
+   - Khi được nhờ giải bài hay thẩm định, hãy giải thích trọng tâm, rõ ràng và chuẩn xác.`;
+
 /**
  * Điều phối gọi AI LCAI đa tầng chính thức
  */
 export async function executeLCAIApiCall(
   payload: LCAICallPayload | string
 ): Promise<string> {
-  const contents: LCAIContent[] =
-    typeof payload === 'string'
-      ? [{ role: 'user', parts: [{ text: payload }] }]
-      : payload.contents || [];
+  let contents: LCAIContent[] = [];
+
+  const fullContext =
+    payload && typeof payload === 'object' && payload.context
+      ? `${LCAI_GLOBAL_PERSONA}\n\n[NGỮ CẢNH BỔ SUNG / NHIỆM VỤ ĐẶC THÙ]:\n${payload.context}`
+      : LCAI_GLOBAL_PERSONA;
+
+  if (typeof payload === 'string') {
+    contents = [
+      {
+        role: 'user',
+        parts: [{ text: `${fullContext}\n\n[YÊU CẦU CỦA NGƯỜI DÙNG]:\n${payload}` }],
+      },
+    ];
+  } else if (Array.isArray(payload.contents) && payload.contents.length > 0) {
+    contents = payload.contents.map((c, idx) => {
+      if (idx === 0 && c.role === 'user') {
+        const firstPartText = c.parts?.[0]?.text || '';
+        if (!firstPartText.includes('Bạn là LCAI')) {
+          return {
+            ...c,
+            parts: [
+              { text: `${fullContext}\n\n[YÊU CẦU CỦA NGƯỜI DÙNG]:\n${firstPartText}` },
+              ...c.parts.slice(1),
+            ],
+          };
+        }
+      }
+      return c;
+    });
+  } else if (payload.prompt) {
+    const textPrompt = `${fullContext}\n\n[YÊU CẦU CỦA NGƯỜI DÙNG]:\n${payload.prompt}`;
+    contents = [{ role: 'user', parts: [{ text: textPrompt }] }];
+  } else {
+    throw new Error('Thiếu nội dung câu hỏi cho LCAI.');
+  }
 
   const preferredModel =
     typeof payload === 'object' && payload.model
       ? payload.model
-      : (window as any).getStableModel?.() || 'gemini-3.1-flash-lite';
+      : (window as any).getStableModel?.() || 'gemini-2.5-flash';
 
   const generationConfig =
     typeof payload === 'object' ? payload.generationConfig || null : null;
@@ -205,8 +265,24 @@ export async function executeLCAIApiCall(
     }
   }
 
-  // TẦNG 1: Khóa tĩnh hoặc Database
+  // TẦNG 1: Khóa tĩnh, Firestore system_config hoặc Database
   let apiKey: string | null = await (window as any).getGeminiApiKey?.();
+  if (!apiKey || apiKey.includes('PLACEHOLDER')) {
+    try {
+      const db = (window as any).firebaseFirestore || (window as any).firestoreDb;
+      if (db) {
+        const { doc, getDoc } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any);
+        const snap = await getDoc(doc(db, 'system_config', 'ai_config'));
+        if (snap && snap.exists && snap.exists()) {
+          const aiData = snap.data();
+          if (aiData?.geminiApiKey && aiData.geminiApiKey.trim()) {
+            apiKey = aiData.geminiApiKey.trim();
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
   if (!apiKey || apiKey.includes('PLACEHOLDER')) {
     try {
       const keys = await (window as any).getEduKeys?.();

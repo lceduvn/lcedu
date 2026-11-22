@@ -957,6 +957,10 @@ export const TeacherLearnEditorApp: React.FC = () => {
           
           try {
             setIsUploadingDoc(true);
+            if (!f.name.toLowerCase().endsWith('.pdf') && f.type !== 'application/pdf') {
+              showToast('Hệ thống hiện tại chỉ hỗ trợ tệp định dạng PDF (.pdf). Vui lòng chọn tệp PDF.');
+              return;
+            }
             setDocUploadProgress({ percent: 10, text: `Bắt đầu xử lý "${f.name}"...` });
             showToast(`Đang tải lên tệp ${f.name}...`);
             const res = await uploadFileToImgBB(f, {
@@ -984,7 +988,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
             e.target.value = '';
           }
         }}
-        accept=".pdf,.docx,.doc,.pptx,.ppt"
+        accept=".pdf,application/pdf"
         className="hidden"
       />
 
@@ -1002,7 +1006,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
                     Trợ Lý AI Chuyển Đổi Giáo Án & Tài Liệu
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Hỗ trợ tệp Word (.docx), PowerPoint (.pptx), PDF hoặc dán văn bản
+                    Hỗ trợ tệp PDF (.pdf) hoặc dán văn bản
                   </p>
                 </div>
               </div>
@@ -1022,7 +1026,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
                 type="file"
                 ref={fileInputRef}
                 onChange={handleFileUpload}
-                accept=".docx,.txt,.md,.pptx,.pdf"
+                accept=".pdf,application/pdf"
                 className="hidden"
               />
               <div
@@ -1031,7 +1035,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
               >
                 <Upload className="w-8 h-8 text-indigo-600 group-hover:scale-110 mx-auto mb-2 transition-transform" />
                 <p className="text-xs font-bold text-slate-800">
-                  Nhấp để tải lên tệp .docx, .pptx hoặc .pdf
+                  Nhấp để tải lên tệp PDF (.pdf)
                 </p>
                 <p className="text-[11px] text-slate-500 mt-1">
                   AI sẽ tự động nhận diện bố cục, giữ nguyên bảng biểu và chuyển công thức sang chuẩn LaTeX

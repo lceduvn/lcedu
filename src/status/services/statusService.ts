@@ -1,4 +1,4 @@
-﻿import type { StatusPost, StatusComment, StatusUserProfile, PublicProfileConfig } from '../types';
+import type { StatusPost, StatusComment, StatusUserProfile, PublicProfileConfig } from '../types';
 import { getFirebaseCore, sanitizeFirestorePayload, getCurrentAuthIdentity } from '../../services/lcDatabaseService';
 import { executeLCAIQuery } from './lcaiBrainService';
 
@@ -177,13 +177,31 @@ export async function toggleLikeStatusPost(
   }
 
   const likesCount = Object.keys(likes).length;
-  await fs.updateDoc(
-    postRef,
-    cleanFirestoreData({
-      likes,
-      likesCount,
-    })
-  );
+  const payload = cleanFirestoreData({
+    likes,
+    likesCount,
+  });
+
+  try {
+    await fs.updateDoc(postRef, payload);
+  } catch (err: any) {
+    const isPermissionError =
+      err?.code === 'permission-denied' ||
+      err?.status === 403 ||
+      (err?.message && (err.message.includes('permission') || err.message.includes('403')));
+
+    if (isPermissionError && auth?.currentUser && typeof auth.currentUser.getIdToken === 'function') {
+      try {
+        console.warn('[StatusService] Lỗi quyền khi thích bài viết, tiến hành làm mới token...');
+        await auth.currentUser.getIdToken(true);
+        await fs.updateDoc(postRef, payload);
+        return isNowLiked;
+      } catch (retryErr) {
+        throw retryErr;
+      }
+    }
+    throw err;
+  }
 
   return isNowLiked;
 }
@@ -771,9 +789,33 @@ export async function voteStatusPoll(
     };
   });
 
-  await fs.updateDoc(postRef, {
-    'poll.options': updatedOptions,
-  });
+  const updatedPoll = {
+    ...postData.poll,
+    options: updatedOptions,
+  };
+
+  try {
+    await fs.updateDoc(postRef, {
+      poll: updatedPoll,
+    });
+  } catch (err: any) {
+    const isPermissionError =
+      err?.code === 'permission-denied' ||
+      err?.status === 403 ||
+      (err?.message && (err.message.includes('permission') || err.message.includes('403')));
+
+    if (isPermissionError && auth?.currentUser && typeof auth.currentUser.getIdToken === 'function') {
+      try {
+        console.warn('[StatusService] Lỗi quyền khi bình chọn, tiến hành làm mới token...');
+        await auth.currentUser.getIdToken(true);
+        await fs.updateDoc(postRef, { poll: updatedPoll });
+        return;
+      } catch (retryErr) {
+        throw retryErr;
+      }
+    }
+    throw err;
+  }
 }
 
 /**

@@ -111,10 +111,10 @@ export const ExamAuditSection: React.FC<ExamAuditSectionProps> = ({
                   ? 'Đề thi đã được kiểm định chất lượng xuất bản'
                   : auditScore !== undefined
                   ? 'Đề thi cần tinh chỉnh thêm trước khi công khai'
-                  : 'Bắt buộc thẩm định AI trước khi xuất bản'}
+                  : 'Thẩm định AI theo chuẩn GDPT 2018'}
               </h2>
               <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed max-w-2xl">
-                Quy định LC Edu yêu cầu 100% đề thi xuất bản phải được AI phân tích cấu trúc ma trận, phát hiện câu hỏi lỗi, kiểm định tính khoa học và đạt tối thiểu 80/100 điểm.
+                Thẩm định đề là không bắt buộc để lưu trữ, nhưng đề cần đạt từ 80/100 điểm và được Admin duyệt lần nữa thì mới được đưa lên trang tìm đề công khai cho học sinh làm bài.
               </p>
             </div>
           </div>
