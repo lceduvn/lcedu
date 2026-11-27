@@ -57,40 +57,64 @@ function isKeyError(msg: string): boolean {
 
 function buildModelList(discovered: string[]): string[] {
   const PRIORITY = [
-    'gemini-3-flash',
+    'gemini-3.5-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-flash-lite-latest',
+    'gemini-3.8-flash',
+    'gemini-3.7-flash',
     'gemini-3.1-flash-lite',
-    'gemini-3.1-pro',
-    'gemini-2.5-flash',
-    'gemini-2.5-pro',
+    'gemini-3-flash-preview',
+    'gemini-flash-latest',
   ];
   const allowed = (discovered || []).filter(
     (m) =>
-      (m.includes('3.1') || m.includes('3.') || m.includes('2.5')) &&
+      !m.includes('2.5') &&
+      !m.includes('1.5') &&
+      !m.includes('2.0') &&
       !m.includes('deep-research') &&
       !m.includes('thinking') &&
       !m.includes('tts') &&
-      !m.includes('live')
+      !m.includes('live') &&
+      !m.includes('robotics') &&
+      !m.includes('computer-use') &&
+      !m.includes('image')
   );
-  const sorted = [
-    ...PRIORITY.filter((p) => allowed.some((m) => m === p || m.startsWith(p))),
-    ...allowed.filter((m) => !PRIORITY.some((p) => m === p || m.startsWith(p))),
-  ];
-  return (sorted.length ? sorted : PRIORITY).slice(0, 3);
+  const sorted: string[] = [];
+  for (const p of PRIORITY) {
+    if (allowed.includes(p)) {
+      sorted.push(p);
+    }
+  }
+  for (const a of allowed) {
+    if (!sorted.includes(a)) {
+      sorted.push(a);
+    }
+  }
+  return sorted.length ? sorted.slice(0, 6) : PRIORITY.slice(0, 6);
 }
 
 export async function discoverLCAIModels(apiKey: string): Promise<string[]> {
-  if (_cachedModels) return _cachedModels;
+  if (_cachedModels && _cachedModels.length > 0) return _cachedModels;
 
-  const cached = localStorage.getItem('edu_models_v2');
+  try {
+    localStorage.removeItem('edu_models_v2');
+  } catch (_) {}
+
+  const cached = localStorage.getItem('edu_models_v3');
   if (cached) {
     try {
       const parsed: DiscoveredModelsCache = JSON.parse(cached);
-      if (Date.now() - parsed.ts < 86_400_000 && parsed.models?.[0]?.includes('3.')) {
+      if (
+        Date.now() - parsed.ts < 86_400_000 &&
+        parsed.models?.length > 0 &&
+        !parsed.models.some((m) => m.includes('2.5'))
+      ) {
         _cachedModels = parsed.models;
         return parsed.models;
       }
     } catch (_) {}
-    localStorage.removeItem('edu_models_v2');
+    localStorage.removeItem('edu_models_v3');
   }
 
   const discovered: string[] = [];
@@ -110,7 +134,7 @@ export async function discoverLCAIModels(apiKey: string): Promise<string[]> {
 
   const result = buildModelList(discovered);
   _cachedModels = result;
-  localStorage.setItem('edu_models_v2', JSON.stringify({ models: result, ts: Date.now() }));
+  localStorage.setItem('edu_models_v3', JSON.stringify({ models: result, ts: Date.now() }));
   return result;
 }
 
@@ -225,7 +249,7 @@ export async function executeLCAIApiCall(
   const preferredModel =
     typeof payload === 'object' && payload.model
       ? payload.model
-      : (window as any).getStableModel?.() || 'gemini-2.5-flash';
+      : (window as any).getStableModel?.() || 'gemini-3.5-flash';
 
   const generationConfig =
     typeof payload === 'object' ? payload.generationConfig || null : null;
@@ -243,7 +267,11 @@ export async function executeLCAIApiCall(
   if (customApiKey && customApiKey.trim() !== '') {
     try {
       const customModels = await discoverLCAIModels(customApiKey.trim());
-      for (const mdl of customModels) {
+      const customModelsToTry = [
+        preferredModel,
+        ...customModels.filter((m) => m !== preferredModel && !m.includes('2.5')),
+      ];
+      for (const mdl of customModelsToTry) {
         try {
           const text = await callLCAIDirect(
             customApiKey.trim(),
@@ -255,7 +283,7 @@ export async function executeLCAIApiCall(
         } catch (e: any) {
           if (e.isKeyError) {
             _cachedModels = null;
-            localStorage.removeItem('edu_models_v2');
+            localStorage.removeItem('edu_models_v3');
             throw new Error('API Key của bạn không hợp lệ hoặc đã hết hạn: ' + e.message);
           }
         }
@@ -300,7 +328,11 @@ export async function executeLCAIApiCall(
     throw new Error('Thiếu API Key cho LCAI. Vui lòng liên hệ quản trị viên.');
   }
 
-  const models = await discoverLCAIModels(apiKey);
+  const rawModels = await discoverLCAIModels(apiKey);
+  const models = [
+    preferredModel,
+    ...rawModels.filter((m) => m !== preferredModel && !m.includes('2.5')),
+  ];
   let lastErr: any = null;
 
   for (const mdl of models) {
@@ -310,7 +342,7 @@ export async function executeLCAIApiCall(
     } catch (e: any) {
       if (e.isKeyError) {
         _cachedModels = null;
-        localStorage.removeItem('edu_models_v2');
+        localStorage.removeItem('edu_models_v3');
         throw new Error('API Key lỗi: ' + e.message);
       }
       lastErr = e;

@@ -28,6 +28,7 @@ import { AudioPlayer } from './AudioPlayer';
 import { VideoEmbed } from './VideoEmbed';
 import { RunnerResultModal } from './modals/RunnerResultModal';
 import { SilentProctoring } from './SilentProctoring';
+import { exportAndDownloadSessionMedia } from '../services/proctoringMediaStore';
 import { DocumentViewer } from '../../../learn/components/DocumentViewer';
 import { normalizeShortDecimalAnswer } from '../services/aiService';
 import {
@@ -54,6 +55,7 @@ interface ExamReaderProps {
   studentNdid?: string;
   allowShuffle?: boolean;
   allowReview?: boolean;
+  allowAiSupport?: boolean;
   grade?: string;
   subject?: string;
   examType?: string;
@@ -67,6 +69,9 @@ interface ExamReaderProps {
   passages?: PassageContext[];
   questions: Question[];
   proctoring?: ExamProctoringConfig;
+  proctoringEvidenceId?: string;
+  examSessionId?: string;
+  baselineDb?: number;
   isStudentMode?: boolean;
   isInspectionMode?: boolean; // Chế độ duyệt đề: Luôn luôn hiển thị tất cả đáp án đúng, lời giải, barem rubric, ma trận mà không cần nộp bài
   linkedLessonId?: string;
@@ -101,6 +106,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
   studentNdid,
   allowShuffle = true,
   allowReview = true,
+  allowAiSupport,
   grade,
   subject,
   examType,
@@ -114,6 +120,9 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
   passages = [],
   questions,
   proctoring,
+  proctoringEvidenceId,
+  examSessionId,
+  baselineDb,
   isStudentMode = false,
   isInspectionMode = false,
   linkedLessonId,
@@ -148,6 +157,79 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
   const [sessionProctoringLogs, setSessionProctoringLogs] = useState<
     { timestamp: string; type: string; detail: string; severity: 'low' | 'medium' | 'high' }[]
   >([]);
+  const sessionProctoringLogsRef = useRef<
+    { timestamp: string; type: string; detail: string; severity: 'low' | 'medium' | 'high' }[]
+  >([]);
+
+  const recordActivityLog = (
+    type: string,
+    detail: string,
+    severity: 'low' | 'medium' | 'high' = 'low'
+  ) => {
+    const item = {
+      timestamp: new Date().toLocaleTimeString('vi-VN'),
+      type,
+      detail,
+      severity,
+    };
+    const next = [...sessionProctoringLogsRef.current, item].slice(-150);
+    sessionProctoringLogsRef.current = next;
+    setSessionProctoringLogs(next);
+    if (examId && studentNdid) {
+      if (navigator.onLine) {
+        appendRealtimeProctoringLog(examId, studentNdid, item as any).catch(() => {
+          offlineLogQueueRef.current.push(item);
+        });
+      } else {
+        offlineLogQueueRef.current.push(item);
+      }
+    }
+    return item;
+  };
+
+  const emitStudentActionLog = (
+    event: 'start' | 'answer' | 'flag' | 'navigate' | 'submit' | 'timeout',
+    detail: Record<string, any>
+  ) => {
+    onExamLog?.(event, detail);
+
+    if (event === 'start') {
+      recordActivityLog(
+        'EXAM_START',
+        `Bắt đầu làm bài (${detail.samplingMode === 'full' ? 'Tất cả câu' : 'Theo ma trận'} • ${detail.totalQuestions || 0} câu • ${detail.durationMinutes || 0} phút).`,
+        'low'
+      );
+    } else if (event === 'answer') {
+      const qNum = typeof detail.questionIndex === 'number' ? detail.questionIndex + 1 : '?';
+      const letterMap = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const ansIdx = detail.selectedIndex ?? detail.answer;
+      const ansText =
+        typeof ansIdx === 'number' && detail.subIndex === undefined
+          ? letterMap[ansIdx] || String(ansIdx)
+          : detail.subIndex !== undefined
+          ? `Ý ${letterMap[detail.subIndex] || detail.subIndex + 1}: ${detail.answer ? 'Đúng' : 'Sai'}`
+          : String(ansIdx ?? '');
+      recordActivityLog('answer', `Chọn đáp án Câu ${qNum}${ansText ? ` (${ansText})` : ''}.`, 'low');
+    } else if (event === 'flag') {
+      const qNum = typeof detail.questionIndex === 'number' ? detail.questionIndex + 1 : '?';
+      recordActivityLog(
+        'FLAG_QUESTION',
+        `${detail.flagged ? 'Đặt cờ' : 'Bỏ cờ'} đánh dấu Câu ${qNum}.`,
+        'low'
+      );
+    } else if (event === 'navigate') {
+      const toNum = typeof detail.to === 'number' ? detail.to + 1 : '?';
+      recordActivityLog('NAVIGATE', `Chuyển sang Câu ${toNum}.`, 'low');
+    } else if (event === 'submit') {
+      recordActivityLog(
+        'EXAM_SUBMIT',
+        `Nộp bài thi (${detail.final10 ?? '0.00'}/10 điểm • Đúng ${detail.correct ?? 0} câu).`,
+        'low'
+      );
+    } else if (event === 'timeout') {
+      recordActivityLog('EXAM_TIMEOUT', 'Hết thời gian làm bài, hệ thống tự động thu bài.', 'medium');
+    }
+  };
 
   // User answers & state
   const [userAnswers, setUserAnswers] = useState<any[]>([]);
@@ -156,6 +238,10 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isReviewMode, setIsReviewMode] = useState(false);
   const effectiveAllowReview = structure?.allowReview !== undefined ? structure.allowReview : allowReview;
+  const effectiveAllowAiSupport =
+    (allowAiSupport !== undefined ? allowAiSupport : structure?.allowAiSupport) !== false &&
+    structure?.allowedModes !== 'exam';
+  const isAiAllowedNow = runnerMode === 'practice' && effectiveAllowAiSupport;
   const isInitialMount = useRef(true);
 
   // Quản lý Mã Đề (Variant) & Chế độ xem Đề thi bằng File
@@ -211,14 +297,14 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
       if (e.key === 'ArrowLeft') {
         setCurrentIndex((prev) => {
           const next = Math.max(0, prev - 1);
-          if (onExamLog) onExamLog('navigate', { from: prev, to: next, method: 'keyboard' });
+          emitStudentActionLog('navigate', { from: prev, to: next, method: 'keyboard' });
           return next;
         });
       } else if (e.key === 'ArrowRight' || e.key === 'Enter' && !e.ctrlKey) {
         if (e.key === 'Enter') e.preventDefault();
         setCurrentIndex((prev) => {
           const next = Math.min(activeQuestions.length - 1, prev + 1);
-          if (onExamLog) onExamLog('navigate', { from: prev, to: next, method: 'keyboard' });
+          emitStudentActionLog('navigate', { from: prev, to: next, method: 'keyboard' });
           return next;
         });
       } else if (e.key === 'Enter' && e.ctrlKey) {
@@ -250,6 +336,14 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
   // Timer
   const [secondsRemaining, setSecondsRemaining] = useState(matrixDuration * 60);
   const timerRef = useRef<any>(null);
+  const [isNetworkOffline, setIsNetworkOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+  const isNetworkOfflineRef = useRef<boolean>(isNetworkOffline);
+  const offlineLogQueueRef = useRef<any[]>([]);
+  const offlineStartAtRef = useRef<number | null>(null);
+  const offlineCountRef = useRef<number>(0);
+  const totalOfflineMsRef = useRef<number>(0);
   const progressWriteInFlightRef = useRef(false);
   const progressSnapshotRef = useRef<any>(null);
   progressSnapshotRef.current = {
@@ -260,7 +354,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
     activeQuestions,
     testSamplingMode,
     runnerMode,
-    logs: sessionProctoringLogs,
+    logs: sessionProctoringLogsRef.current,
   };
 
   // Results
@@ -478,6 +572,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
 
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
+      if (isNetworkOfflineRef.current) return; // Tạm dừng đồng hồ khi mất mạng
       setSecondsRemaining((prev) => {
         if (prev <= 1) {
           clearInterval(timerRef.current);
@@ -488,9 +583,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
     }, 1000);
 
     // Ghi log sự kiện bắt đầu phiên thi
-    if (onExamLog) {
-      onExamLog('start', { samplingMode, totalQuestions: prepared.length, durationMinutes: duration });
-    }
+    emitStudentActionLog('start', { samplingMode, totalQuestions: prepared.length, durationMinutes: duration });
   };
 
   useEffect(() => {
@@ -498,6 +591,54 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
       setTestSamplingMode(initialSamplingMode);
     }
   }, [initialSamplingMode]);
+
+  // Giám sát kết nối mạng: tạm dừng & khóa làm bài ngay khi mất mạng, đồng bộ hàng đợi khi có mạng lại
+  useEffect(() => {
+    if (isSubmitted) return;
+
+    const handleOffline = () => {
+      isNetworkOfflineRef.current = true;
+      setIsNetworkOffline(true);
+      offlineStartAtRef.current = Date.now();
+      offlineCountRef.current += 1;
+      recordActivityLog(
+        'NETWORK_DISCONNECTED',
+        `Mất kết nối mạng (Lần ${offlineCountRef.current}). Hệ thống đã tạm dừng và khóa thao tác làm bài.`,
+        'high'
+      );
+    };
+
+    const handleOnline = () => {
+      isNetworkOfflineRef.current = false;
+      setIsNetworkOffline(false);
+      if (offlineStartAtRef.current) {
+        totalOfflineMsRef.current += Date.now() - offlineStartAtRef.current;
+        offlineStartAtRef.current = null;
+      }
+      if (examId && studentNdid && offlineLogQueueRef.current.length > 0) {
+        const queued = [...offlineLogQueueRef.current];
+        offlineLogQueueRef.current = [];
+        queued.forEach((qItem) => {
+          appendRealtimeProctoringLog(examId, studentNdid, qItem).catch(() => {});
+        });
+      }
+      if (offlineCountRef.current > 3 || totalOfflineMsRef.current > 300000) {
+        recordActivityLog(
+          'NETWORK_ABUSE',
+          `Nghi vấn lạm dụng ngắt mạng (${offlineCountRef.current} lần, tổng ${Math.round(totalOfflineMsRef.current / 1000)}s). Hệ thống tự động thu bài.`,
+          'high'
+        );
+        handleSubmitExam();
+      }
+    };
+
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [isSubmitted, examId, studentNdid]);
 
   // Kiểm tra phiên làm bài dở dang trước đó để hỏi học sinh có khôi phục không
   useEffect(() => {
@@ -537,6 +678,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
       setFlagged(restoreCandidate.flagged);
     }
     if (Array.isArray(restoreCandidate.logs)) {
+      sessionProctoringLogsRef.current = restoreCandidate.logs;
       setSessionProctoringLogs(restoreCandidate.logs);
     }
     setShowRestoreModal(false);
@@ -582,17 +724,8 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
     if (isSubmitted) return;
 
     const logItem = (type: string, detail: string, severity: 'low' | 'medium' | 'high' = 'low') => {
-      const item = {
-        timestamp: new Date().toLocaleTimeString('vi-VN'),
-        type,
-        detail,
-        severity,
-      };
-      setSessionProctoringLogs((prev) => [...prev, item].slice(-150));
+      const item = recordActivityLog(type, detail, severity);
       onExamLog?.('proctoring', item);
-      if (examId && studentNdid) {
-        appendRealtimeProctoringLog(examId, studentNdid, item as any).catch(() => {});
-      }
     };
 
     const handleWindowBlur = () => {
@@ -657,15 +790,18 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
   }, [testSamplingMode]);
 
   useEffect(() => {
-    // Cấm AI tuyệt đối ở chế độ kiểm tra/thi thử (exam mode)
-    // Chỉ cho phép mở trợ lý AI ở chế độ luyện tập (practice mode)
-    if (runnerMode === 'exam' && !isSubmitted) {
+    // Tắt hoàn toàn LCAI ở chế độ kiểm tra (exam mode) hoặc khi đề thi tắt hỗ trợ AI
+    if (!isAiAllowedNow) {
       (window as any).eduAIShowOverride = false;
       (window as any).eduAIExamModeGate = true;
     } else {
       (window as any).eduAIShowOverride = true;
       (window as any).eduAIExamModeGate = false;
     }
+
+    window.dispatchEvent(
+      new CustomEvent('edu-ai-gate-changed', { detail: { disabled: !isAiAllowedNow } })
+    );
 
     if (typeof (window as any).LCAI_Assistant?.updateVisibility === 'function') {
       (window as any).LCAI_Assistant.updateVisibility();
@@ -674,15 +810,18 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
     return () => {
       (window as any).eduAIShowOverride = undefined;
       (window as any).eduAIExamModeGate = false;
+      window.dispatchEvent(
+        new CustomEvent('edu-ai-gate-changed', { detail: { disabled: false } })
+      );
       if (typeof (window as any).LCAI_Assistant?.updateVisibility === 'function') {
         (window as any).LCAI_Assistant.updateVisibility();
       }
     };
-  }, [runnerMode, isSubmitted]);
+  }, [isAiAllowedNow]);
 
   useEffect(() => {
     if (secondsRemaining === 0 && !isSubmitted && activeQuestions.length > 0) {
-      if (onExamLog) onExamLog('timeout', { totalQuestions: activeQuestions.length });
+      emitStudentActionLog('timeout', { totalQuestions: activeQuestions.length });
       if (onToast) onToast('Hết thời gian làm bài! Hệ thống tự động thu bài.', true);
       handleSubmitExam();
     }
@@ -889,18 +1028,19 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
     if (examId && studentNdid) {
       clearUserExamSessionProgress(examId, studentNdid).catch(() => {});
     }
+    if (proctoring?.enabled && examSessionId && proctoringEvidenceId) {
+      exportAndDownloadSessionMedia(examSessionId, proctoringEvidenceId).catch(() => {});
+    }
 
     // Ghi log sự kiện nộp bài
-    if (onExamLog) {
-      onExamLog('submit', {
-        final10,
-        correct,
-        wrong,
-        timeSpentSecs: spentSecs,
-        runnerMode,
-        testSamplingMode,
-      });
-    }
+    emitStudentActionLog('submit', {
+      final10,
+      correct,
+      wrong,
+      timeSpentSecs: spentSecs,
+      runnerMode,
+      testSamplingMode,
+    });
 
     // Save to localStorage history
     try {
@@ -927,7 +1067,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
         wrong,
         timeSpentSecs: spentSecs,
         userAnswers,
-        proctoringLogs: sessionProctoringLogs,
+        proctoringLogs: sessionProctoringLogsRef.current,
         runnerMode,
         testSamplingMode,
       });
@@ -1019,9 +1159,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
               setFlagged((prev) => {
                 const next = [...prev];
                 next[qIdx] = !next[qIdx];
-                if (onExamLog) {
-                  onExamLog('flag', { questionIndex: qIdx, flagged: next[qIdx] });
-                }
+                emitStudentActionLog('flag', { questionIndex: qIdx, flagged: next[qIdx] });
                 return next;
               });
             }}
@@ -1088,9 +1226,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
                         next[qIdx] = oIdx;
                         return next;
                       });
-                      if (onExamLog) {
-                        onExamLog('answer', { questionIndex: qIdx, questionType: 'multiple', selectedIndex: oIdx });
-                      }
+                      emitStudentActionLog('answer', { questionIndex: qIdx, questionType: 'multiple', selectedIndex: oIdx });
                     }}
                     className={`flex items-start gap-3 p-3 rounded-2xl border text-left text-xs transition-all cursor-pointer ${styleClass}`}
                   >
@@ -1930,7 +2066,8 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
                   Làm lại câu này
                 </button>
 
-                {/* Nút Hỏi LCAI trợ giúp học sinh (chỉ khả dụng ở chế độ luyện tập, cấm ở thi thử) */}
+                {/* Nút Hỏi LCAI trợ giúp học sinh (chỉ khả dụng ở chế độ luyện tập khi đề cho phép, cấm ở thi thử) */}
+                {isAiAllowedNow && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1985,6 +2122,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
                   <Sparkles className="w-3.5 h-3.5 text-amber-300" />
                   <span>Hỏi LCAI</span>
                 </button>
+                )}
               </div>
             )}
           </div>
@@ -2457,9 +2595,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
                                     next[qIdx] = optIdx;
                                     return next;
                                   });
-                                  if (onExamLog) {
-                                    onExamLog('answer', { questionIndex: qIdx, answer: optIdx });
-                                  }
+                                  emitStudentActionLog('answer', { questionIndex: qIdx, answer: optIdx });
                                 }}
                                 className={`flex-1 py-2 rounded-xl text-xs font-black border transition-all cursor-pointer text-center ${btnStyle}`}
                               >
@@ -2516,9 +2652,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
                                           next[qIdx] = currentArr;
                                           return next;
                                         });
-                                        if (onExamLog) {
-                                          onExamLog('answer', { questionIndex: qIdx, subIndex: sIdx, answer: true });
-                                        }
+                                        emitStudentActionLog('answer', { questionIndex: qIdx, subIndex: sIdx, answer: true });
                                       }}
                                       className={`px-2 py-1 rounded-lg text-[11px] font-black border transition-all cursor-pointer ${trueBtnStyle}`}
                                     >
@@ -2535,9 +2669,7 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
                                           next[qIdx] = currentArr;
                                           return next;
                                         });
-                                        if (onExamLog) {
-                                          onExamLog('answer', { questionIndex: qIdx, subIndex: sIdx, answer: false });
-                                        }
+                                        emitStudentActionLog('answer', { questionIndex: qIdx, subIndex: sIdx, answer: false });
                                       }}
                                       className={`px-2 py-1 rounded-lg text-[11px] font-black border transition-all cursor-pointer ${falseBtnStyle}`}
                                     >
@@ -3245,8 +3377,13 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
           isSubmitted={isSubmitted}
           examId={examId}
           studentNdid={studentNdid}
+          proctoringEvidenceId={proctoringEvidenceId}
+          examSessionId={examSessionId}
+          baselineDb={baselineDb}
           onViolationLog={(item) => {
-            setSessionProctoringLogs((prev) => [...prev, item].slice(-100));
+            const next = [...sessionProctoringLogsRef.current, item].slice(-150);
+            sessionProctoringLogsRef.current = next;
+            setSessionProctoringLogs(next);
           }}
           onBlockAccess={(reason) => {
             if (onToast) onToast(`Bị chặn vào phòng thi: ${reason}`, true);
@@ -3256,6 +3393,28 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
             handleSubmitExam();
           }}
         />
+      )}
+
+      {/* Khóa toàn màn hình khi mất kết nối mạng */}
+      {isNetworkOffline && !isSubmitted && (
+        <div className="fixed inset-0 z-[100070] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 text-center shadow-2xl border-2 border-amber-500 space-y-4">
+            <div className="w-16 h-16 rounded-2xl bg-amber-100 text-amber-600 mx-auto flex items-center justify-center text-3xl font-black">
+              📡
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-base font-black text-amber-800 uppercase tracking-wide">
+                Mất Kết Nối Mạng — Đã Tạm Dừng Bài Thi
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed font-medium">
+                Hệ thống đã tạm dừng đồng hồ và khóa toàn bộ thao tác làm bài. Vui lòng kiểm tra lại kết nối Internet để tiếp tục.
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800">
+              Đang chờ kết nối mạng trở lại...
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Floating Island Action & Navigation Bar at bottom */}
@@ -3402,7 +3561,9 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
               <div className="p-3 bg-emerald-50/70 rounded-2xl border border-emerald-100">
                 <span className="font-black text-emerald-900 block mb-1">📖 Chế độ Luyện tập</span>
                 <p className="text-emerald-950">
-                  Bạn có thể nhấn nút <strong>Kiểm tra</strong> sau khi chọn phương án để xem đáp án đúng, đọc lời giải chi tiết và gợi ý từ trợ lý ảo.
+                  {effectiveAllowAiSupport
+                    ? 'Bạn có thể nhấn nút Kiểm tra sau khi chọn phương án để xem đáp án đúng, đọc lời giải chi tiết và hỏi trợ lý LCAI.'
+                    : 'Bạn có thể nhấn nút Kiểm tra sau khi chọn phương án để xem đáp án đúng và đọc lời giải có sẵn.'}
                 </p>
               </div>
 

@@ -1,5 +1,6 @@
 import type { Question, ExamAuditFeedback, ExamStructureCounts } from '../types';
 import { executeLCAIApiCall } from '../../../services/lcaiApiService';
+import { findRelevantChunks, formatChunksForAiPrompt } from '../../../knowledge/knowledgeEngine';
 
 /**
  * Chuẩn hóa đáp án số thập phân cho Dạng 3 (Trả lời ngắn):
@@ -375,7 +376,7 @@ export interface GenerateExamPromptParams {
   grade?: string;
   examType?: string;
   duration?: number;
-  metaBook?: string;
+  year?: string;
   structureCounts?: ExamStructureCounts;
   structPoints?: { [key: string]: number };
   count?: number;
@@ -517,7 +518,7 @@ Mỗi câu hỏi BẮT BUỘC có trường "cognitiveLevel" nhận 1 trong 4 gi
     `- Khối lớp: ${grade}`,
     `- Thời gian làm bài: ${duration} phút`,
     `- Loại đề / Kỳ thi: ${examType}`,
-    params.metaBook ? `- Bộ sách giáo khoa tham chiếu: ${params.metaBook}` : '',
+    params.year ? `- Niên khóa: ${params.year}` : '',
     ``,
     sourceFileSection,
     `MA TRẬN CẤU TRÚC ĐỀ THI (Tổng số: ${totalCount} câu hỏi):`,
@@ -621,20 +622,24 @@ export function buildAuditExamPrompt(questions: Question[], examMeta?: { title?:
     `DANH SÁCH CÂU HỎI CẦN THẨM ĐỊNH:`,
     JSON.stringify(promptData, null, 2),
     ``,
-    `TIÊU CHÍ THẨM ĐỊNH BẮT BUỘC (ĐÁNH GIÁ ĐỘC LẬP TỪNG CÂU HỎI):`,
+    `TIÊU CHÍ THẨM ĐỊNH BẮT BUỘC (QUY TẮC TRỪNG PHẠT NẶNG LỖI SAI KIẾN THỨC):`,
+    `CƠ CẤU ĐIỂM SỐ (THANG 100 ĐIỂM):`,
+    `- 70 ĐIỂM: CHẤT LƯỢNG NỘI DUNG, TÍNH ĐÚNG ĐẮN KHOA HỌC & ĐÁP ÁN (NGUYÊN TẮC CỐT LÕI BẮT BUỘC).`,
+    `- 30 ĐIỂM: TRÌNH BÀY, LỖI CHÍNH TẢ, LỖI KÝ TỰ TOÁN HỌC (KaTeX / LaTeX) VÀ CÁC LỖI NHẸ KHÁC.`,
+    ``,
     `1. Tính Đúng đắn Khoa học & Sư phạm:`,
     `   - Đề bài có rõ ràng, đủ dữ kiện để giải không?`,
     `   - Đáp án đúng được chọn có chính xác 100% không? Có trường hợp có 2 đáp án cùng đúng hoặc không có đáp án nào đúng không?`,
     `   - Lời giải thích (explanation) có giải chuẩn từng bước không?`,
-    `2. Định dạng KaTeX / LaTeX & Trình bày:`,
+    `2. Định dạng KaTeX / LaTeX & Trình bày (Tối đa trong khung 30 điểm cho hình thức):`,
     `   - Mọi công thức toán học, vật lý, hóa học, ký hiệu phải dùng cú pháp KaTeX $...$ hoặc $$...$$.`,
     `   - Không chứa các lỗi cú pháp LaTeX làm hỏng giao diện.`,
     `3. Phân loại Mức độ Nhận thức GDPT 2018:`,
     `   - Nhận biết (nb), Thông hiểu (th), Vận dụng (vd), Vận dụng cao (vdc). Đếm số lượng cụ thể cho từng mức độ.`,
-    `4. Chấm điểm Thẩm định (Thang 100 điểm):`,
-    `   - Trừ 5-10 điểm cho mỗi lỗi câu hỏi thiếu dữ kiện, sai đáp án hoặc lời giải sơ sài.`,
-    `   - Trừ 2-3 điểm cho mỗi lỗi định dạng công thức hoặc trình bày chưa đẹp.`,
-    `   - Điểm >= 80 là [ĐẠT CHUẨN ĐĂNG TẢI], dưới 80 là [CẦN CHỈNH SỬA LẠI].`,
+    `4. Chấm điểm Thẩm định & QUY TẮC TRỪNG PHẠT NẶNG LỖI KIẾN THỨC:`,
+    `   - [NGUYÊN TẮC BẮT BUỘC]: TRỪNG PHẠT CỰC NẶNG LỖI SAI KIẾN THỨC VÀ SAI ĐÁP ÁN. Nếu phát hiện câu hỏi sai bản chất khoa học, sai kiến thức, khóa đáp án sai, có 2 đáp án đúng, không có đáp án đúng, hoặc thiếu dữ kiện giải, BẮT BUỘC TRỪ PHẠT NẶNG (-40 đến -60 điểm) để điểm tổng xuống dưới 80 điểm và KHÔNG VƯỢT QUA THẨM ĐỊNH.`,
+    `   - Các lỗi về trình bày, chính tả tiếng Việt, ký hiệu toán học chỉ chiếm tối đa 30 điểm (trừ 2-5 điểm mỗi lỗi nhẹ).`,
+    `   - Điểm >= 80 là [ĐẠT CHUẨN ĐĂNG TẢI] (chỉ khi hoàn toàn không có lỗi sai kiến thức), dưới 80 là [CẦN CHỈNH SỬA LẠI - KHÔNG ĐƯỢC DUYỆT].`,
     `5. Đưa ra Gợi ý Sửa đổi hành động được (Actionable Fixes):`,
     `   - Với mỗi câu bị lỗi hoặc cần cải tiến, cung cấp ngay đối tượng "fixedQuestion" hoàn chỉnh để giáo viên có thể nhấn 1 chạm để áp dụng sửa đổi.`,
     ``,
@@ -1081,6 +1086,21 @@ export async function auditExamOnline(options: OnlineAuditOptions): Promise<Exam
   const isReAuditSpecific = Array.isArray(specificIndices) && specificIndices.length > 0;
   const targetIndices = isReAuditSpecific ? specificIndices! : questions.map((_, i) => i);
 
+  // Tự động tìm hạt kiến thức chuẩn SGK đối chiếu nếu là môn và khối phù hợp
+  const combinedQuestionsText = targetIndices.map(idx => {
+    const q = questions[idx];
+    return `${q?.question || ''} ${q?.explanation || ''}`;
+  }).join(' ');
+
+  const subjectName = examMeta?.subject || '';
+  const gradeNum = typeof examMeta?.grade === 'number' ? examMeta.grade : parseInt(String(examMeta?.grade || '11').replace(/\D/g, ''), 10) || 11;
+  const matchedChunks = findRelevantChunks(combinedQuestionsText, {
+    subject: subjectName,
+    grade: gradeNum,
+    maxResults: 3
+  });
+  const textbookKnowledgeContext = formatChunksForAiPrompt(matchedChunks);
+
   // Chuẩn bị dữ liệu câu hỏi gửi đi
   const questionsToAudit = targetIndices.map((idx) => {
     const q = questions[idx];
@@ -1112,25 +1132,29 @@ export async function auditExamOnline(options: OnlineAuditOptions): Promise<Exam
     examMeta ? `Thông tin đề thi: Tiêu đề "${examMeta.title || ''}", Khối: "${examMeta.grade || ''}", Môn: "${examMeta.subject || ''}"` : '',
     attachedPdfUrl ? `Đề thi có đính kèm tệp PDF: ${attachedPdfUrl}. Phiếu trả lời được cung cấp trong danh sách câu hỏi.` : '',
     notebookContext ? `\nTÀI LIỆU HỌC LIỆU / NOTEBOOK THAM KHẢO (Kiểm tra đối chiếu chuẩn kiến thức):\n${notebookContext}\n` : '',
+    textbookKnowledgeContext ? `\nKIẾN THỨC SÁCH GIÁO KHOA CHUẨN ĐƯỢC ĐỐI CHIẾU TRỰC TIẾP TỪ KHO TRI THỨC:\n${textbookKnowledgeContext}\n(LƯU Ý ĐẶC BIỆT: Bắt buộc đối chiếu tính chuẩn xác của các câu hỏi với phần trích dẫn SGK này. Nếu câu hỏi hoặc đáp án mâu thuẫn với định nghĩa, công thức SGK chuẩn ở trên thì đánh giá lỗi ngay).\n` : '',
     ``,
     `DANH SÁCH CÂU HỎI CẦN THẨM ĐỊNH:`,
     JSON.stringify(questionsToAudit, null, 2),
     ``,
-    `TIÊU CHUẨN THẨM ĐỊNH GDPT 2018 & CHẤM ĐIỂM ĐỘC LẬP (Mỗi câu chấm theo thang 10 điểm):`,
-    `1. Tính Đúng đắn Khoa học & Đáp án (Trọng số lớn nhất):`,
-    `   - Đề bài có rõ ràng, đủ dữ kiện không?`,
-    `   - Phần I (4 phương án): Bắt buộc có duy nhất 1 đáp án đúng. Trừ điểm nặng (-6 đến -10đ cho câu) nếu có 2 đáp án đúng hoặc không có đáp án đúng.`,
-    `   - Phần II (Đúng/Sai 4 ý a,b,c,d): Mỗi ý phải độc lập, lời giải thích phải giải chi tiết cho cả 4 ý.`,
-    `   - Phần III (Trả lời ngắn): Đáp án số tối đa 4 ký tự (ví dụ: -3.5, 12, 0.75).`,
-    `   - Nếu có tệp PDF: Đối chiếu kỹ xem nội dung câu hỏi và đáp án trên phiếu có khớp chính xác 100% với đề PDF không.`,
-    `2. Phân hóa Nhận thức & Sư phạm:`,
-    `   - Nhận biết, Thông hiểu, Vận dụng, Vận dụng cao.`,
-    `   - Phương án nhiễu phải hợp lý, không đánh đố phi sư phạm, không dùng "Cả A và B đều đúng", không để lộ đáp án.`,
-    `3. Ký tự & Công thức KaTeX / LaTeX:`,
-    `   - Mọi công thức, ký hiệu toán, lý, hóa phải kẹp trong dấu $...$ hoặc $$...$$. Bắt lỗi thiếu dấu $, lỗi cú pháp LaTeX.`,
-    `4. Lỗi Chính tả & Ngôn ngữ Tiếng Việt:`,
-    `   - Phát hiện các lỗi chính tả, sai thanh điệu, câu què thiếu vị ngữ.`,
-    `5. Lời giải thích: Bắt buộc có lời giải sư phạm từng bước rõ ràng.`,
+    `TIÊU CHUẨN THẨM ĐỊNH GDPT 2018 & QUY TẮC TRỪNG PHẠT NẶNG LỖI KIẾN THỨC (Thang điểm 100):`,
+    `* CƠ CẤU PHÂN BỔ ĐIỂM:`,
+    `  - 70 ĐIỂM: CHẤT LƯỢNG NỘI DUNG, TÍNH ĐÚNG ĐẮN KHOA HỌC & ĐÁP ÁN (BẮT BUỘC TUYỆT ĐỐI).`,
+    `  - 30 ĐIỂM: TRÌNH BÀY, CHÍNH TẢ, KÝ TỰ TOÁN HỌC (KaTeX / LaTeX) VÀ CÁC LỖI NHẸ KHÁC.`,
+    `* NGUYÊN TẮC TRỪNG PHẠT NẶNG (TRẢM ĐIỂM ĐỂ KHÔNG VƯỢT QUA THẨM ĐỊNH):`,
+    `  - Khi một câu bị SAI KIẾN THỨC KHOA HỌC, SAI ĐÁP ÁN, LỆCH FILE PDF, HOẶC THIẾU DỮ KIỆN GIẢI: Chấm câu đó 0 điểm (hoặc tối đa 1-2 điểm) kèm status "error". ĐỒNG THỜI đánh tụt điểm tổng của toàn bộ đề xuống DƯỚI 80 ĐIỂM (thậm chí 40-60 điểm) để ĐỀ THI KHÔNG THỂ VƯỢT QUA THẨM ĐỊNH.`,
+    `1. Tính Đúng đắn Khoa học & Đáp án (Trọng số 70 điểm):`,
+    `   - Đề bài có rõ ràng, đủ dữ kiện không? Bắt lỗi nghiêm trọng nếu thiếu dữ kiện hoặc mâu thuẫn.`,
+    `   - Phần I (4 phương án): Bắt buộc có duy nhất 1 đáp án đúng. Trừ điểm cực nặng nếu có 2 đáp án đúng, không có đáp án đúng, hoặc khóa đáp án sai.`,
+    `   - Phần II (Đúng/Sai 4 ý a,b,c,d): Mỗi ý phải độc lập, lời giải thích phải giải chi tiết cho cả 4 ý, xác định đúng tính Đúng/Sai.`,
+    `   - Phần III (Trả lời ngắn): Đáp án số tối đa 4 ký tự (ví dụ: -3.5, 12, 0.75). Phải khớp kết quả toán học chuẩn xác.`,
+    `   - Nếu có tệp PDF: Đối chiếu kỹ xem nội dung câu hỏi và đáp án trên phiếu có khớp chính xác 100% với đề PDF không. Nếu lệch câu hoặc lệch đáp án, trừ phạt nặng ngay.`,
+    `2. Định dạng KaTeX / LaTeX, Chính tả & Lỗi nhẹ khác (Tối đa trong khung 30 điểm):`,
+    `   - Ký tự & công thức KaTeX / LaTeX: Mọi biến số, ký hiệu toán, lý, hóa phải kẹp trong dấu $...$ hoặc $$...$$. Bắt lỗi thiếu dấu $, lỗi cú pháp LaTeX.`,
+    `   - Ngôn ngữ & chính tả tiếng Việt: Bắt lỗi sai thanh điệu, chính tả sư phạm, câu què thiếu vị ngữ.`,
+    `   - Nhóm lỗi này chỉ được trừ trong phạm vi tối đa 30 điểm (mỗi lỗi trừ 2-5 điểm), không dùng để thay thế lỗi kiến thức.`,
+    `3. Phân hóa Nhận thức & Sư phạm: Nhận biết, Thông hiểu, Vận dụng, Vận dụng cao. Phương án nhiễu hợp lý, không đánh đố phi sư phạm.`,
+    `4. Lời giải thích: Bắt buộc có lời giải sư phạm từng bước rõ ràng.`,
     ``,
     `Đầu ra yêu cầu: Trả về DUY NHẤT một JSON Object chuẩn (không bọc trong markdown hay backticks, chỉ JSON thuần túy):`,
     `{`,
@@ -1144,7 +1168,7 @@ export async function auditExamOnline(options: OnlineAuditOptions): Promise<Exam
     `      "status": "passed",`,
     `      "issues": [],`,
     `      "comment": "Câu hỏi đạt chuẩn hoàn hảo.",`,
-    `      "suggestedCorrection": ""`
+    `      "suggestedCorrection": ""`,
     `    },`,
     `    {`,
     `      "questionIndex": 2,`,
@@ -1248,12 +1272,32 @@ export async function auditExamOnline(options: OnlineAuditOptions): Promise<Exam
     calculatedScore = Math.round(avgScore10 * 10);
   }
 
-  // Nếu AI có trả về score toàn cục và không phải re-audit, lấy min giữa tính toán và AI để đảm bảo khách quan
+  // Nếu AI có trả về score toàn cục và không phải re-audit, lấy trung bình tính toán và AI để đảm bảo khách quan
   let finalScore = calculatedScore;
   if (!isReAuditSpecific && typeof parsed.score === 'number' && parsed.score >= 0 && parsed.score <= 100) {
     finalScore = Math.round((calculatedScore + parsed.score) / 2);
   }
 
+  // QUY TẮC TRỪNG PHẠT NẶNG LỖI SAI KIẾN THỨC / SAI ĐÁP ÁN:
+  // Nếu có bất kỳ câu hỏi nào bị đánh dấu status === 'error' hoặc có lỗi sai kiến thức,
+  // điểm tổng BẮT BUỘC bị ép tụt xuống dưới 80 điểm (tối đa 74 điểm) để KHÔNG THỂ VƯỢT QUA THẨM ĐỊNH.
+  const hasKnowledgeOrAnswerError = finalCritiques.some((c) => {
+    if (c.status === 'error') return true;
+    const textToCheck = ((c.comment || '') + ' ' + (c.issues || []).join(' ')).toLowerCase();
+    return (
+      textToCheck.includes('sai kiến thức') ||
+      textToCheck.includes('sai bản chất') ||
+      textToCheck.includes('sai đáp án') ||
+      textToCheck.includes('khóa đáp án') ||
+      textToCheck.includes('thiếu dữ kiện') ||
+      textToCheck.includes('mâu thuẫn') ||
+      textToCheck.includes('lệch pdf')
+    );
+  });
+
+  if (hasKnowledgeOrAnswerError && finalScore >= 80) {
+    finalScore = Math.min(finalScore, 74);
+  }
   const passed = finalScore >= 80;
   const timestamp = Date.now();
   const signature = passed ? generateAuditSignature(quizId, finalScore, timestamp, parsed.remarks || '') : '';

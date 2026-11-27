@@ -485,12 +485,25 @@ export const AdminExamApp: React.FC<AdminExamAppProps> = ({ currentPath = '/admi
               <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-none text-white">
                 Kiểm Duyệt Khảo Thí
               </h1>
-              <p className="text-xs sm:text-sm font-semibold text-white/90 mt-2 max-w-2xl">
-                Thẩm định nội dung đề thi, gán nhãn Đạt chuẩn GDPT và xác thực cấp tích xanh cho đội ngũ giáo viên trên toàn hệ thống.
-              </p>
             </div>
 
             <div className="shrink-0 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.history.length > 1) {
+                    window.history.back();
+                  } else if (typeof (window as any).navigateTo === 'function') {
+                    (window as any).navigateTo('/admin/hub');
+                  } else {
+                    window.location.href = '/admin/hub';
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[14px] bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs sm:text-sm border border-white/25 backdrop-blur-md transition cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Quay lại</span>
+              </button>
               <a
                 href="/admin/learn"
                 className="px-4 py-2.5 rounded-[14px] bg-white text-[#1d4ed8] hover:bg-[#eff6ff] font-extrabold text-xs sm:text-sm shadow-md transition"
@@ -708,23 +721,15 @@ export const AdminExamApp: React.FC<AdminExamAppProps> = ({ currentPath = '/admi
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => handleToggleVerified(quiz)}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                              onClick={() => setInspectingQuizModal(quiz)}
+                              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black transition cursor-pointer shadow-sm ${
                                 quiz.isVerified
-                                  ? 'bg-rose-50 text-rose-600 hover:bg-rose-100'
-                                  : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
+                                  : 'bg-blue-600 hover:bg-blue-700 text-white'
                               }`}
                             >
-                              {quiz.isVerified ? 'Hủy duyệt' : 'Duyệt'}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => setInspectingQuizModal(quiz)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl shadow-sm transition cursor-pointer"
-                            >
-                              <span>Xem duyệt</span>
-                              <Eye className="w-3.5 h-3.5" />
+                              <ShieldCheck className="w-3.5 h-3.5" />
+                              <span>{quiz.isVerified ? 'Đã duyệt' : 'Duyệt'}</span>
                             </button>
                           </div>
                         </div>

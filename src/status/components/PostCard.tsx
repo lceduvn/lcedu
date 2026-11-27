@@ -13,6 +13,12 @@ import {
   Bot,
   Sparkles,
   BarChart2,
+  ShieldCheck,
+  GraduationCap,
+  Globe,
+  Users,
+  AtSign,
+  Lock,
 } from 'lucide-react';
 import type { StatusPost, StatusComment } from '../types';
 import {
@@ -32,7 +38,10 @@ import { RichMediaRenderer } from './RichMediaRenderer';
 import { PollRenderer } from './PollRenderer';
 import { ThreadsPostMenu } from './ThreadsPostMenu';
 import { getUserAvatarUrl } from '../../utils/avatarHelper';
+import { getUserRoleInfo } from '../../utils/userRoleHelper';
 import { LCRichEditor } from '../../components/LCRichEditor';
+
+import { StatusEngineBridge } from '../services/statusEngineBridge';
 
 interface ThreadsPostCardProps {
   post: StatusPost;
@@ -43,7 +52,11 @@ interface ThreadsPostCardProps {
   fontSizeClass?: string;
   compact?: boolean;
   showViewCount?: boolean;
+  defaultCommentsExpanded?: boolean;
+  onOpenPostDetail?: (post: StatusPost) => void;
 }
+
+const authorRoleCache = new Map<string, string>();
 
 function formatThreadsTime(ts: number): string {
   if (!ts) return '';
@@ -66,12 +79,16 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
   onDelete,
   showToast,
   fontSizeClass = 'text-[15px]',
+  compact,
+  showViewCount,
+  defaultCommentsExpanded = false,
+  onOpenPostDetail,
 }) => {
   const [liked, setLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(post.likesCount || 0);
   const [sharesCount, setSharesCount] = useState(post.sharesCount || 0);
   const [viewsCount, setViewsCount] = useState(post.viewsCount || 0);
-  const [commentsExpanded, setCommentsExpanded] = useState(false);
+  const [commentsExpanded, setCommentsExpanded] = useState(defaultCommentsExpanded);
   const [comments, setComments] = useState<StatusComment[]>([]);
   const [commentsCount, setCommentsCount] = useState(post.commentsCount || 0);
   const [commentText, setCommentText] = useState('');
@@ -87,12 +104,54 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
     isArchived: post.isArchived,
     hideLikeCount: post.hideLikeCount,
     replyPrivacy: post.replyPrivacy || 'anyone',
+    privacy: post.privacy || 'public',
   });
   const [showInsights, setShowInsights] = useState(false);
 
+  const likeLockRef = useRef(false);
   const unsubscribeRef = useRef<(() => void) | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const viewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [resolvedAuthorRole, setResolvedAuthorRole] = useState<string | undefined>(post.authorRole);
+
+  useEffect(() => {
+    if (post.authorRole && post.authorRole !== 'Thành viên' && post.authorRole !== 'member') {
+      setResolvedAuthorRole(post.authorRole);
+      return;
+    }
+    const targetCodeId = post.authorCodeId;
+    if (!targetCodeId) return;
+
+    if (authorRoleCache.has(targetCodeId)) {
+      setResolvedAuthorRole(authorRoleCache.get(targetCodeId));
+      return;
+    }
+
+    let isCancelled = false;
+    async function lookupAuthorRole() {
+      try {
+        const { getFirestoreModules } = await import('../services/statusService');
+        const { db, fs } = await getFirestoreModules();
+        if (!db || isCancelled) return;
+        const snap = await fs.getDoc(fs.doc(db, 'users', targetCodeId));
+        if (snap.exists() && !isCancelled) {
+          const d = snap.data();
+          const info = getUserRoleInfo(d);
+          authorRoleCache.set(targetCodeId, info.label);
+          setResolvedAuthorRole(info.label);
+        }
+      } catch (_) {}
+    }
+    lookupAuthorRole();
+    return () => { isCancelled = true; };
+  }, [post.authorCodeId, post.authorRole]);
+
+  const authorRoleInfo = getUserRoleInfo({
+    authorCodeId: post.authorCodeId,
+    authorLcid: post.authorLcid,
+    authorRole: resolvedAuthorRole || post.authorRole,
+  });
 
   const codeId = currentUser?.codeId || currentUser?.uid || '';
   const userLcid = currentUser?.lcid || currentUser?.ndid || '';
@@ -118,12 +177,13 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
       isArchived: post.isArchived,
       hideLikeCount: post.hideLikeCount,
       replyPrivacy: post.replyPrivacy || 'anyone',
+      privacy: post.privacy || 'public',
     });
   }, [post, codeId]);
 
   // View tracking (sau 3s quan sát)
   useEffect(() => {
-    if (!cardRef.current) return;
+    if (!cardRef.current || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
@@ -178,8 +238,11 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
       showToast?.('Đăng nhập để thích bài viết', 'info');
       return;
     }
-    if (likeProcessing) return;
+    // Chống double-click/spam tức thì ở cấp độ synchronous reference (chống race condition trước khi React state re-render)
+    if (likeLockRef.current || likeProcessing) return;
+    likeLockRef.current = true;
     setLikeProcessing(true);
+
     const wasLiked = liked;
     setLiked(!wasLiked);
     setLikesCount((prev) => (wasLiked ? prev - 1 : prev + 1));
@@ -201,6 +264,7 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
         });
       }
     } finally {
+      likeLockRef.current = false;
       setLikeProcessing(false);
     }
   };
@@ -283,6 +347,17 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
     }
   };
 
+  const handleChangePrivacy = async (privacy: 'public' | 'friends' | 'private' | 'mentioned') => {
+    setPostSettings((prev) => ({ ...prev, privacy }));
+    try {
+      await updateStatusPostSettings(post.id, { privacy });
+      const label = privacy === 'public' ? 'Công khai' : privacy === 'friends' ? 'Bạn bè' : privacy === 'mentioned' ? 'Được tag' : 'Chỉ mình tôi';
+      showToast?.(`Đã cập nhật ai có thể xem bài viết: ${label}`, 'success');
+    } catch {
+      setPostSettings((prev) => ({ ...prev, privacy: post.privacy || 'public' }));
+    }
+  };
+
   const handleChangeReplyPrivacy = async (privacy: 'anyone' | 'following' | 'mentioned') => {
     setPostSettings((prev) => ({ ...prev, replyPrivacy: privacy }));
     try {
@@ -316,6 +391,30 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
       showToast?.('Đăng nhập để trả lời', 'info');
       return;
     }
+
+    // Kiểm tra quyền trả lời dựa trên replyPrivacy thông qua StatusEngineBridge
+    const replyValidation = StatusEngineBridge.validateReplyPrivacy(
+      {
+        authorCodeId: post.authorCodeId,
+        replyPrivacy: postSettings.replyPrivacy,
+        taggedUsers: post.taggedUsers,
+        content: post.content,
+      },
+      {
+        uid: currentUser.uid || '',
+        codeId,
+        lcid: userLcid,
+        displayName: currentUser.displayName || currentUser.fullname || userLcid,
+        role: currentUser.role || 'member',
+        adminLevel: currentUser.adminLevel,
+      }
+    );
+
+    if (!replyValidation.isAllowed) {
+      showToast?.(replyValidation.reason || 'Bạn không có quyền trả lời bài viết này.', 'error');
+      return;
+    }
+
     setSubmittingComment(true);
     try {
       await addPostComment(
@@ -327,7 +426,7 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
           authorLcid: userLcid,
           authorName: currentUser.displayName || currentUser.fullname || userLcid,
           authorPhoto: getUserAvatarUrl(currentUser.photoURL, currentUser.displayName || currentUser.fullname || userLcid),
-          authorRole: currentUser.role || 'member',
+          authorRole: getUserRoleInfo(currentUser).label,
           isAI: false,
           content: commentText.trim(),
           replyToCommentId: replyTo?.id,
@@ -431,13 +530,33 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
               >
                 {post.authorName}
               </button>
+              {/* Hiển thị vai trò cạnh tên người đăng */}
+              <span
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black border tracking-wide select-none ${authorRoleInfo.badgeClasses}`}
+                title={`Vai trò: ${authorRoleInfo.label}`}
+              >
+                {authorRoleInfo.roleType === 'owner' && <ShieldCheck size={11} className="text-rose-600 shrink-0" />}
+                {authorRoleInfo.roleType === 'admin' && <ShieldCheck size={11} className="text-amber-600 shrink-0" />}
+                {authorRoleInfo.roleType === 'teacher' && <GraduationCap size={11} className="text-emerald-600 shrink-0" />}
+                {authorRoleInfo.roleType === 'ai' && <Bot size={11} className="text-purple-600 shrink-0" />}
+                {authorRoleInfo.roleType === 'student' && <Sparkles size={11} className="text-blue-600 shrink-0" />}
+                <span>{authorRoleInfo.label}</span>
+              </span>
               {/* RAW STRING LCID */}
               <span className="text-xs text-slate-400 font-mono select-none">
                 {post.authorLcid}
               </span>
               <span className="text-slate-300 text-xs">·</span>
-              <span className="text-xs text-slate-400 font-medium whitespace-nowrap">
-                {formatThreadsTime(post.createdAt)}
+              <span
+                onClick={() => onOpenPostDetail?.(post)}
+                className={`text-xs text-slate-400 font-medium whitespace-nowrap inline-flex items-center gap-1 ${onOpenPostDetail ? 'hover:underline hover:text-slate-700 cursor-pointer' : ''}`}
+                title={`Đăng lúc ${formatThreadsTime(post.createdAt)}`}
+              >
+                <span>{formatThreadsTime(post.createdAt)}</span>
+                {postSettings.privacy === 'friends' && <span title="Ai có thể xem: Bạn bè"><Users size={11} className="text-slate-400 inline" /></span>}
+                {postSettings.privacy === 'mentioned' && <span title="Ai có thể xem: Được tag"><AtSign size={11} className="text-slate-400 inline" /></span>}
+                {postSettings.privacy === 'private' && <span title="Ai có thể xem: Chỉ mình tôi"><Lock size={11} className="text-slate-400 inline" /></span>}
+                {(postSettings.privacy === 'public' || !postSettings.privacy) && <span title="Ai có thể xem: Công khai"><Globe size={11} className="text-slate-400 inline" /></span>}
               </span>
             </div>
 
@@ -459,6 +578,8 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
                 isPinned={postSettings.isPinned}
                 isArchived={postSettings.isArchived}
                 hideLikeCount={postSettings.hideLikeCount}
+                privacy={postSettings.privacy as any}
+                onChangePrivacy={isOwner ? handleChangePrivacy : undefined}
                 replyPrivacy={postSettings.replyPrivacy}
                 onCopyLink={handleCopyLink}
                 onTogglePin={isOwner ? handleTogglePin : undefined}
@@ -514,7 +635,13 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
             {/* Comment button */}
             <button
               type="button"
-              onClick={() => setCommentsExpanded((prev) => !prev)}
+              onClick={() => {
+                if (onOpenPostDetail) {
+                  onOpenPostDetail(post);
+                } else {
+                  setCommentsExpanded((prev) => !prev);
+                }
+              }}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold hover:bg-slate-100 transition-all cursor-pointer"
               title="Bình luận"
             >
@@ -522,16 +649,18 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
               {commentsCount > 0 && <span>{commentsCount}</span>}
             </button>
 
-            {/* Repost / Quote button */}
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold hover:bg-slate-100 transition-all cursor-pointer"
-              title="Đăng lại / Chia sẻ"
-            >
-              <Repeat2 size={18} className="transition-transform hover:scale-110" />
-              {sharesCount > 0 && <span>{sharesCount}</span>}
-            </button>
+            {/* Repost / Quote button (Tạm ẩn theo yêu cầu người dùng) */}
+            {false && (
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold hover:bg-slate-100 transition-all cursor-pointer"
+                title="Đăng lại / Chia sẻ"
+              >
+                <Repeat2 size={18} className="transition-transform hover:scale-110" />
+                {sharesCount > 0 && <span>{sharesCount}</span>}
+              </button>
+            )}
 
             {/* Share link button */}
             <button
@@ -707,6 +836,12 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
                   currentUser.adminLevel === 'owner')
               );
               const cmtIsLiked = Boolean(currentUser && cmt.likes && cmt.likes[codeId]);
+              const cmtRoleInfo = getUserRoleInfo({
+                authorCodeId: cmt.authorCodeId,
+                authorLcid: cmt.authorLcid,
+                authorRole: cmt.authorRole,
+                isAI: cmt.isAI,
+              });
 
               return (
                 <div key={cmt.id} className={`flex items-start gap-2.5 group relative ${cmt.replyToCommentId ? 'ml-6 pl-3 border-l-2 border-slate-200' : ''}`}>
@@ -741,6 +876,12 @@ export const PostCard: React.FC<ThreadsPostCardProps> = ({
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className={`text-xs font-bold ${cmt.isAI ? 'text-indigo-600' : 'text-slate-900'}`}>
                             {cmt.isAI ? '🤖 LCAI' : (cmt.authorName || cmt.authorLcid)}
+                          </span>
+                          <span
+                            className={`inline-flex items-center px-1.5 py-0.2 rounded-md text-[9px] font-black border uppercase tracking-wider select-none ${cmtRoleInfo.badgeClasses}`}
+                            title={`Vai trò: ${cmtRoleInfo.label}`}
+                          >
+                            {cmtRoleInfo.label}
                           </span>
                           {!cmt.isAI && (
                             <span className="text-[10px] text-slate-400 font-mono">{cmt.authorLcid}</span>

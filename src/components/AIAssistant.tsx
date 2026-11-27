@@ -33,7 +33,7 @@ export default function AIAssistant() {
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
+        model: 'gemini-3.5-flash',
         contents: text,
         config: {
           systemInstruction: "Bạn là một trợ lý giáo dục tên EduAI. Bạn giúp học sinh giải đáp các bài tập toán, lý, hóa, văn, tiếng anh. Hãy trả lời ngắn gọn, thân thiện và chính xác bằng tiếng Việt. Nếu có thể, hãy giải thích từng bước."

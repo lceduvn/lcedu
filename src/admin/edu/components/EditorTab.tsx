@@ -139,8 +139,6 @@ interface EditorTabProps {
   setMetaYear: (val: string) => void;
   metaSchool: string;
   setMetaSchool: (val: string) => void;
-  metaBook: string;
-  setMetaBook: (val: string) => void;
   pubDesc: string;
   setPubDesc: (val: string) => void;
   pubHot: boolean;
@@ -258,8 +256,6 @@ export const EditorTab: React.FC<EditorTabProps> = ({
   setMetaYear,
   metaSchool,
   setMetaSchool,
-  metaBook,
-  setMetaBook,
   pubDesc,
   setPubDesc,
   pubHot,
@@ -1838,8 +1834,8 @@ export const EditorTab: React.FC<EditorTabProps> = ({
               </div>
             </div>
 
-                {/* Author & Collaborators */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                {/* Author, School & Academic Year */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                   {/* Author */}
                   <div>
                     <div className="flex items-center justify-between mb-1">
@@ -1879,6 +1875,20 @@ export const EditorTab: React.FC<EditorTabProps> = ({
                       value={metaSchool}
                       onChange={(e) => setMetaSchool(e.target.value)}
                       placeholder="VD: THPT Chuyên Hà Nội - Amsterdam hoặc LC Edu..."
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+              </div>
+
+                  {/* Academic Year (Niên khóa) */}
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Niên khóa (Tùy chọn)
+                    </label>
+                    <input
+                      type="text"
+                      value={metaYear}
+                      onChange={(e) => setMetaYear(e.target.value)}
+                      placeholder="VD: 2026 - 2027 (có thể để trống)..."
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
               </div>
@@ -2675,12 +2685,14 @@ export const EditorTab: React.FC<EditorTabProps> = ({
                     </label>
                     <select
                       value={structure.allowedModes || 'both'}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const nextMode = e.target.value as 'practice' | 'exam' | 'both';
                         setStructure((prev) => ({
                           ...prev,
-                          allowedModes: e.target.value as any,
-                        }))
-                      }
+                          allowedModes: nextMode,
+                          allowAiSupport: nextMode === 'exam' ? false : prev.allowAiSupport,
+                        }));
+                      }}
                       className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-800"
                     >
                       <option value="both">Cả hai (Luyện tập &amp; Kiểm tra tính điểm)</option>
@@ -2716,6 +2728,34 @@ export const EditorTab: React.FC<EditorTabProps> = ({
                       className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4"
                     />
                     <span>Cho phép xem lại bài làm sau khi nộp (hiển thị câu đúng/sai &amp; lời giải)</span>
+                  </label>
+
+                  <label
+                    className={`flex items-center gap-2 font-bold px-2.5 py-1 rounded-lg border ${
+                      structure.allowedModes === 'exam'
+                        ? 'text-slate-400 bg-slate-100 border-slate-200 cursor-not-allowed'
+                        : 'text-blue-800 bg-blue-50/70 hover:bg-blue-50 border-blue-200 cursor-pointer'
+                    }`}
+                    title={
+                      structure.allowedModes === 'exam'
+                        ? 'Chế độ Kiểm tra luôn tắt trợ lý LCAI'
+                        : 'Bật hoặc tắt trợ lý LCAI hỗ trợ học sinh khi làm bài ở chế độ Luyện tập'
+                    }
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={structure.allowedModes === 'exam'}
+                      checked={structure.allowedModes === 'exam' ? false : (structure.allowAiSupport ?? true)}
+                      onChange={(e) =>
+                        setStructure((prev) => ({ ...prev, allowAiSupport: e.target.checked }))
+                      }
+                      className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4 disabled:opacity-50"
+                    />
+                    <span>
+                      {structure.allowedModes === 'exam'
+                        ? 'Hỗ trợ LCAI: Tắt (Chế độ Kiểm tra luôn tắt)'
+                        : 'Hỗ trợ trợ lý LCAI cho học sinh (chỉ chế độ Luyện tập)'}
+                    </span>
                   </label>
 
                   <label className="flex items-center gap-2 font-bold text-indigo-700 cursor-pointer bg-indigo-50/60 hover:bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200">

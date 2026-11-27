@@ -31,6 +31,9 @@ export default function SettingsSidebar({ activeTab, onSelectTab }: SettingsSide
           <button
             key={tab.id}
             type="button"
+            data-track={`settings_tab_${tab.id}`}
+            data-track-category="settings"
+            data-track-label={tab.label}
             onClick={() => onSelectTab(tab.id)}
             className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all text-left whitespace-nowrap cursor-pointer ${
               isActive

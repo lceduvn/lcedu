@@ -57,6 +57,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
   const [description, setDescription] = useState<string>('');
   const [subject, setSubject] = useState<string>('Toán học');
   const [grade, setGrade] = useState<string>('12');
+  const [schoolYear, setSchoolYear] = useState<string>('');
   const [blocks, setBlocks] = useState<LearnContentBlock[]>([]);
 
   // Trạng thái tệp gốc đính kèm (PDF / DOCX)
@@ -101,6 +102,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
           setDescription(l.description || '');
           setSubject(l.subject || 'Toán học');
           setGrade(l.grade || '12');
+          setSchoolYear(l.schoolYear || '');
           setBlocks(l.blocks || []);
           if (l.originalDocument) {
             setOriginalDocument(l.originalDocument);
@@ -205,6 +207,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
         description: description.trim(),
         subject,
         grade,
+        schoolYear: schoolYear.trim() || undefined,
         authorCodeId: rawUser?.codeId || rawUser?.uid || 'teacher_code',
         authorName: rawUser?.name || rawUser?.displayName || 'Thầy Cô Giáo',
         authorLcid: rawUser?.lcid || 'teacher',
@@ -432,6 +435,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
                   description: description.trim(),
                   subject,
                   grade,
+                  schoolYear: schoolYear.trim() || undefined,
                   authorCodeId: rawUser?.codeId || rawUser?.uid || 'teacher_code',
                   authorName: rawUser?.name || rawUser?.displayName || 'Thầy Cô Giáo',
                   authorLcid: rawUser?.lcid || 'teacher',
@@ -666,7 +670,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
                 {/* Phần Tiêu Đề & Thông Tin Đầu Trang A4 */}
                 <div className="border-b border-slate-200 pb-5">
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 mb-3">
-                    <div className="sm:col-span-8">
+                    <div className="sm:col-span-6">
                       <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
                         Tiêu Đề Bài Giảng
                       </label>
@@ -715,6 +719,18 @@ export const TeacherLearnEditorApp: React.FC = () => {
                           <option key={g} value={g}>Lớp {g}</option>
                         ))}
                       </select>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                        Niên Khóa
+                      </label>
+                      <input
+                        type="text"
+                        value={schoolYear}
+                        onChange={(e) => setSchoolYear(e.target.value)}
+                        placeholder="VD: 2026 - 2027"
+                        className="w-full px-2 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg text-slate-800 outline-none placeholder:text-slate-400 placeholder:font-normal"
+                      />
                     </div>
                   </div>
 

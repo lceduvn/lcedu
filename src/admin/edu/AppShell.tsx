@@ -65,9 +65,6 @@ function isAppShellPath(pathname: string): boolean {
     p.startsWith('/admin') ||
     p.startsWith('/settings') ||
     p.startsWith('/auth/settings') ||
-    p.startsWith('/auth/login') ||
-    p.startsWith('/auth/register') ||
-    p.startsWith('/auth/recovery') ||
     p.startsWith('/noti') ||
     p.startsWith('/status') ||
     p.startsWith('/voc') ||
@@ -172,6 +169,7 @@ export function AppShell() {
         window.history.replaceState(null, '', cleanUrl);
       } else {
         window.history.pushState(null, '', cleanUrl);
+        window.dispatchEvent(new CustomEvent('lc-location-change'));
       }
 
       setCurrentPath(p);
@@ -235,6 +233,8 @@ export function AppShell() {
   // Intercept all clicks on internal links to provide a single-page app experience
   useEffect(() => {
     const handleAnchorClick = (e: MouseEvent) => {
+      // Skip events that were already handled (e.g. by a React onClick with stopPropagation)
+      if (e.defaultPrevented) return;
       const anchor = (e.target as HTMLElement)?.closest('a');
       if (!anchor) return;
 
@@ -367,13 +367,17 @@ export function AppShell() {
       return <StudentQuizApp key="/quiz" />;
     }
 
-    // 3.8. Learn & Courseware / Materials: /learn or /learn/:id
+    const params = new URLSearchParams(searchParams);
+
+    // 3.8. Learn & Courseware / Materials: /learn, /learn/:id, or /learn?id=...
     if (currentPath === '/learn/ms-viewer-lab' || currentPath.startsWith('/ms-viewer-lab')) {
       return <MicrosoftViewerLabApp key="ms-viewer-lab" />;
     }
 
     if (currentPath.startsWith('/learn')) {
-      const lessonId = currentPath.replace(/^\/learn\/?/, '').trim();
+      const pathSub = currentPath.replace(/^\/learn\/?/, '').trim();
+      const queryId = params.get('id') || params.get('lessonId') || '';
+      const lessonId = (pathSub && pathSub !== 'index.html') ? pathSub : queryId;
       if (lessonId && lessonId !== 'index.html') {
         return <LearnLessonDetailApp key={`learn-${lessonId}`} lessonId={lessonId} />;
       }
@@ -381,7 +385,6 @@ export function AppShell() {
     }
 
     // 4. Timetable: /timetable or /timtable or ?tab=timetable or #timetable
-    const params = new URLSearchParams(searchParams);
     if (
       currentPath.startsWith('/timetable') ||
       currentPath.startsWith('/timtable') ||
@@ -568,7 +571,7 @@ export function AppShell() {
           })();
 
         const isFixedApp =
-          currentPath.startsWith('/teacher') ||
+          (currentPath.startsWith('/teacher') && !currentPath.startsWith('/teacher/class')) ||
           currentPath.startsWith('/quiz') ||
           isExamTaking ||
           currentPath.startsWith('/status');

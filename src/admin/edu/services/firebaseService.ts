@@ -674,6 +674,9 @@ export async function subscribeToQuizzesRealtime(
           id: docSnap.id,
           _docId: docSnap.id,
           ...data,
+          isHidden: data.isHidden !== undefined ? Boolean(data.isHidden) : Boolean(qData.isHidden),
+          hideLevel: data.hideLevel || qData.hideLevel || 'standard',
+          allowTakeWhenHidden: data.allowTakeWhenHidden !== undefined ? Boolean(data.allowTakeWhenHidden) : Boolean(qData.allowTakeWhenHidden),
           attachedDocument: data.attachedDocument || qData.attachedDocument || null,
           examDisplayMode: data.examDisplayMode || qData.examDisplayMode || (data.attachedDocument || qData.attachedDocument ? 'both' : 'interactive_only'),
           examVariants: Array.isArray(data.examVariants) ? data.examVariants : Array.isArray(qData.examVariants) ? qData.examVariants : [],
@@ -919,6 +922,12 @@ export async function publishQuizToFirestore(
     ),
     visibility: quizRecord.visibility || existingData.visibility || 'public',
     allowReview: quizRecord.allowReview !== undefined ? quizRecord.allowReview : (existingData.allowReview ?? true),
+    allowAiSupport:
+      (quizRecord.allowedModes || quizRecord.examStructure?.allowedModes || quizRecord.quizData?.allowedModes) === 'exam'
+        ? false
+        : quizRecord.allowAiSupport !== undefined
+        ? Boolean(quizRecord.allowAiSupport)
+        : (existingData.allowAiSupport ?? true),
     attachedDocument: safeAttachedDoc,
     examDisplayMode: quizRecord.examDisplayMode || existingData.examDisplayMode || (safeAttachedDoc ? 'both' : 'interactive_only'),
     examVariants: Array.isArray(quizRecord.examVariants) ? quizRecord.examVariants : (existingData.examVariants || []),
@@ -946,6 +955,12 @@ export async function publishQuizToFirestore(
       hideLevel: quizRecord.hideLevel || existingData.hideLevel || 'standard',
       allowTakeWhenHidden: quizRecord.allowTakeWhenHidden !== undefined ? Boolean(quizRecord.allowTakeWhenHidden) : Boolean(existingData.allowTakeWhenHidden),
       allowReview: quizRecord.allowReview !== undefined ? quizRecord.allowReview : (existingData.allowReview ?? true),
+      allowAiSupport:
+        (quizRecord.allowedModes || quizRecord.examStructure?.allowedModes || quizRecord.quizData?.allowedModes) === 'exam'
+          ? false
+          : quizRecord.allowAiSupport !== undefined
+          ? Boolean(quizRecord.allowAiSupport)
+          : (existingData.allowAiSupport ?? true),
       attachedDocument: safeAttachedDoc,
       examDisplayMode: quizRecord.examDisplayMode || existingData.examDisplayMode || (safeAttachedDoc ? 'both' : 'interactive_only'),
       examVariants: Array.isArray(quizRecord.examVariants) ? quizRecord.examVariants : (existingData.examVariants || []),
@@ -1007,12 +1022,13 @@ export async function toggleQuizHidden(
   const newVal = targetVal !== undefined ? targetVal : !currentVal;
   const updates: any = {
     isHidden: newVal,
+    hideLevel: newVal ? hideLevel : 'standard',
+    allowTakeWhenHidden: newVal ? Boolean(allowTakeWhenHidden) : false,
+    'quizData.isHidden': newVal,
+    'quizData.hideLevel': newVal ? hideLevel : 'standard',
+    'quizData.allowTakeWhenHidden': newVal ? Boolean(allowTakeWhenHidden) : false,
     updatedAt: serverTimestamp(),
   };
-  if (newVal) {
-    updates.hideLevel = hideLevel;
-    updates.allowTakeWhenHidden = Boolean(allowTakeWhenHidden);
-  }
   await updateDoc(doc(db, 'quizzes', quizId.toUpperCase()), updates);
   return newVal;
 }
@@ -1155,17 +1171,54 @@ export async function fetchQuizById(id: string): Promise<QuizRecord | null> {
 /**
  * Cập nhật khóa cá nhân Gemini API Key vào tài khoản người dùng
  */
-export async function saveUserGeminiKey(uid: string, key: string): Promise<void> {
-  const { db } = await getFirebaseInstance();
-  if (!db) throw new Error('Firestore chưa sẵn sàng.');
+export async function saveUserGeminiKey(userOrId: string | { uid?: string; codeId?: string }, key: string): Promise<void> {
+  const cleanKey = key.trim();
 
-  const { doc, updateDoc } = await import(
-    'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
-  );
+  // Luôn lưu vào LocalStorage để client sử dụng tức thì ngay cả khi offline hoặc doc Firestore chưa kịp sync
+  try {
+    localStorage.setItem('custom_gemini_key', cleanKey);
+    const rawUser = localStorage.getItem('nd_user');
+    if (rawUser) {
+      const u = JSON.parse(rawUser);
+      u.customGeminiKey = cleanKey;
+      localStorage.setItem('nd_user', JSON.stringify(u));
+    }
+  } catch (_) {}
 
-  await updateDoc(doc(db, 'users', uid), {
-    customGeminiKey: key.trim(),
-  });
+  // Lưu lên Firestore
+  try {
+    const { db } = await getFirebaseInstance();
+    if (!db) return;
+
+    const { doc, setDoc } = await import(
+      'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+    );
+
+    let docId = '';
+    if (typeof userOrId === 'object' && userOrId !== null) {
+      docId = userOrId.codeId || userOrId.uid || '';
+    } else if (typeof userOrId === 'string') {
+      docId = userOrId.trim();
+    }
+
+    if (!docId) {
+      try {
+        const rawUser = localStorage.getItem('nd_user');
+        if (rawUser) {
+          const u = JSON.parse(rawUser);
+          docId = u.codeId || u.uid || '';
+        }
+      } catch (_) {}
+    }
+
+    if (docId) {
+      await setDoc(doc(db, 'users', docId), {
+        customGeminiKey: cleanKey,
+      }, { merge: true });
+    }
+  } catch (err) {
+    console.warn('[saveUserGeminiKey] Không thể ghi lên Firestore, đã lưu tại LocalStorage:', err);
+  }
 }
 
 /**
@@ -1331,8 +1384,9 @@ export async function submitStudentExam(data: Omit<import('../types').StudentSub
     'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
   );
 
+  const cleanData = sanitizeForFirestore(data);
   const docRef = await addDoc(collection(db, 'edu_submissions'), {
-    ...data,
+    ...cleanData,
     examId: data.examId.toUpperCase(),
     submittedAt: serverTimestamp(),
   });
@@ -1462,15 +1516,15 @@ export async function saveUserExamSessionProgress(
         examId: examId.toUpperCase(),
         studentNdid,
         examSessionId: sessionData.examSessionId,
-        answers: sessionData.answers,
+        answers: sanitizeForFirestore(sessionData.answers ?? []),
         secondsRemaining: sessionData.secondsRemaining,
         timeSpentSecs: sessionData.timeSpentSecs,
         currentIndex: sessionData.currentIndex,
-        flagged: sessionData.flagged,
+        flagged: sanitizeForFirestore(sessionData.flagged ?? []),
         testSamplingMode: sessionData.testSamplingMode,
         runnerMode: sessionData.runnerMode,
-        activeQuestions: (sessionData.activeQuestions || []).slice(0, 100), // giới hạn dung lượng
-        logs: (sessionData.logs || []).slice(-150), // giữ 150 sự kiện gần nhất
+        activeQuestions: sanitizeForFirestore((sessionData.activeQuestions || []).slice(0, 100)), // giới hạn dung lượng
+        logs: sanitizeForFirestore((sessionData.logs || []).slice(-150)), // giữ 150 sự kiện gần nhất
         isSubmitted: Boolean(sessionData.isSubmitted),
         sessionStatus: sessionData.isSubmitted ? 'submitted' : 'in_progress',
         lastHeartbeatAt: serverTimestamp(),
@@ -1625,17 +1679,18 @@ export async function appendRealtimeProctoringLog(
       'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
     );
 
+    const cleanLog = sanitizeForFirestore(logItem);
     const progressRef = doc(db, 'edu_exam_progress', docId);
     await setDoc(
       progressRef,
       {
         examId: examId.toUpperCase(),
         studentNdid,
-        logs: arrayUnion(logItem),
+        logs: arrayUnion(cleanLog),
         lastViolationAt: serverTimestamp(),
-        lastViolationDetail: logItem.detail,
-        lastViolationSeverity: logItem.severity,
-        lastViolationType: logItem.type,
+        lastViolationDetail: cleanLog.detail || '',
+        lastViolationSeverity: cleanLog.severity || 'low',
+        lastViolationType: cleanLog.type || 'INFO',
         updatedAt: serverTimestamp(),
       },
       { merge: true }
@@ -1754,6 +1809,23 @@ export function computeCheatSuspicionAnalysis(
   if (devtools.length > 0) {
     score += 20;
     reasons.push(`Thực hiện thao tác chuột phải hoặc phím tắt mở công cụ (${devtools.length} lần).`);
+  }
+
+  // Giả lập camera / đứng hình / mất mạng bất thường
+  const frozenLogs = proctoringLogs.filter((l) => l.type === 'CAMERA_FROZEN');
+  const networkAbuseLogs = proctoringLogs.filter((l) => l.type === 'NETWORK_ABUSE');
+  const networkDisconnectLogs = proctoringLogs.filter((l) => l.type === 'NETWORK_DISCONNECTED');
+
+  if (frozenLogs.length > 0) {
+    score += 35;
+    reasons.push(`Phát hiện camera bị đứng hình/ảnh tĩnh hoặc che đen (${frozenLogs.length} lần).`);
+  }
+  if (networkAbuseLogs.length > 0) {
+    score += 45;
+    reasons.push('Nghi vấn lạm dụng ngắt kết nối mạng quá giới hạn cho phép.');
+  } else if (networkDisconnectLogs.length >= 2) {
+    score += 15;
+    reasons.push(`Mất kết nối mạng ${networkDisconnectLogs.length} lần trong khi làm bài.`);
   }
 
   // Tốc độ làm bài bất thường (VD: 10 điểm mà làm chỉ trong 3 phút cho đề 20 câu)
@@ -1941,6 +2013,65 @@ export async function saveClassGroup(
     const ref = await addDoc(collection(db, 'edu_classes'), payload);
     return ref.id;
   }
+}
+
+export function normalizeClassCode(raw: string): string {
+  return (raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '_')
+    .replace(/[^A-Z0-9_-]/g, '');
+}
+
+export async function checkClassCodeAvailability(
+  rawCode: string,
+  excludeClassId?: string
+): Promise<{ available: boolean; normalized: string; suggestions: string[] }> {
+  const normalized = normalizeClassCode(rawCode);
+  if (!normalized) return { available: false, normalized: '', suggestions: [] };
+
+  const { db } = await getFirebaseInstance();
+  if (!db) return { available: true, normalized, suggestions: [] };
+
+  const { collection, getDocs } = await import(
+    'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+  );
+
+  const snap = await getDocs(collection(db, 'edu_classes'));
+  const existingCodes = new Set<string>();
+  snap.forEach((d: any) => {
+    if (excludeClassId && d.id === excludeClassId) return;
+    existingCodes.add(d.id.toUpperCase());
+    const data = d.data();
+    if (data?.joinCode) existingCodes.add(String(data.joinCode).toUpperCase());
+  });
+
+  if (!existingCodes.has(normalized)) {
+    return { available: true, normalized, suggestions: [] };
+  }
+
+  const suggestions: string[] = [];
+  for (let i = 1; i <= 9 && suggestions.length < 3; i++) {
+    const candidate = `${normalized}_${i}`;
+    if (!existingCodes.has(candidate)) suggestions.push(candidate);
+  }
+  while (suggestions.length < 3) {
+    const rand = Math.random().toString(36).substring(2, 5).toUpperCase();
+    const candidate = `${normalized}_${rand}`;
+    if (!existingCodes.has(candidate) && !suggestions.includes(candidate)) suggestions.push(candidate);
+  }
+
+  return { available: false, normalized, suggestions };
+}
+
+export async function deleteClassGroup(classId: string): Promise<void> {
+  const { db } = await getFirebaseInstance();
+  if (!db) throw new Error('Cơ sở dữ liệu chưa sẵn sàng.');
+
+  const { doc, deleteDoc } = await import(
+    'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+  );
+  await deleteDoc(doc(db, 'edu_classes', classId));
 }
 
 

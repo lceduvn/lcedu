@@ -34,7 +34,7 @@ export const EDU_CONFIG: SystemConfig = {
   geminiFunctionUrl: "__GEMINI_FUNCTION_URL_PLACEHOLDER__",
   cloudflareWorkerUrl: "__CLOUDFLARE_WORKER_URL_PLACEHOLDER__",
   imgbbApiKey: "2a4cdcb0b45544f03ee3d0450ce04556",
-  stableModel: "gemini-3.1-flash-lite",
+  stableModel: "gemini-3.5-flash",
   version: "2.8.0",
   lastUpdated: "2026-11-14",
 };

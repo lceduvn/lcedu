@@ -18,6 +18,8 @@ import {
 import { resolveExamStructure, type QuizRecord, type AdminUser, type ToastMessage, type StudentSubmissionRecord } from './types';
 import { parseExamAny } from './engines';
 import { findStaticExamByPathOrId, fetchStaticQuizData } from './services/staticExamService';
+import { generateProctoringEvidenceId } from './services/proctoringWatermark';
+import { preloadProctoringModels } from './services/onDeviceProctoringModels';
 
 function getLocalAuthUser(): AdminUser | null {
   try {
@@ -45,6 +47,16 @@ export const StudentExamApp: React.FC = () => {
   const [selectedVariantCode, setSelectedVariantCode] = useState<string>('');
   // ID phiên thi thời gian thực (tạo khi bắt đầu làm bài)
   const [examSessionId, setExamSessionId] = useState<string>('');
+  const [proctoringEvidenceId, setProctoringEvidenceId] = useState<string>('');
+  const [baselineDb, setBaselineDb] = useState<number>(-55);
+  const [pendingProctoringStart, setPendingProctoringStart] = useState<{
+    mode: 'practice' | 'exam';
+    sampling: 'matrix' | 'full';
+    variantCode?: string;
+  } | null>(null);
+  const [preflightStatus, setPreflightStatus] = useState<'idle' | 'checking' | 'ready' | 'error'>('idle');
+  const [preflightDetail, setPreflightDetail] = useState<string>('');
+  const [preflightError, setPreflightError] = useState<string>('');
   // Personalization (read-only defaults from localStorage)
   const examPrefs = loadExamPrefs();
 
@@ -197,7 +209,8 @@ export const StudentExamApp: React.FC = () => {
       }
 
       // Check hidden status (Tạm thời ẩn đề thi)
-      if (record.isHidden) {
+      const isQuizHidden = Boolean(record.isHidden || record.quizData?.isHidden);
+      if (isQuizHidden) {
         const allowTakeWhenHidden = Boolean(
           record.allowTakeWhenHidden ?? record.quizData?.allowTakeWhenHidden
         );
@@ -390,13 +403,86 @@ export const StudentExamApp: React.FC = () => {
 
         <ExamStartScreen
           quiz={quiz}
-          onStartExam={(mode, sampling, variantCode) => {
+          onStartExam={async (mode, sampling, variantCode) => {
+            const qProctoring = quiz.proctoring || qData.proctoring || qData.config?.proctoring;
+            const needsProctoring = Boolean(
+              qProctoring?.enabled &&
+                (qProctoring.appliedModes === 'both' ||
+                  (qProctoring.appliedModes === 'exam_only' && mode === 'exam') ||
+                  (qProctoring.appliedModes === 'practice_only' && mode === 'practice'))
+            );
+
+            if (needsProctoring && (qProctoring?.requireCamera || qProctoring?.recordAudio)) {
+              setPendingProctoringStart({ mode, sampling, variantCode });
+              setPreflightStatus('checking');
+              setPreflightError('');
+              setPreflightDetail('Đang xin quyền truy cập Camera / Micro...');
+              try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                  video: Boolean(qProctoring.requireCamera),
+                  audio: Boolean(qProctoring.recordAudio),
+                });
+
+                // Hiệu chỉnh nhiễu nền nếu có Micro
+                if (qProctoring.recordAudio && stream.getAudioTracks().length > 0) {
+                  setPreflightDetail('Đang hiệu chỉnh mức âm thanh nền phòng thi...');
+                  try {
+                    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+                    if (AudioCtx) {
+                      const ctx = new AudioCtx();
+                      const src = ctx.createMediaStreamSource(stream);
+                      const analyser = ctx.createAnalyser();
+                      analyser.fftSize = 512;
+                      src.connect(analyser);
+                      const data = new Float32Array(analyser.fftSize);
+                      let sumDb = 0;
+                      for (let i = 0; i < 6; i++) {
+                        await new Promise((r) => setTimeout(r, 180));
+                        analyser.getFloatTimeDomainData(data);
+                        let rms = 0;
+                        for (let j = 0; j < data.length; j++) rms += data[j] * data[j];
+                        rms = Math.sqrt(rms / data.length);
+                        const db = 20 * Math.log10(Math.max(rms, 1e-6));
+                        sumDb += db;
+                      }
+                      setBaselineDb(Math.max(-70, Math.min(-25, sumDb / 6)));
+                      await ctx.close().catch(() => {});
+                    }
+                  } catch {}
+                }
+
+                stream.getTracks().forEach((t) => t.stop());
+
+                setPreflightDetail('Đang tải model AI giám sát trực tiếp về máy...');
+                const modelRes = await preloadProctoringModels({
+                  vision: Boolean(qProctoring.requireCamera),
+                  audio: Boolean(qProctoring.recordAudio),
+                  retries: 2,
+                });
+                if (!modelRes.visionReady || !modelRes.audioReady) {
+                  throw new Error(modelRes.error || 'Không thể tải model AI giám sát về máy.');
+                }
+
+                setPreflightDetail('');
+                setPreflightStatus('ready');
+              } catch (err: any) {
+                setPreflightStatus('error');
+                setPreflightDetail('');
+                setPreflightError(
+                  err?.message || 'Bạn cần cấp quyền Camera / Micro và tải xong model AI để vào phòng thi.'
+                );
+              }
+              return;
+            }
+
             setRunnerMode(mode);
             setSamplingMode(sampling);
             if (variantCode) setSelectedVariantCode(variantCode);
-            // Tạo ID phiên thi mới mỗi lần bắt đầu làm bài
             const newSessionId = `ses_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
             setExamSessionId(newSessionId);
+            setProctoringEvidenceId(
+              generateProctoringEvidenceId(quiz.id, (user || getLocalAuthUser())?.codeId || (user || getLocalAuthUser())?.uid || 'USER')
+            );
             setAppStep('running');
           }}
           onEnterNewCode={() => {
@@ -408,12 +494,110 @@ export const StudentExamApp: React.FC = () => {
             }
           }}
         />
+
+        {pendingProctoringStart && (
+          <div className="fixed inset-0 z-[100050] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4">
+              <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 mx-auto flex items-center justify-center text-2xl font-black">
+                🛡️
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-base font-black text-slate-900">
+                  Kiểm Tra Thiết Bị Giám Sát Trước Khi Thi
+                </h3>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Phòng thi yêu cầu cấp quyền Camera / Micro trước khi bật chế độ toàn màn hình để tránh bị gián đoạn khi đang làm bài.
+                </p>
+              </div>
+
+              {preflightStatus === 'checking' && (
+                <div className="p-3 rounded-xl bg-blue-50 border border-blue-100 text-xs font-bold text-blue-700">
+                  {preflightDetail || 'Đang xin quyền truy cập Camera / Micro... Vui lòng nhấn "Cho phép" trên trình duyệt.'}
+                </div>
+              )}
+
+              {preflightStatus === 'error' && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700">
+                  {preflightError}
+                </div>
+              )}
+
+              {preflightStatus === 'ready' && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700">
+                  ✓ Đã cấp quyền thiết bị thành công! Nhấn nút bên dưới để vào phòng thi toàn màn hình.
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingProctoringStart(null);
+                    setPreflightStatus('idle');
+                  }}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-50 cursor-pointer"
+                >
+                  Hủy
+                </button>
+                {preflightStatus === 'error' ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const qProctoring = quiz.proctoring || qData.proctoring || qData.config?.proctoring;
+                      setPreflightStatus('checking');
+                      setPreflightError('');
+                      try {
+                        const stream = await navigator.mediaDevices.getUserMedia({
+                          video: Boolean(qProctoring?.requireCamera),
+                          audio: Boolean(qProctoring?.recordAudio),
+                        });
+                        stream.getTracks().forEach((t) => t.stop());
+                        setPreflightStatus('ready');
+                      } catch (err: any) {
+                        setPreflightStatus('error');
+                        setPreflightError(err?.message || 'Không thể truy cập Camera / Micro.');
+                      }
+                    }}
+                    className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs cursor-pointer"
+                  >
+                    Thử cấp quyền lại
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={preflightStatus !== 'ready'}
+                    onClick={() => {
+                      const target = pendingProctoringStart;
+                      setPendingProctoringStart(null);
+                      setPreflightStatus('idle');
+                      document.documentElement.requestFullscreen?.().catch(() => {});
+                      (navigator as any).keyboard?.lock?.(['Escape', 'F11']).catch(() => {});
+                      setRunnerMode(target.mode);
+                      setSamplingMode(target.sampling);
+                      if (target.variantCode) setSelectedVariantCode(target.variantCode);
+                      const newSessionId = `ses_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+                      setExamSessionId(newSessionId);
+                      setProctoringEvidenceId(
+                        generateProctoringEvidenceId(quiz.id, (user || getLocalAuthUser())?.codeId || (user || getLocalAuthUser())?.uid || 'USER')
+                      );
+                      setAppStep('running');
+                    }}
+                    className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-extrabold text-xs cursor-pointer"
+                  >
+                    Vào phòng thi ngay
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
 
   // Active Runner view
-  const studentNdidForLog = (user || getLocalAuthUser())?.ndid || 'anonymous';
+  const activeUser = user || getLocalAuthUser();
+  const studentNdidForLog = activeUser?.ndid || activeUser?.lcid || activeUser?.codeId || 'anonymous';
 
   return (
     <div className={`h-full w-full overflow-hidden flex flex-col min-h-0 text-slate-800 ${examThemeBg(examPrefs)}`}>
@@ -426,6 +610,7 @@ export const StudentExamApp: React.FC = () => {
           studentNdid={studentNdidForLog}
           allowShuffle={struct?.allowShuffle ?? quiz.allowShuffle ?? qData.allowShuffle ?? true}
           allowReview={struct?.allowReview ?? quiz.allowReview ?? qData.allowReview ?? true}
+          allowAiSupport={struct?.allowAiSupport ?? quiz.allowAiSupport ?? qData.allowAiSupport ?? true}
           grade={quiz.grade || quiz.class || qData.grade}
           subject={quiz.subject || qData.subject}
           examType={quiz.examType || qData.examType}
@@ -439,6 +624,9 @@ export const StudentExamApp: React.FC = () => {
           passages={passages}
           questions={questions}
           proctoring={quiz.proctoring || qData.proctoring || qData.config?.proctoring}
+          proctoringEvidenceId={proctoringEvidenceId}
+          examSessionId={examSessionId}
+          baselineDb={baselineDb}
           isStudentMode={true}
           linkedLessonId={quiz.linkedLessonId || qData.linkedLessonId}
           linkedLessonTitle={quiz.linkedLessonTitle || qData.linkedLessonTitle}
@@ -481,6 +669,7 @@ export const StudentExamApp: React.FC = () => {
                 runnerMode: subData.runnerMode,
                 testSamplingMode: subData.testSamplingMode,
                 examSessionId,
+                proctoringEvidenceId: proctoringEvidenceId || undefined,
               });
               addToast('Đã lưu kết quả bài thi thành công vào hệ thống!', false);
             } catch (err: any) {

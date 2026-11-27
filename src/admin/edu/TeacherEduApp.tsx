@@ -171,7 +171,6 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
   const [allowedCodeIds, setAllowedCodeIds] = useState<string[]>([]);
   const [metaYear, setMetaYear] = useState<string>('');
   const [metaSchool, setMetaSchool] = useState<string>('LC Edu');
-  const [metaBook, setMetaBook] = useState<string>('');
   const [pubDesc, setPubDesc] = useState<string>('');
   const [pubHot, setPubHot] = useState<boolean>(false);
   const [pubComingSoon, setPubComingSoon] = useState<boolean>(false);
@@ -197,6 +196,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
     counts: { multiple: 12, truefalse: 4, short: 6, essay: 0 },
     shuffleWithinType: true,
     allowReview: true,
+    allowAiSupport: true,
     matrixDuration: 45,
     fullDuration: 90,
   });
@@ -303,7 +303,6 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         if (Array.isArray(d.collaborators)) setCollaborators(d.collaborators);
         if (d.metaYear) setMetaYear(d.metaYear);
         if (d.metaSchool) setMetaSchool(d.metaSchool);
-        if (d.metaBook) setMetaBook(d.metaBook);
         if (d.pubDesc) setPubDesc(d.pubDesc);
         if (d.pubHidden !== undefined) setPubHidden(d.pubHidden);
         if (d.pubHideLevel) setPubHideLevel(d.pubHideLevel);
@@ -341,7 +340,6 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
           collaborators,
           metaYear,
           metaSchool,
-          metaBook,
           pubDesc,
           linkedLessonId,
           linkedLessonTitle,
@@ -379,7 +377,6 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
     collaborators,
     metaYear,
     metaSchool,
-    metaBook,
     pubDesc,
     pubHidden,
     pubHideLevel,
@@ -557,14 +554,14 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         fullDuration,
         author: metaAuthor.trim(),
         school: metaSchool.trim() || 'LC Edu',
+        year: metaYear.trim(),
         collaborators,
         collaboratorCodeIds,
         accessType,
         allowedCodeIds,
-        year: metaYear.trim(),
-        book: metaBook.trim(),
         totalPoints: calcPoints,
         allowReview: structure.allowReview ?? true,
+        allowAiSupport: structure.allowedModes === 'exam' ? false : (structure.allowAiSupport ?? true),
         auditScore,
         auditRemarks,
         auditPassed,
@@ -607,6 +604,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         creatorCodeId: user?.codeId || user?.uid || '0000',
         author: metaAuthor.trim(),
         school: metaSchool.trim() || 'LC Edu',
+        year: metaYear.trim(),
         collaborators,
         collaboratorCodeIds,
         accessType,
@@ -621,6 +619,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         matrixDuration,
         fullDuration,
         allowReview: structure.allowReview ?? true,
+        allowAiSupport: structure.allowedModes === 'exam' ? false : (structure.allowAiSupport ?? true),
         auditScore,
         auditRemarks,
         auditPassed,
@@ -794,14 +793,14 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         fullDuration,
         author: metaAuthor.trim(),
         school: metaSchool.trim() || 'LC Edu',
+        year: metaYear.trim(),
         collaborators,
         collaboratorCodeIds,
         accessType,
         allowedCodeIds,
-        year: metaYear.trim(),
-        book: metaBook.trim(),
         totalPoints: calcPoints,
         allowReview: structure.allowReview ?? true,
+        allowAiSupport: structure.allowedModes === 'exam' ? false : (structure.allowAiSupport ?? true),
         auditScore,
         auditRemarks,
         auditPassed,
@@ -844,6 +843,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         creatorCodeId: user?.codeId || user?.uid || '0000',
         author: metaAuthor.trim(),
         school: metaSchool.trim() || 'LC Edu',
+        year: metaYear.trim(),
         collaborators,
         collaboratorCodeIds,
         accessType,
@@ -858,6 +858,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         matrixDuration,
         fullDuration,
         allowReview: structure.allowReview ?? true,
+        allowAiSupport: structure.allowedModes === 'exam' ? false : (structure.allowAiSupport ?? true),
         auditScore,
         auditRemarks,
         auditPassed,
@@ -1000,9 +1001,8 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
           ? qData.allowedCodeIds
           : []
       );
-      setMetaYear(qData.year || '');
+      setMetaYear(record.year || qData.year || '');
       setMetaSchool(record.school || qData.school || 'LC Edu');
-      setMetaBook(qData.book || '');
       setPubDesc(record.description || qData.description || '');
       setLinkedLessonId(record.linkedLessonId || qData.linkedLessonId || '');
       setLinkedLessonTitle(record.linkedLessonTitle || qData.linkedLessonTitle || '');
@@ -1604,8 +1604,6 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                       setMetaYear={setMetaYear}
                       metaSchool={metaSchool}
                       setMetaSchool={setMetaSchool}
-                      metaBook={metaBook}
-                      setMetaBook={setMetaBook}
                       pubDesc={pubDesc}
                       setPubDesc={setPubDesc}
                       pubHot={pubHot}
@@ -1718,8 +1716,6 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                   setMetaSchool={setMetaSchool}
                   metaYear={metaYear}
                   setMetaYear={setMetaYear}
-                  metaBook={metaBook}
-                  setMetaBook={setMetaBook}
                   pubDesc={pubDesc}
                   setPubDesc={setPubDesc}
                   structure={structure}
@@ -1879,7 +1875,8 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
         isOpen={isGeminiKeyOpen}
         onClose={() => setIsGeminiKeyOpen(false)}
         user={user}
-        onKeySaved={() => addToast('Đã lưu khóa cá nhân Gemini thành công!')}
+        onSaved={() => addToast('Đã lưu khóa cá nhân Gemini thành công!')}
+        onToast={addToast}
       />
     </div>
   );

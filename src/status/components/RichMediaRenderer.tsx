@@ -31,6 +31,16 @@ export const RichMediaRenderer: React.FC<RichMediaRendererProps> = ({
   }, [content]);
 
   const handleContainerClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const hashtagTarget = (e.target as HTMLElement)?.closest('[data-hashtag]');
+    if (hashtagTarget) {
+      e.preventDefault();
+      const tag = hashtagTarget.getAttribute('data-hashtag');
+      if (tag) {
+        window.dispatchEvent(new CustomEvent('status-select-tag', { detail: { tag } }));
+      }
+      return;
+    }
+
     const target = (e.target as HTMLElement)?.closest('[data-lcid-mention]');
     if (target) {
       e.preventDefault();
@@ -310,6 +320,7 @@ function renderMathInText(text: string): string {
     (!text.includes('$') &&
       !text.includes('\\(') &&
       !text.includes('\\[') &&
+      !text.includes('#') &&
       !/@[a-zA-Z0-9_.]+/i.test(text) &&
       !/https?:\/\//i.test(text) &&
       !/\bwww\./i.test(text))
@@ -368,6 +379,8 @@ function sanitizeAndRenderMathHtml(input: string): string {
       Array.from(element.attributes).forEach((attribute) => {
         const name = attribute.name.toLowerCase();
         const value = attribute.value.trim();
+        if (name === 'class') return;
+        if (name.startsWith('data-')) return;
         if (name === 'style') {
           const safeStyles = value.split(';').map((rule) => rule.trim()).filter((rule) => {
             const separator = rule.indexOf(':');
@@ -427,6 +440,12 @@ function processMarkdownAndMentions(rawText: string): string {
     '<span data-lcid-mention="$1" class="inline-flex items-center gap-0.5 font-bold text-blue-600 hover:text-blue-700 bg-blue-50/80 hover:bg-blue-100/90 px-1.5 py-0.5 rounded-md cursor-pointer transition-colors border border-blue-200/60 select-none">@$1</span>'
   );
 
+  // Parse #<thẻ> -> data-hashtag badge
+  safe = safe.replace(
+    /(?:^|(?<=\s))#([\p{L}\p{N}_]+)/gu,
+    '<span data-hashtag="$1" class="lc-hashtag inline-flex items-center gap-0.5 font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50/90 hover:bg-indigo-100 px-1.5 py-0.5 rounded-md cursor-pointer transition-colors border border-indigo-200/80 select-all">#$1</span>'
+  );
+
   // Headers
   safe = safe.replace(/^### (.*$)/gim, '<h4 class="text-xs font-black text-slate-800 mt-2 mb-1">$1</h4>');
   safe = safe.replace(/^## (.*$)/gim, '<h3 class="text-sm font-black text-slate-900 mt-2.5 mb-1">$1</h3>');
@@ -457,6 +476,19 @@ function processMarkdownAndMentions(rawText: string): string {
   safe = safe.replace(
     /!\[([^\]]*)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g,
     '<div class="my-2 block max-w-full"><img src="$2" alt="$1" class="max-w-full max-h-[420px] rounded-2xl object-contain border border-slate-200/80 shadow-xs cursor-pointer hover:opacity-95 transition-opacity" loading="lazy" onclick="window.open(\'$2\', \'_blank\')" /></div>'
+  );
+
+  // Dọn dẹp URL thừa bị chèn phía sau liên kết có tên: [Tên](URL) (URL) hoặc [Tên](URL) URL -> [Tên](URL)
+  safe = safe.replace(
+    /\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)\s*(?:\(\s*(https?:\/\/[^\s)]+|\/[^\s)]*)\s*\)|((?:https?:\/\/|\/)[^\s<>"'()]+))/gi,
+    (match, title, url1, url2, url3) => {
+      const trailingUrl = (url2 || url3 || '').trim().replace(/\/+$/, '');
+      const mainUrl = (url1 || '').trim().replace(/\/+$/, '');
+      if (trailingUrl && (trailingUrl === mainUrl || trailingUrl.endsWith(mainUrl) || mainUrl.endsWith(trailingUrl))) {
+        return `[${title}](${url1})`;
+      }
+      return match;
+    }
   );
 
   // Links: [text](url)

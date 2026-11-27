@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { computeCheatSuspicionAnalysis } from '../../services/firebaseService';
 import { normalizeShortDecimalAnswer } from '../../services/aiService';
+import { extractEvidenceIdFromFile } from '../../services/proctoringWatermark';
 import { LatexRenderer } from '../LatexRenderer';
 import type { StudentSubmissionRecord, Question } from '../../types';
 
@@ -41,6 +42,12 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
   const [modalTab, setModalTab] = useState<'answers' | 'telemetry' | 'ai'>('answers');
   const [filterType, setFilterType] = useState<'all' | 'violations' | 'answers'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [extractorResult, setExtractorResult] = useState<{
+    evidenceId: string | null;
+    source: string;
+    detail: string;
+  } | null>(null);
+  const [extracting, setExtracting] = useState(false);
 
   if (!isOpen || !submission) return null;
 
@@ -510,6 +517,15 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
                               {log.type}
                             </span>
                             <span>{log.detail}</span>
+                            {(log as any).evidenceImage && (
+                              <div className="mt-2">
+                                <img
+                                  src={(log as any).evidenceImage}
+                                  alt="Bằng chứng vi phạm"
+                                  className="w-40 h-28 object-cover rounded-lg border border-rose-300 shadow-xs"
+                                />
+                              </div>
+                            )}
                           </div>
                         </div>
                         <span className="font-mono text-[10px] text-slate-400 shrink-0">
@@ -601,6 +617,63 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
                 <p className="text-slate-700 leading-relaxed font-medium">
                   {analysis.recommendation}
                 </p>
+              </div>
+
+              {/* Evidence ID Extractor Tool */}
+              <div className="p-4 bg-white/95 rounded-xl border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="font-extrabold text-slate-900 text-xs">
+                    🔍 Công Cụ Trích Xuất Mã Định Danh Bằng Chứng (Evidence ID Extractor)
+                  </span>
+                  {(submission as any).proctoringEvidenceId && (
+                    <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                      Mã hệ thống: {(submission as any).proctoringEvidenceId}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Tải lên tệp Video (.webm/.mp4), Hình ảnh (.png/.webp) hoặc Âm thanh từ máy học sinh để giải mã thủy vân ẩn và đối chiếu.
+                </p>
+                <input
+                  type="file"
+                  accept="image/*,video/*,audio/*"
+                  disabled={extracting}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setExtracting(true);
+                    const res = await extractEvidenceIdFromFile(file);
+                    setExtractorResult(res);
+                    setExtracting(false);
+                  }}
+                  className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
+                />
+                {extracting && (
+                  <div className="text-xs font-bold text-blue-600">Đang giải mã thủy vân từ tệp...</div>
+                )}
+                {extractorResult && !extracting && (
+                  <div
+                    className={`p-3 rounded-xl border text-xs space-y-1 ${
+                      extractorResult.evidenceId
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                        : 'bg-rose-50 border-rose-200 text-rose-900'
+                    }`}
+                  >
+                    <div className="font-bold">{extractorResult.detail}</div>
+                    {extractorResult.evidenceId && (
+                      <div className="font-mono font-black text-xs">
+                        Mã trích xuất: {extractorResult.evidenceId}
+                        {(submission as any).proctoringEvidenceId && (
+                          <span className="ml-2">
+                            {extractorResult.evidenceId === (submission as any).proctoringEvidenceId
+                              ? '✅ KHỚP VỚI HỆ THỐNG'
+                              : '❌ KHÔNG KHỚP'}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}

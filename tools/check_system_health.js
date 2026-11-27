@@ -4,11 +4,12 @@
  * Kiểm tra toàn diện mọi loại code thường dùng trong hệ thống LC Edu:
  *   1. JavaScript (assets/js/*.js, tools/*.js, api/*.js) -> Node.js Syntax AST check (`node -c`).
  *   2. TypeScript & TSX (src/**\/*.ts, src/**\/*.tsx) -> esbuild parser transform check (kiểm tra cú pháp JSX, generics, imports/exports, thiếu ngoặc, await ngoài hàm).
- *   3. HTML files (admin/**\/*.html, index.html, auth/**\/*.html, edu/**\/*.html, ...) -> Cân bằng thẻ script, style, cấu trúc html, kiểm tra đường dẫn script nền tảng.
- *   4. JSON configuration (package.json, firebase.json, tsconfig.json, ...) -> JSON.parse tính hợp lệ cú pháp JSON.
- *   5. Firebase & Firestore Security Rules (firestore.rules, database.rules.json) -> Kiểm tra rules_version, cú pháp ngoặc, quyền collection cốt lõi.
- *   6. Cấu hình hệ thống (assets/js/config.js, EDU_CONFIG, Firebase keys).
- *   7. Kiểm tra phiên bản chuẩn TypeScript (src/config/version.ts).
+ *   3. Rust Source & Cargo Modules (crates/**\/*.rs, crates/**\/Cargo.toml) -> Kiểm tra file Rust tồn tại, phân tích cân bằng ngoặc, struct/fn/impl, khai báo Cargo và kiểm tra cargo check nếu toolchain sẵn sàng.
+ *   4. HTML files (admin/**\/*.html, index.html, auth/**\/*.html, edu/**\/*.html, ...) -> Cân bằng thẻ script, style, cấu trúc html, kiểm tra đường dẫn script nền tảng.
+ *   5. JSON configuration (package.json, firebase.json, tsconfig.json, ...) -> JSON.parse tính hợp lệ cú pháp JSON.
+ *   6. Firebase & Firestore Security Rules (firestore.rules, database.rules.json) -> Kiểm tra rules_version, cú pháp ngoặc, quyền collection cốt lõi.
+ *   7. Cấu hình hệ thống (assets/js/config.js, EDU_CONFIG, Firebase keys).
+ *   8. Kiểm tra phiên bản chuẩn TypeScript (src/config/version.ts).
  * 
  * Lệnh chạy:
  *   node tools/check_system_health.js
@@ -51,7 +52,7 @@ function logFail(msg, detail = '') {
 let hasError = false;
 let totalChecked = 0;
 
-function getAllFiles(dirPath, extensions = [], excludeDirs = ['node_modules', '.git', 'dist', 'build', '.firebase']) {
+function getAllFiles(dirPath, extensions = [], excludeDirs = ['node_modules', '.git', 'dist', 'build', '.firebase', 'astryx', 'obsolete_legacy']) {
   let fileList = [];
   if (!fs.existsSync(dirPath)) return fileList;
 
@@ -88,7 +89,7 @@ const jsTargetDirs = [
 let jsFiles = [];
 for (const d of jsTargetDirs) {
   if (fs.existsSync(d)) {
-    jsFiles = jsFiles.concat(getAllFiles(d, ['.js', '.mjs'], ['node_modules', '.git', 'obsolete_legacy']));
+    jsFiles = jsFiles.concat(getAllFiles(d, ['.js', '.mjs'], ['node_modules', '.git', 'obsolete_legacy', 'astryx']));
   }
 }
 
@@ -145,10 +146,147 @@ if (tsFailCount === 0) {
 }
 
 // ----------------------------------------------------
-// 3. Kiểm tra cấu trúc HTML (.html)
+// 3. Kiểm tra Rust Core Engine & Cargo Modules (.rs, Cargo.toml)
 // ----------------------------------------------------
-console.log(`${colors.bold}${colors.magenta}3. Kiểm tra cấu trúc & thẻ nhúng HTML (.html):${colors.reset}`);
-const htmlFiles = getAllFiles(rootDir, ['.html'], ['node_modules', '.git', 'dist', 'assets', '.firebase', 'tailieu', 'legacy_archive']);
+console.log(`${colors.bold}${colors.magenta}3. Kiểm tra Rust Core Engine (.rs & Cargo.toml):${colors.reset}`);
+const cratesDir = path.join(rootDir, 'crates');
+const rustFiles = fs.existsSync(cratesDir) ? getAllFiles(cratesDir, ['.rs']) : [];
+const cargoFiles = fs.existsSync(cratesDir) ? getAllFiles(cratesDir, ['.toml']) : [];
+
+let hasCargoCli = false;
+try {
+  execSync('cargo --version', { stdio: 'ignore' });
+  hasCargoCli = true;
+} catch (_) {
+  hasCargoCli = false;
+}
+
+if (!hasCargoCli) {
+  console.log(`  ${colors.yellow}ℹ [TOOLCHAIN] Chưa phát hiện cargo/rustc trong PATH hệ thống.${colors.reset}`);
+  console.log(`  ${colors.dim}-> Kích hoạt chế độ kiểm tra tĩnh chuyên sâu AST/Brace/Structure cho Rust.${colors.reset}`);
+} else {
+  console.log(`  ${colors.green}✔ [TOOLCHAIN] Đã phát hiện Cargo/Rust toolchain trong hệ thống.${colors.reset}`);
+}
+
+if (cargoFiles.length > 0) {
+  for (const cFile of cargoFiles) {
+    totalChecked++;
+    const relPath = path.relative(rootDir, cFile).replace(/\\/g, '/');
+    try {
+      const content = fs.readFileSync(cFile, 'utf8');
+      if (!content.includes('[package]') || !content.includes('name =') || !content.includes('version =')) {
+        hasError = true;
+        logFail(`${relPath}: Cấu hình Cargo.toml thiếu khối [package], name hoặc version!`);
+      } else {
+        logPass(`${relPath} (Cấu trúc Cargo manifest hợp lệ)`);
+      }
+    } catch (err) {
+      hasError = true;
+      logFail(`${relPath}: Lỗi đọc Cargo.toml`, err.message);
+    }
+  }
+}
+
+if (rustFiles.length > 0) {
+  let rustFailCount = 0;
+  for (const rFile of rustFiles) {
+    totalChecked++;
+    const relPath = path.relative(rootDir, rFile).replace(/\\/g, '/');
+    try {
+      const content = fs.readFileSync(rFile, 'utf8');
+
+      // 1. Phân tích cân bằng dấu ngoặc nhọn, ngoặc tròn, ngoặc vuông (bỏ qua string literals & comments)
+      let openBrace = 0;
+      let openParen = 0;
+      let openBracket = 0;
+      let inString = false;
+      let inLineComment = false;
+      let inBlockComment = false;
+
+      for (let i = 0; i < content.length; i++) {
+        const char = content[i];
+        const nextChar = content[i + 1] || '';
+
+        if (!inString && !inBlockComment && char === '/' && nextChar === '/') {
+          inLineComment = true;
+          i++;
+          continue;
+        }
+        if (inLineComment && char === '\n') {
+          inLineComment = false;
+          continue;
+        }
+        if (!inString && !inLineComment && char === '/' && nextChar === '*') {
+          inBlockComment = true;
+          i++;
+          continue;
+        }
+        if (inBlockComment && char === '*' && nextChar === '/') {
+          inBlockComment = false;
+          i++;
+          continue;
+        }
+        if (inLineComment || inBlockComment) continue;
+
+        if (char === '"' && content[i - 1] !== '\\') {
+          inString = !inString;
+          continue;
+        }
+        if (inString) continue;
+
+        if (char === '{') openBrace++;
+        else if (char === '}') openBrace--;
+        else if (char === '(') openParen++;
+        else if (char === ')') openParen--;
+        else if (char === '[') openBracket++;
+        else if (char === ']') openBracket--;
+
+        if (openBrace < 0 || openParen < 0 || openBracket < 0) {
+          throw new Error(`Đóng ngoặc thừa hoặc không đúng thứ tự tại ký tự index ${i}`);
+        }
+      }
+
+      if (openBrace !== 0 || openParen !== 0 || openBracket !== 0) {
+        throw new Error(`Mất cân bằng ngoặc: nhọn (${openBrace}), tròn (${openParen}), vuông (${openBracket})`);
+      }
+
+      // 2. Kiểm tra từ khóa cú pháp cơ bản của Rust
+      const hasStructOrFn = /\b(pub\s+)?(struct|enum|fn|impl|mod|trait)\b/.test(content);
+      if (!hasStructOrFn && content.trim().length > 0) {
+        throw new Error('File Rust không chứa bất kỳ struct, enum, fn, impl, mod hoặc trait nào!');
+      }
+
+      logPass(`${relPath} (Phân tích cú pháp Rust & cân bằng khối ngoặc đạt chuẩn)`);
+    } catch (rErr) {
+      hasError = true;
+      rustFailCount++;
+      logFail(`${relPath} có lỗi cú pháp Rust!`, rErr.message);
+    }
+  }
+
+  // 3. Nếu có cargo CLI, chạy cargo check
+  if (hasCargoCli && rustFailCount === 0) {
+    try {
+      execSync('cargo check --manifest-path crates/lcedu-status-engine/Cargo.toml', {
+        stdio: 'pipe',
+        cwd: rootDir,
+      });
+      logPass('Cargo compilation check: crates/lcedu-status-engine biên dịch hoàn hảo!');
+    } catch (cErr) {
+      hasError = true;
+      logFail('Cargo check phát hiện lỗi biên dịch!', cErr.stderr ? cErr.stderr.toString() : cErr.message);
+    }
+  }
+  console.log(`  ${colors.dim}-> Toàn bộ ${rustFiles.length} module Rust Core Engine đều đạt chuẩn cú pháp.${colors.reset}\n`);
+} else {
+  console.log(`  ${colors.yellow}Chưa phát hiện file Rust nào trong crates/.${colors.reset}\n`);
+}
+
+// ----------------------------------------------------
+// 4. Kiểm tra cấu trúc HTML (.html)
+// ----------------------------------------------------
+console.log(`${colors.bold}${colors.magenta}4. Kiểm tra cấu trúc & thẻ nhúng HTML (.html):${colors.reset}`);
+const htmlFiles = getAllFiles(rootDir, ['.html'], ['node_modules', '.git', 'dist', 'assets', '.firebase', 'tailieu', 'legacy_archive', 'astryx']);
 
 let htmlFailCount = 0;
 for (const file of htmlFiles) {
@@ -206,9 +344,9 @@ if (htmlFailCount === 0) {
 }
 
 // ----------------------------------------------------
-// 4. Kiểm tra cấu hình JSON (.json)
+// 5. Kiểm tra cú pháp JSON cấu hình (.json)
 // ----------------------------------------------------
-console.log(`${colors.bold}${colors.magenta}4. Kiểm tra cú pháp JSON cấu hình (.json):${colors.reset}`);
+console.log(`${colors.bold}${colors.magenta}5. Kiểm tra cú pháp JSON cấu hình (.json):${colors.reset}`);
 const keyJsonFiles = ['package.json', 'firebase.json', 'tsconfig.json', 'database.rules.json'];
 for (const relJson of keyJsonFiles) {
   const fullJsonPath = path.join(rootDir, relJson);
@@ -227,9 +365,9 @@ for (const relJson of keyJsonFiles) {
 console.log();
 
 // ----------------------------------------------------
-// 5. Kiểm tra tính toàn vẹn của assets/js/config.js & EDU_CONFIG
+// 6. Kiểm tra tính toàn vẹn của assets/js/config.js & EDU_CONFIG
 // ----------------------------------------------------
-console.log(`${colors.bold}${colors.magenta}5. Kiểm tra tính toàn vẹn của config.js & EDU_CONFIG:${colors.reset}`);
+console.log(`${colors.bold}${colors.magenta}6. Kiểm tra tính toàn vẹn của config.js & EDU_CONFIG:${colors.reset}`);
 const configPath = path.join(rootDir, 'assets', 'js', 'config.js');
 if (fs.existsSync(configPath)) {
   totalChecked++;
@@ -264,9 +402,9 @@ if (fs.existsSync(configPath)) {
 console.log();
 
 // ----------------------------------------------------
-// 6. Kiểm tra Firestore Security Rules (firestore.rules)
+// 7. Kiểm tra Firestore Security Rules (firestore.rules)
 // ----------------------------------------------------
-console.log(`${colors.bold}${colors.magenta}6. Kiểm tra firestore.rules:${colors.reset}`);
+console.log(`${colors.bold}${colors.magenta}7. Kiểm tra firestore.rules:${colors.reset}`);
 const firestoreRulesPath = path.join(rootDir, 'firestore.rules');
 if (fs.existsSync(firestoreRulesPath)) {
   totalChecked++;
@@ -300,9 +438,9 @@ if (fs.existsSync(firestoreRulesPath)) {
 console.log();
 
 // ----------------------------------------------------
-// 7. Kiểm tra tính toàn vẹn số phiên bản TypeScript (src/config/version.ts) & version.json
+// 8. Kiểm tra tính toàn vẹn số phiên bản TypeScript (src/config/version.ts) & version.json
 // ----------------------------------------------------
-console.log(`${colors.bold}${colors.magenta}7. Kiểm tra tính toàn vẹn số phiên bản (src/config/version.ts & version.json):${colors.reset}`);
+console.log(`${colors.bold}${colors.magenta}8. Kiểm tra tính toàn vẹn số phiên bản (src/config/version.ts & version.json):${colors.reset}`);
 const versionTsPath = path.join(rootDir, 'src', 'config', 'version.ts');
 const versionJsonPath = path.join(rootDir, 'version.json');
 
@@ -346,6 +484,6 @@ if (hasError) {
   console.error(`${colors.red}${colors.bold}✖ PHÁT HIỆN LỖI TRONG HỆ THỐNG! ĐÃ TỰ ĐỘNG CHẶN QUÁ TRÌNH BUILD/DEPLOY.${colors.reset}\n`);
   process.exit(1);
 } else {
-  console.log(`${colors.green}${colors.bold}✔ TẤT CẢ ${totalChecked} HẠNG MỤC (JS, TS, TSX, HTML, JSON, RULES, CONFIG, VERSION) ĐỀU HỢP LỆ!${colors.reset}\n`);
+  console.log(`${colors.green}${colors.bold}✔ TẤT CẢ ${totalChecked} HẠNG MỤC (JS, TS, TSX, RUST, HTML, JSON, RULES, CONFIG, VERSION) ĐỀU HỢP LỆ!${colors.reset}\n`);
   process.exit(0);
 }

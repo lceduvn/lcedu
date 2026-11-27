@@ -12,6 +12,7 @@ import {
 import { getUserAvatarUrl } from '../../utils/avatarHelper';
 import { LCRichEditor } from '../../components/LCRichEditor';
 import { RichMediaRenderer } from './RichMediaRenderer';
+import { triggerReAuthNotice, isFirebasePermissionError } from '../../utils/reauthHelper';
 
 export interface ChatPeer {
   codeId: string;
@@ -105,7 +106,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     setInputValues((prev) => ({ ...prev, [chat.peer.codeId]: '' }));
     try {
       await sendDirectMessage(myCodeId, myLcid, chat.peer.codeId, text);
-    } catch {
+    } catch (err: any) {
+      if (isFirebasePermissionError(err)) {
+        triggerReAuthNotice({
+          errorMessage: 'Không thể gửi tin nhắn do phiên xác thực bị từ chối quyền (403 Forbidden). Vui lòng đăng xuất và đăng nhập lại.',
+          sourceContext: 'Status LC - Tin nhắn riêng',
+        });
+      }
       setInputValues((prev) => ({ ...prev, [chat.peer.codeId]: text }));
     } finally {
       setSending((prev) => ({ ...prev, [chat.peer.codeId]: false }));

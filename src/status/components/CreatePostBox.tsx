@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Send,
   Sparkles,
@@ -22,7 +22,9 @@ import { RichMediaRenderer, isYouTubeUrl, isVideoUrl, isAudioUrl, isImageUrl } f
 import { LCRichEditor } from '../../components/LCRichEditor';
 import { triggerReAuthNotice, isFirebasePermissionError } from '../../utils/reauthHelper';
 import { getUserAvatarUrl } from '../../utils/avatarHelper';
+import { getUserRoleInfo } from '../../utils/userRoleHelper';
 import { uploadImageToImgBB, uploadFileToImgBB } from '../../services/storageService';
+import { StatusEngineBridge } from '../services/statusEngineBridge';
 
 interface CreatePostBoxProps {
   currentUser: any;
@@ -39,7 +41,6 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
 }) => {
   const [content, setContent] = useState('');
   const [mediaList, setMediaList] = useState<PostMediaItem[]>([]);
-  const [showPreview, setShowPreview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   // Threads Poll state
@@ -47,7 +48,8 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
   const [pollOptions, setPollOptions] = useState<string[]>(['Có', 'Không']);
   const [pollDurationHours, setPollDurationHours] = useState(24);
 
-  // Threads Reply privacy
+  // Người có thể xem bài viết: public | friends | private | mentioned
+  const [privacy, setPrivacy] = useState<'public' | 'friends' | 'private' | 'mentioned'>('public');
   const [replyPrivacy, setReplyPrivacy] = useState<'anyone' | 'following' | 'mentioned'>('anyone');
   const [hideLikeCount, setHideLikeCount] = useState(false);
 
@@ -59,22 +61,50 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
   const [isUploadingFile, setIsUploadingFile] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadAbortControllerRef = useRef<AbortController | null>(null);
+
+  // Dọn dẹp request khi component unmount
+  useEffect(() => {
+    return () => {
+      if (uploadAbortControllerRef.current) {
+        uploadAbortControllerRef.current.abort();
+      }
+    };
+  }, []);
+
+  const handleCancelUpload = () => {
+    if (uploadAbortControllerRef.current) {
+      uploadAbortControllerRef.current.abort();
+      uploadAbortControllerRef.current = null;
+      setIsUploadingImage(false);
+      setIsUploadingFile(false);
+      showToast?.('Đã hủy tải lên tệp/ảnh', 'info');
+    }
+  };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
+
+    const controller = new AbortController();
+    uploadAbortControllerRef.current = controller;
     setIsUploadingImage(true);
+
     try {
-      const url = await uploadImageToImgBB(file);
+      const url = await uploadImageToImgBB(file, undefined, controller.signal);
       const alt = file.name.replace(/\.[^/.]+$/, '') || 'Ảnh';
       setContent((prev) => prev ? `${prev}\n![${alt}](${url})\n` : `![${alt}](${url})\n`);
       setMediaList((prev) => [...prev, { type: 'image', url, caption: file.name }]);
       showToast?.('Đã tải ảnh lên ImgBB thành công!', 'success');
     } catch (err: any) {
+      if (err.name === 'AbortError') {
+        return; // Đã hủy thủ công, không báo lỗi đỏ
+      }
       showToast?.(err?.message || 'Không thể tải ảnh', 'error');
     } finally {
       setIsUploadingImage(false);
+      uploadAbortControllerRef.current = null;
     }
   };
 
@@ -82,15 +112,23 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
+
+    const controller = new AbortController();
+    uploadAbortControllerRef.current = controller;
     setIsUploadingFile(true);
+
     try {
-      const res = await uploadFileToImgBB(file, { maxSizeMB: 25 });
+      const res = await uploadFileToImgBB(file, { maxSizeMB: 25, signal: controller.signal });
       setContent((prev) => prev ? `${prev}\n📎 [${res.name}](${res.url})\n` : `📎 [${res.name}](${res.url})\n`);
       showToast?.(`Đã tải tệp "${file.name}" lên ImgBB thành công!`, 'success');
     } catch (err: any) {
+      if (err.name === 'AbortError') {
+        return;
+      }
       showToast?.(err?.message || 'Không thể tải tệp', 'error');
     } finally {
       setIsUploadingFile(false);
+      uploadAbortControllerRef.current = null;
     }
   };
 
@@ -153,8 +191,17 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!content.trim() && mediaList.length === 0 && !showPollBuilder) {
-      showToast?.('Vui lòng nhập nội dung bài viết', 'error');
+    if (submitting) return;
+
+    // Validate dữ liệu bài viết qua StatusEngineBridge
+    const validation = StatusEngineBridge.validatePostPayload(
+      content,
+      mediaList.length > 0,
+      showPollBuilder
+    );
+
+    if (!validation.valid) {
+      showToast?.(validation.error || 'Nội dung bài viết không hợp lệ', 'error');
       return;
     }
 
@@ -178,20 +225,24 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
 
     setSubmitting(true);
     try {
-      const matches = content.match(/@([a-zA-Z0-9_.]+)/g) || [];
+      const matches = validation.cleanContent.match(/@([a-zA-Z0-9_.]+)/g) || [];
       const taggedUsers = Array.from(new Set(matches.map((m) => m.slice(1))));
+      const hashtagMatches = (validation.cleanContent.match(/#([\p{L}\p{N}_]+)/gu) || []).map((t) => t.slice(1).trim()).filter(Boolean);
+      const uniqueHashtags = Array.from(new Set(hashtagMatches));
 
       await createStatusPost({
         authorCodeId: currentUser.codeId || currentUser.uid,
         authorLcid: currentUser.lcid || currentUser.ndid || 'anonym',
         authorName: currentUser.displayName || currentUser.fullname || currentUser.lcid || 'Thành viên',
         authorPhoto: getUserAvatarUrl(currentUser.photoURL, currentUser.displayName || currentUser.fullname || currentUser.lcid || currentUser.ndid),
-        authorRole: currentUser.eduRole || (currentUser.role === 'admin' ? 'Admin' : 'Thành viên'),
-        content: content.trim(),
+        authorRole: getUserRoleInfo(currentUser).label,
+        content: validation.cleanContent,
         media: mediaList.length > 0 ? mediaList : undefined,
         poll: pollPayload,
         taggedUsers: taggedUsers.length > 0 ? taggedUsers : undefined,
-        privacy: 'public',
+        topicTag: uniqueHashtags.length > 0 ? uniqueHashtags[0] : undefined,
+        hashtags: uniqueHashtags.length > 0 ? uniqueHashtags : undefined,
+        privacy,
         replyPrivacy,
         hideLikeCount,
       });
@@ -200,7 +251,6 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
       setMediaList([]);
       setShowPollBuilder(false);
       setPollOptions(['Có', 'Không']);
-      setShowPreview(false);
       showToast?.('Đã đăng bài viết mới thành công!', 'success');
     } catch (err: any) {
       showToast?.(err?.message || 'Không thể đăng bài viết', 'error');
@@ -221,19 +271,25 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
         {/* User Info Bar */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <img
-              src={getUserAvatarUrl(currentUser.photoURL, currentUser.displayName || currentUser.fullname || currentUser.lcid || currentUser.ndid)}
-              alt="Avatar"
-              className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = getUserAvatarUrl('', currentUser.displayName || currentUser.fullname || currentUser.lcid || currentUser.ndid);
-              }}
-            />
+            <a
+              href={`/status/${encodeURIComponent(currentUser.lcid || currentUser.ndid || currentUser.codeId || '')}`}
+              className="shrink-0 hover:opacity-85 transition-opacity"
+              title="Xem trang cá nhân"
+            >
+              <img
+                src={getUserAvatarUrl(currentUser.photoURL, currentUser.displayName || currentUser.fullname || currentUser.lcid || currentUser.ndid)}
+                alt="Avatar"
+                className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = getUserAvatarUrl('', currentUser.displayName || currentUser.fullname || currentUser.lcid || currentUser.ndid);
+                }}
+              />
+            </a>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[14px] font-extrabold text-slate-800">
+                <a href={`/status/${encodeURIComponent(currentUser.lcid || currentUser.ndid || currentUser.codeId || '')}`} className="text-[14px] font-extrabold text-slate-800 hover:text-blue-600 transition-colors">
                   {currentUser.displayName || currentUser.fullname || 'Thành viên'}
-                </span>
+                </a>
                 <span className="text-xs text-slate-400 font-mono">
                   {currentUser.lcid || currentUser.ndid}
                 </span>
@@ -241,18 +297,29 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
             </div>
           </div>
 
-          {/* Chế độ hiển thị bài viết */}
+          {/* Người có thể xem bài viết */}
           <div className="flex items-center gap-1.5 text-xs text-slate-500">
             <button
               type="button"
               onClick={() => {
-                setReplyPrivacy((p) => p === 'anyone' ? 'following' : p === 'following' ? 'mentioned' : 'anyone');
+                setPrivacy((p) => (p === 'public' ? 'friends' : p === 'friends' ? 'private' : p === 'private' ? 'mentioned' : 'public'));
               }}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-600 transition-colors cursor-pointer"
-              title="Chế độ hiển thị bài viết"
+              title="Người có thể xem bài viết"
             >
-              {replyPrivacy === 'anyone' ? <Globe size={11} /> : replyPrivacy === 'following' ? <Users size={11} /> : <EyeOff size={11} />}
-              <span>{replyPrivacy === 'anyone' ? 'Công khai' : replyPrivacy === 'following' ? 'Chỉ người theo dõi' : 'Riêng tư'}</span>
+              {privacy === 'public' && <Globe size={11} />}
+              {privacy === 'friends' && <Users size={11} />}
+              {privacy === 'private' && <EyeOff size={11} />}
+              {privacy === 'mentioned' && <AtSign size={11} />}
+              <span>
+                {privacy === 'public'
+                  ? 'Công khai'
+                  : privacy === 'friends'
+                  ? 'Bạn bè'
+                  : privacy === 'private'
+                  ? 'Riêng tư'
+                  : 'Được tag'}
+              </span>
             </button>
           </div>
         </div>
@@ -261,8 +328,8 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
         <LCRichEditor
           value={content}
           onChange={setContent}
-          placeholder="Có gì mới hôm nay? Chia sẻ bài học, bài tập (LaTeX $...$, Markdown, Tag @LCAI)..."
-          minRows={showPreview ? 2 : 3}
+          placeholder="Có gì mới hôm nay? Chia sẻ bài học, bài tập..."
+          minRows={3}
           disabled={submitting}
           enableMention={true}
           showToolbar={true}
@@ -341,25 +408,6 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
           </div>
         )}
 
-        {/* Live Preview if toggled */}
-        {showPreview && content.trim() && (
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 pb-2 border-b border-slate-200">
-              <span className="flex items-center gap-1 text-blue-600">
-                <Eye size={13} />
-                <span>Bản xem trước trực tiếp:</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowPreview(false)}
-                className="text-slate-400 hover:text-slate-600 cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-            <RichMediaRenderer content={content} media={mediaList} />
-          </div>
-        )}
 
         {/* Attached Media List */}
         {mediaList.length > 0 && (
@@ -442,64 +490,6 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
               <span>Bình chọn</span>
             </button>
 
-            {/* Toán LaTeX Quick Menu */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setMathMenuOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
-                title="Chèn công thức toán LaTeX"
-              >
-                <FileCode size={13} className="text-blue-600" />
-                <span>LaTeX</span>
-              </button>
-              {mathMenuOpen && (
-                <div className="absolute left-0 bottom-10 z-50 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 text-xs space-y-1 animate-in fade-in">
-                  <div className="text-[10px] font-bold text-slate-400 px-2 py-0.5 uppercase tracking-wider">
-                    Ký hiệu nhanh
-                  </div>
-                  <div className="grid grid-cols-3 gap-1">
-                    {[
-                      { label: 'Phân số', code: '$\\frac{a}{b}$ ' },
-                      { label: 'Số mũ', code: '$x^2$ ' },
-                      { label: 'Căn 2', code: '$\\sqrt{x}$ ' },
-                      { label: 'Tích phân', code: '$\\int_{a}^{b} f(x)dx$ ' },
-                      { label: 'Xích ma', code: '$\\sum_{i=1}^{n} x_i$ ' },
-                      { label: 'Vectơ', code: '$\\vec{v}$ ' },
-                      { label: 'Góc α, β', code: '$\\alpha, \\beta$ ' },
-                      { label: 'Số Pi π', code: '$\\pi$ ' },
-                      { label: 'Khối', code: '$$\nx = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}\n$$ ' },
-                    ].map((item, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => {
-                          handleInsertText(item.code);
-                          setMathMenuOpen(false);
-                        }}
-                        className="px-2 py-1.5 rounded-lg bg-slate-50 hover:bg-blue-50 hover:text-blue-600 text-slate-700 font-medium text-left truncate transition-colors cursor-pointer"
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Toggle Preview */}
-            <button
-              type="button"
-              onClick={() => setShowPreview((prev) => !prev)}
-              className={`p-1.5 rounded-full transition-colors cursor-pointer ${
-                showPreview
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-              title="Xem trước"
-            >
-              {showPreview ? <EyeOff size={15} /> : <Eye size={15} />}
-            </button>
           </div>
 
           {/* Submit Post Button */}

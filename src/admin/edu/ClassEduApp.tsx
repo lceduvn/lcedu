@@ -29,22 +29,35 @@ export const ClassEduApp: React.FC<ClassEduAppProps> = ({ isTeacherMode }) => {
   };
 
   useEffect(() => {
+    let isMounted = true;
+    let unsubAuth: (() => void) | null = null;
     let unsubQuizzes: (() => void) | null = null;
 
-    const unsubAuth = listenToAdminAuth(async (currentUser, error) => {
+    listenToAdminAuth(async (currentUser) => {
+      if (!isMounted) return;
       setAuthChecking(false);
       setUser(currentUser);
       if (currentUser) {
+        if (typeof unsubQuizzes === 'function') unsubQuizzes();
         unsubQuizzes = subscribeToQuizzesRealtime(
-          (updated) => setQuizzes(updated),
+          (updated) => {
+            if (isMounted) setQuizzes(updated);
+          },
           () => {}
         );
+      }
+    }).then((unsub) => {
+      if (isMounted) {
+        unsubAuth = typeof unsub === 'function' ? unsub : null;
+      } else if (typeof unsub === 'function') {
+        unsub();
       }
     });
 
     return () => {
-      unsubAuth();
-      if (unsubQuizzes) unsubQuizzes();
+      isMounted = false;
+      if (typeof unsubAuth === 'function') unsubAuth();
+      if (typeof unsubQuizzes === 'function') unsubQuizzes();
     };
   }, []);
 

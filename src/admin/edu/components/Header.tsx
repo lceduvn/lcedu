@@ -19,22 +19,12 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  user,
+  user: _user,
   isRealtimeConnected,
   totalSyncedExams,
   onOpenAIGen,
   onOpenGeminiKey,
 }) => {
-  const isOwner = user?.adminLevel === 'owner';
-  const roleLabel = isOwner
-    ? 'Chủ sở hữu'
-    : user?.role === 'admin'
-    ? 'Quản trị viên'
-    : 'Giáo viên';
-
-  // NDID: strictly preserve raw string, never prefix '@'
-  const displayNdid = user?.ndid || user?.displayName || user?.uid || 'Admin';
-
   return (
     <header className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/80 backdrop-blur-md p-5 md:p-6 rounded-3xl border border-slate-200/80 shadow-sm">
       <div>
@@ -69,17 +59,6 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="flex items-center gap-2.5 flex-wrap">
-        {/* User profile tag */}
-        <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-100/80 rounded-2xl border border-slate-200/60 text-xs">
-          <div className="w-6 h-6 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-[10px]">
-            {displayNdid.charAt(0).toUpperCase()}
-          </div>
-          <div className="leading-tight">
-            <span className="font-extrabold text-slate-800 block text-xs">{displayNdid}</span>
-            <span className="text-[10px] text-slate-500 font-semibold">{roleLabel}</span>
-          </div>
-        </div>
-
         {/* AI Action button */}
         <button
           onClick={onOpenAIGen}

@@ -43,6 +43,7 @@ export const TeacherLearnApp: React.FC = () => {
   // Filters & State
   const [selectedSubject, setSelectedSubject] = useState<string>('');
   const [selectedGrade, setSelectedGrade] = useState<string>('');
+  const [selectedYear, setSelectedYear] = useState<string>('');
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'verified' | 'hot' | 'mine' | 'hidden'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
@@ -197,6 +198,14 @@ export const TeacherLearnApp: React.FC = () => {
     return Array.from(set).sort();
   }, [lessons]);
 
+  const schoolYears = useMemo(() => {
+    const set = new Set<string>();
+    lessons.forEach((l) => {
+      if (l.schoolYear && l.schoolYear.trim()) set.add(l.schoolYear.trim());
+    });
+    return Array.from(set).sort().reverse();
+  }, [lessons]);
+
   const filteredLessons = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const userCid = currentUser?.codeId || currentUser?.uid;
@@ -205,6 +214,7 @@ export const TeacherLearnApp: React.FC = () => {
     return lessons.filter((l) => {
       if (selectedSubject && l.subject !== selectedSubject) return false;
       if (selectedGrade && l.grade !== selectedGrade) return false;
+      if (selectedYear && l.schoolYear !== selectedYear) return false;
 
       if (selectedStatus === 'verified' && !l.isVerified) return false;
       if (selectedStatus === 'hot' && !l.isHot) return false;
@@ -221,12 +231,13 @@ export const TeacherLearnApp: React.FC = () => {
         const matchDesc = (l.description || '').toLowerCase().includes(q);
         const matchAuthor = (l.authorName || '').toLowerCase().includes(q);
         const matchId = (l.id || '').toLowerCase().includes(q);
-        if (!matchTitle && !matchDesc && !matchAuthor && !matchId) return false;
+        const matchYear = (l.schoolYear || '').toLowerCase().includes(q);
+        if (!matchTitle && !matchDesc && !matchAuthor && !matchId && !matchYear) return false;
       }
 
       return true;
     });
-  }, [lessons, selectedSubject, selectedGrade, selectedStatus, searchQuery, currentUser]);
+  }, [lessons, selectedSubject, selectedGrade, selectedYear, selectedStatus, searchQuery, currentUser]);
 
   return (
     <div className="h-full w-full bg-transparent font-sans flex flex-col overflow-hidden min-h-0">
@@ -324,6 +335,17 @@ export const TeacherLearnApp: React.FC = () => {
                 <option value="">Tất cả khối lớp</option>
                 {grades.map((g) => (
                   <option key={g} value={g}>Khối {g}</option>
+                ))}
+              </select>
+
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(e.target.value)}
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                <option value="">Tất cả niên khóa</option>
+                {schoolYears.map((yr) => (
+                  <option key={yr} value={yr}>Niên khóa {yr}</option>
                 ))}
               </select>
 
@@ -471,6 +493,11 @@ export const TeacherLearnApp: React.FC = () => {
                             {lesson.grade && (
                               <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">
                                 Khối {lesson.grade}
+                              </span>
+                            )}
+                            {lesson.schoolYear && (
+                              <span className="px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200/60 text-[10px] font-bold">
+                                {lesson.schoolYear}
                               </span>
                             )}
                           </div>
@@ -647,6 +674,11 @@ export const TeacherLearnApp: React.FC = () => {
                         {lesson.grade && (
                           <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">
                             Khối {lesson.grade}
+                          </span>
+                        )}
+                        {lesson.schoolYear && (
+                          <span className="px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200/60 text-[10px] font-bold">
+                            {lesson.schoolYear}
                           </span>
                         )}
                       </div>

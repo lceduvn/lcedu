@@ -34,13 +34,17 @@
 | `src/timetable/` | Hệ thống Thời khóa biểu & Xếp lịch AI | `TimetableApp.tsx`, `aiTimetableService.ts`, `presetsService.ts` |
 | `src/settings/` | Trang cài đặt hồ sơ, tài khoản | `SettingsApp.tsx`, `tabs/*` |
 | `src/status/` | Status LC — Mạng xã hội học tập (đăng bài, like, bình luận, @LCAI) | `StatusApp.tsx`, `services/statusService.ts`, `components/*` |
+| `crates/` | Rust Core Engines — Xử lý dữ liệu cốt lõi, state transitions & domain logic an toàn bộ nhớ | `crates/lcedu-status-engine/src/lib.rs` |
 | `src/learn/` | Kho Tài liệu & Bài giảng số (Docx layout, đa phương tiện, vẽ hình LaTeX, AI Studio) | `LearnApp.tsx`, `LearnLessonDetailApp.tsx`, `TeacherLearnApp.tsx`, `TeacherLearnEditorApp.tsx` |
 | `src/admin/` | Quản trị viên (Dash, Hub, Owner, Khảo thí LC Edu) | `src/admin/{dash, edu, hub, owner}/`, `userUtils.ts` |
 | `src/admin/edu/components/quiz/` | Hệ thống Quiz LC (Đấu trí trực tiếp & Trình tạo đề độc lập) | `TeacherQuizApp.tsx`, `StudentQuizApp.tsx`, `QuizLCEditor.tsx`, `quizRealtimeService.ts` |
+| `src/analytics/` | Hệ thống Analytics & UX Tracking độc lập (PostHog + Mixpanel + Microsoft Clarity + STEM Local Store) | `AnalyticsProvider.tsx`, `tracker.ts`, `providers.ts`, `StemReportPanel.tsx` |
 | `src/components/` | Các component dùng chung | `Navbar.tsx`, `LCRichEditor.tsx` (Nhập liệu LC), `AuthModal.tsx`, `Hero.tsx`, `PhysicsLab/` |
 | `src/services/` | Tầng tương tác dịch vụ / API | `lceduAuthService.ts` |
 | `api/`, `functions/` | API backend / Express / Cloud Functions | `api/dist/eduspace.mjs`, `functions/` |
 | `assets/js/` | Thư viện & Script nền tảng gốc | `canonical-auth.js`, `firebase-init.js`, `nd-accounts.js`, `version.js` |
+| `documents/` | Sản phẩm tài liệu dự án, báo cáo KHKT, phiếu khảo sát, hướng dẫn sử dụng (Word, PDF, TXT) | `KHKT_LC_Edu_Hoan_Chinh.docx`, `Phieu_Khao_Sat_LC_Edu_11A4.docx` |
+| `tools/doc_generators/` | Script Python sinh và biên soạn tài liệu Word/Báo cáo tự động | `build_full_report.py`, `generate_survey_docx.py` |
 
 ---
 
@@ -67,6 +71,9 @@
    - Khi load thông tin: load bằng CodeID (`users/{codeId}`). Khi ghi: ghi lại bằng CodeID (`users/{codeId}`).
    - Khi hiển thị ra giao diện: hiển thị bằng LCID.
 5. **Văn phong UI**: Ngắn gọn, không dùng từ ngữ giải thích trong ngoặc đơn, không dùng văn phong AI sáo rỗng.
+6. **Quy tắc ưu tiên xử lý dữ liệu bằng Rust (Rust Engine First)**:
+   - Mọi logic xử lý dữ liệu, chuẩn hóa/validate payload, chuyển đổi trạng thái nghiệp vụ (state transitions), tính toán số học/ma trận, kiểm tra điều kiện/quyền và các tác vụ nghiệp vụ cốt lõi đều phải được viết trong **Rust** (`crates/...` / `.rs`) trước tiên.
+   - Tầng TypeScript/React chỉ giữ vai trò giao diện (UI/UX) và tương tác với Rust Engine thông qua bridge hoặc service tương ứng, tuyệt đối không viết lặp lại logic nghiệp vụ dữ liệu thuần ở React component.
 
 ---
 

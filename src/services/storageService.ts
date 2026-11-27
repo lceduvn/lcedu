@@ -91,11 +91,12 @@ export function fileToBase64(file: File): Promise<string> {
 }
 
 /**
- * Upload ảnh lên ImgBB qua LC Edu API Key
+ * Upload ảnh lên ImgBB qua LC Edu API Key (hỗ trợ AbortSignal & Timeout)
  */
 export async function uploadImageToImgBB(
   file: File,
-  customKey?: string
+  customKey?: string,
+  signal?: AbortSignal
 ): Promise<string> {
   const key = customKey || EDU_CONFIG.imgbbApiKey;
   if (!key) {
@@ -121,6 +122,7 @@ export async function uploadImageToImgBB(
   const res = await fetch(`https://api.imgbb.com/1/upload?key=${key}`, {
     method: "POST",
     body: formData,
+    signal,
   });
 
   if (!res.ok) {
@@ -152,6 +154,7 @@ export async function uploadFileToImgBB(
     maxSizeMB?: number;
     customKey?: string;
     onProgress?: UploadProgressCallback;
+    signal?: AbortSignal;
   }
 ): Promise<{ url: string; name: string; size: number }> {
   const maxSizeMB = options?.maxSizeMB || 25; // Giới hạn vừa phải 25MB

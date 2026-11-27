@@ -255,6 +255,62 @@ export async function addLessonComment(
   return item;
 }
 
+export async function deleteLessonComment(
+  lessonId: string,
+  commentId: string
+): Promise<boolean> {
+  try {
+    const { db, fs } = await getFirestoreModules();
+    if (db && fs) {
+      const docRef = fs.doc(db, 'learn_lessons', lessonId, 'comments', commentId);
+      await fs.deleteDoc(docRef);
+    }
+  } catch (e) {
+    console.warn('[LearnService] Xóa Firestore comment thất bại:', e);
+  }
+
+  try {
+    const key = `lc_comments_${lessonId}`;
+    const list = JSON.parse(localStorage.getItem(key) || '[]');
+    const filtered = list.filter((c: any) => c.id !== commentId);
+    localStorage.setItem(key, JSON.stringify(filtered));
+  } catch (_) {}
+
+  return true;
+}
+
+export async function updateLessonComment(
+  lessonId: string,
+  commentId: string,
+  content: string
+): Promise<boolean> {
+  try {
+    const { db, fs } = await getFirestoreModules();
+    if (db && fs) {
+      const docRef = fs.doc(db, 'learn_lessons', lessonId, 'comments', commentId);
+      await fs.updateDoc(docRef, {
+        content,
+        updatedAt: Date.now(),
+      });
+    }
+  } catch (e) {
+    console.warn('[LearnService] Cập nhật Firestore comment thất bại:', e);
+  }
+
+  try {
+    const key = `lc_comments_${lessonId}`;
+    const list = JSON.parse(localStorage.getItem(key) || '[]');
+    const idx = list.findIndex((c: any) => c.id === commentId);
+    if (idx !== -1) {
+      list[idx].content = content;
+      list[idx].updatedAt = Date.now();
+      localStorage.setItem(key, JSON.stringify(list));
+    }
+  } catch (_) {}
+
+  return true;
+}
+
 /**
  * Duyệt bài học (Gắn nhãn Đạt chuẩn / Verified) - Dành riêng cho Quản trị viên
  */

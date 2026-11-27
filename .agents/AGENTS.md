@@ -7,6 +7,9 @@
   - **DỪNG HOÀN TOÀN VIỆC VIẾT CODE MỚI BẰNG FILE JAVASCRIPT (.js)**: 100% logic, tính năng mới, components, services, utils ĐỀU BẮT BUỘC viết bằng TypeScript (`.ts`, `.tsx`) trong thư mục `src/`.
   - **CÁC FILE .js CŨ**: Đã được loại bỏ khỏi luồng thực thi chính (bundle trực tiếp vào các module Vite). Không tiếp tục mở rộng hay gọi phụ thuộc runtime vào các file `.js` cũ. Mọi import nghiệp vụ phải qua module TypeScript tương ứng.
 
+# QUY CHUẨN CHỌN ĐỀ / BÀI HỌC / DỮ LIỆU (SEARCHABLE PICKER MODAL)
+- **Cấm dùng thẻ `<select>` thuần cho danh sách chọn đề, bài học, quiz, lớp học hoặc dữ liệu dài**: Mọi ô chọn mục từ hệ thống (chọn đề kiểm tra, chọn bài học, chọn Quiz LC, chọn lớp...) BẮT BUỘC phải hiển thị dưới dạng **khung nổi (Modal / Floating Panel)** có ô tìm kiếm realtime, danh sách cuộn hiển thị rõ tiêu đề và metadata (môn học, khối lớp, trạng thái), bấm để chọn và tự đóng khung. Đối với nhóm lựa chọn cố định ít phần tử (như khối lớp), ưu tiên dùng lưới nút bấm (Segmented Control / Button Grid) thay cho `<select>`.
+
 # QUY CHUẨN CÔNG CỤ NHẬP LIỆU CHUẨN TOÀN HỆ THỐNG: NHẬP LIỆU LC (LCRichEditor / LCInputEditor)
 - **Quy tắc bắt buộc**: Bất kỳ trang nào trong hệ thống LC Edu có ô nhập văn bản, soạn thảo nội dung (như đăng bài, bình luận, tin nhắn, soạn câu hỏi, ghi chú, trao đổi...) ĐỀU BẮT BUỘC phải dùng chung công cụ nhập liệu chuẩn của LC Edu mang tên **"Nhập liệu LC"** (`LCRichEditor`, alias `NhapLieuLC` / `LCInputEditor` tại `src/components/LCRichEditor.tsx`).
 - **Tính năng cốt lõi bắt buộc tích hợp sẵn trong Nhập liệu LC**:
@@ -149,4 +152,37 @@ Mục đích: Loại bỏ triệt để việc Agent đọc quét hàng loạt f
   - Đảm bảo độ tương phản màu đạt chuẩn WCAG AA/AAA.
   - Icon button bắt buộc có `aria-label`.
   - Kích thước vùng chạm cảm ứng tối thiểu 44x44px.
+
+# QUY TRÌNH BẮT BUỘC KHI CHỈNH SỬA GIAO DIỆN & TẠO TRANG MỚI (ASTRYX DESIGN SYSTEM PROTOCOL)
+Hệ thống thiết kế chuẩn nguồn mở **Astryx** của Meta (`meta/astryx`) đã được tích hợp cục bộ tại `tools/astryx/`. Khi tạo mới trang hoặc chỉnh sửa, tái cấu trúc bất kỳ giao diện nào trong hệ thống LC Edu, Agent BẮT BUỘC phải tuân thủ quy trình sau:
+
+### 1. Nguyên Tắc Thiết Kế Từ Mẫu Cấu Trúc (Templates Over Scratch)
+- **Cấm tạo trang hoàn toàn từ hư vô (Never build from scratch)**: Bắt buộc tham khảo bộ khung mẫu và cấu trúc bố cục chuẩn của Astryx (`tools/astryx/packages/core/src/` và các template mẫu):
+  - Khung ứng dụng: Luôn giữ kiến trúc AppShell thống nhất (`Navbar` cố định, viewport chính cuộn mượt, Bento / Section grid).
+  - Phân vùng bố cục: Phân tách rõ header, side panel/sidebar (nếu có), main feed, action bar và detail view.
+  - Phối hợp thành phần: Layout không dùng các thẻ `<div>` lồng nhau vô nghĩa không mục đích; sử dụng cấu trúc container có độ rộng giới hạn (`max-w-* mx-auto`), spacing/gap nhất quán.
+
+### 2. Tiêu Chuẩn Thành Phần & Quy Ước Đặt Tên (Astryx Component Conventions)
+- **Tham chiếu Component Library (`tools/astryx/packages/core/src/`)**: Trước khi thiết kế một component tương tác (Modal, Drawer, Dialog, DropdownMenu, Tabs, Toast, Tooltip, EmptyState, CommandPalette, Breadcrumbs, SegmentedControl...), hãy tra cứu component tương ứng trong thư mục `tools/astryx/packages/core/src/` để kế thừa logic, ARIA semantics, state transitions và layout props.
+- **Quy ước Props chuẩn mực**:
+  - Nút bấm, nhãn, tab, badge nhận chuỗi hiển thị qua prop tường minh (hoặc thẻ nhãn).
+  - Thuộc tính boolean kiểm soát trạng thái phải bắt đầu bằng `is` hoặc `has` (ví dụ: `isOpen`, `isDisabled`, `isLoading`, `hasBorder`, `hasBackdrop`).
+  - Mọi form control / ô nhập dữ liệu phải nhận `value` và `onChange` đồng bộ 2 chiều (controlled components).
+  - Dữ liệu dạng bảng/danh sách dày đặc (dense data): Ưu tiên hiển thị theo dòng (Table, List/Item, Divider) thay vì bọc từng dòng thành các Card rời rạc gây rối mắt. Badge chỉ sử dụng cho số đếm, chỉ số định lượng hoặc tag trạng thái ngắn.
+
+### 3. Tự Kiểm Tra Giao Diện Trước Khi Bàn Giao (Self-Check & Visual Polish)
+- **Quy chuẩn Style & Token**:
+  - Không hardcode các mã màu hex ngẫu nhiên (`#123456`) rải rác trong style inline. Phải dùng hệ thống màu chuẩn mực của Tailwind CSS (hoặc token CSS) có phân cấp rõ: primary, secondary, slate/zinc, surface, border, accent.
+  - Kiểm tra trạng thái rỗng (`EmptyState`) khi không có dữ liệu: bắt buộc có icon minh họa, tiêu đề gợi ý rõ ràng và nút hành động kêu gọi (CTA).
+  - Đảm bảo đầy đủ trạng thái Skeleton / Shimmer khi dữ liệu đang được tải, không để giật layout (layout shift / CLS).
+  - Mọi nút bấm tương tác dạng icon đều phải có `aria-label` hoặc tooltip hỗ trợ người khiếm thị.
+
+# QUY ĐỊNH LƯU TRỮ TÀI LIỆU & SẢN PHẨM KHÔNG THUỘC WEB (THƯ MỤC DOCUMENTS/)
+- **Thư mục quy chuẩn `documents/`**: Chuyên chứa thuần túy các sản phẩm tài liệu, ấn phẩm văn phòng hoàn chỉnh như báo cáo nghiên cứu khoa học kỹ thuật (KHKT), phiếu khảo sát, hướng dẫn sử dụng, file văn bản (`.docx`, `.pdf`, `.txt`, `.xlsx`...).
+- **Quy tắc phân định Code & Tài liệu**:
+  - Tuyệt đối **KHÔNG** để bất kỳ file mã nguồn, file script (`.py`, `.js`, `.ts`...) nào bên trong thư mục `documents/`. Thư mục này chỉ phục vụ người đọc và lưu trữ ấn phẩm tài liệu thuần túy.
+  - Các script Python/Node chuyên dùng để sinh, chuyển đổi hoặc xử lý tài liệu phải được đặt tại `tools/doc_generators/`.
+- Tuyệt đối không để các file tài liệu, báo cáo hay file văn phòng nằm rải rác ngoài thư mục gốc (root) của dự án.
+
+
 

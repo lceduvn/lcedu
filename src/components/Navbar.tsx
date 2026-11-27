@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { AuthModal } from './AuthModal';
 import { LCAIAssistantModal } from './LCAIAssistantModal';
 import { getUserAvatarUrl } from '../utils/avatarHelper';
+import { getUserRoleInfo } from '../utils/userRoleHelper';
 import { SYSTEM_VERSION } from '../config/version';
 import { initVersionBadge } from '../platform/versionBadge';
 import { 
@@ -206,6 +207,7 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
   const [lcaiModalOpen, setLcaiModalOpen] = useState(false);
   const [lcaiInitialPrompt, setLcaiInitialPrompt] = useState<string | undefined>(undefined);
+  const [eduAiDisabled, setEduAiDisabled] = useState<boolean>(() => Boolean((window as any).eduAIExamModeGate));
   const [supportModalNotice, setSupportModalNotice] = useState("Để đăng bài thi, giao bài tập cho lớp và quản trị học sinh, bạn vui lòng nhắn tin cho Admin kèm LCID và thông tin trường/lớp để được duyệt quyền nhanh chóng.");
   const [contactLinks, setContactLinks] = useState<any[]>([
     {
@@ -295,16 +297,27 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
     window.addEventListener('nd-account-switched', handleRouteSync);
 
     const handleOpenLCAI = (e: any) => {
+      if ((window as any).eduAIExamModeGate) return;
       setLcaiInitialPrompt(e?.detail?.prompt);
       setLcaiModalOpen(true);
     };
+    const handleAiGateChange = () => {
+      const disabled = Boolean((window as any).eduAIExamModeGate);
+      setEduAiDisabled(disabled);
+      if (disabled) {
+        setLcaiModalOpen(false);
+        setLcaiInitialPrompt(undefined);
+      }
+    };
     window.addEventListener('lcai-open-assistant', handleOpenLCAI);
+    window.addEventListener('edu-ai-gate-changed', handleAiGateChange);
 
     return () => {
       window.removeEventListener('cl-route-changed', handleRouteSync);
       window.removeEventListener('popstate', handleRouteSync);
       window.removeEventListener('nd-account-switched', handleRouteSync);
       window.removeEventListener('lcai-open-assistant', handleOpenLCAI);
+      window.removeEventListener('edu-ai-gate-changed', handleAiGateChange);
     };
   }, []);
 
@@ -377,6 +390,65 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
       window.removeEventListener('storage', loadUser);
     };
   }, []);
+
+  // 1a. Realtime sync user profile & permissions from Firestore users/{codeId}
+  useEffect(() => {
+    const targetCodeId = currentUser?.codeId || currentUser?.uid;
+    if (!targetCodeId || !/^\d{4,}$/.test(String(targetCodeId))) return;
+
+    let unsubSnapshot: (() => void) | null = null;
+    let isCancelled = false;
+
+    async function bindUserRealtime() {
+      try {
+        if ((window as any).firebaseFirestore) {
+          const { doc, onSnapshot } = await import(
+            /* @vite-ignore */ 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+          );
+          if (isCancelled) return;
+          const userDocRef = doc((window as any).firebaseFirestore, 'users', String(targetCodeId));
+          unsubSnapshot = onSnapshot(userDocRef, (snap: any) => {
+            if (snap.exists() && !isCancelled) {
+              const data = snap.data();
+              setCurrentUser((prev: any) => {
+                if (!prev) return prev;
+                const updated = {
+                  ...prev,
+                  role: data.role || prev.role || 'member',
+                  adminLevel: data.adminLevel !== undefined ? data.adminLevel : prev.adminLevel,
+                  eduRole: data.eduRole || prev.eduRole || 'student',
+                  isVerifiedTeacher: Boolean(data.isVerifiedTeacher || data.teacherTier === 'verified'),
+                  teacherTier: data.teacherTier || (data.isVerifiedTeacher ? 'verified' : prev.teacherTier),
+                  grade: data.grade || prev.grade,
+                  displayName: data.fullname || data.displayName || prev.displayName,
+                  photoURL: data.photoURL || prev.photoURL,
+                };
+                try {
+                  localStorage.setItem('nd_user', JSON.stringify(updated));
+                  localStorage.setItem('lc_user', JSON.stringify(updated));
+                } catch (_) {}
+                return updated;
+              });
+            }
+          }, (err: any) => {
+            console.warn('[Navbar] Firestore user realtime sync warning:', err);
+          });
+        }
+      } catch (err) {
+        console.warn('[Navbar] Could not attach realtime user listener:', err);
+      }
+    }
+
+    bindUserRealtime();
+    const handleFirebaseReady = () => bindUserRealtime();
+    window.addEventListener('firebase-ready', handleFirebaseReady);
+
+    return () => {
+      isCancelled = true;
+      if (unsubSnapshot) unsubSnapshot();
+      window.removeEventListener('firebase-ready', handleFirebaseReady);
+    };
+  }, [currentUser?.codeId, currentUser?.uid]);
 
   // 1b. Realtime Support & Contact Channels Config Listener
   useEffect(() => {
@@ -525,9 +597,15 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
           if (notifTime > lastRead && isRecent && lastNotifiedId !== (newest.id || String(notifTime))) {
             localStorage.setItem('nd_last_device_notified_id', newest.id || String(notifTime));
             playNotificationChime();
-            if ((window as any).LCEduPWA?.showDeviceNotification) {
-              (window as any).LCEduPWA.showDeviceNotification(newest);
+            if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+              import('../utils/notifyHelper').then(({ showToast }) => {
+                const body = (newest as any).message || newest.content || newest.info || '';
+                showToast(body ? `${newest.title || 'Thông báo mới'}: ${body}` : (newest.title || 'Bạn có thông báo mới'), 'info', 4500);
+              }).catch(() => {});
             }
+            import('../services/browserNotificationService').then(({ showBrowserNotification }) => {
+              showBrowserNotification(newest as any);
+            }).catch(() => {});
           }
         }
       };
@@ -775,7 +853,7 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
     { href: '/exam', label: 'Kiểm tra', mobileLabel: 'Bài kiểm tra', icon: GraduationCap, tab: 'exam' },
     { href: '/quiz', label: 'Quiz', mobileLabel: 'Quiz LC', icon: Zap, tab: 'quiz' },
     { href: '/physics-lab', label: 'Thí nghiệm', mobileLabel: 'Thí nghiệm Vật lý', icon: Compass, tab: 'physics-lab' },
-    { href: '/timetable', label: 'TKB', mobileLabel: 'Thời khóa biểu', icon: Calendar, tab: 'timetable' },
+    // { href: '/timetable', label: 'TKB', mobileLabel: 'Thời khóa biểu', icon: Calendar, tab: 'timetable' },
   ];
 
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -829,21 +907,10 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
     window.location.href = href;
   };
 
-  const isOwner = Boolean(
-    currentUser &&
-    currentUser.role === 'admin' &&
-    (currentUser.adminLevel === 'owner' || currentUser.codeId === '0000')
-  );
-  const isAdmin = Boolean(
-    currentUser &&
-    (isOwner || currentUser.role === 'admin' || currentUser.adminLevel === 'admin')
-  );
-  const isTeacherUser = Boolean(currentUser && (
-    currentUser.eduRole === 'teacher' ||
-    currentUser.isVerifiedTeacher ||
-    currentUser.teacherTier === 'verified' ||
-    isAdmin
-  ));
+  const currentRoleInfo = getUserRoleInfo(currentUser);
+  const isOwner = Boolean(currentUser && currentRoleInfo.roleType === 'owner');
+  const isAdmin = Boolean(currentUser && (isOwner || currentRoleInfo.roleType === 'admin'));
+  const isTeacherUser = Boolean(currentUser && (isAdmin || currentRoleInfo.roleType === 'teacher'));
   const classHref = '/class';
 
   const normalizedCurrent = (currentPath || '/').toLowerCase().replace(/\/+$/, '') || '/';
@@ -983,7 +1050,7 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
             <nav
               ref={desktopNavRef}
               style={{ maskImage: `${desktopNavOverflow.left ? 'linear-gradient(to right, transparent 0, #000 20px, ' : 'linear-gradient(to right, #000 0, '}${desktopNavOverflow.right ? '#000 calc(100% - 20px), transparent 100%)' : '#000 100%)'}` }}
-              className="hidden md:flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto overscroll-x-contain select-none cursor-grab active:cursor-grabbing scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+              className="hidden md:flex flex-1 min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain select-none cursor-grab active:cursor-grabbing scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
             >
               {navLinks.map((link) => {
                 const isHomeActive = link.tab === 'home' && (cleanCurrentPath === '/' || cleanCurrentPath === '/index.html');
@@ -1005,7 +1072,7 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
                     target={link.external ? '_blank' : undefined}
                     rel={link.external ? 'noopener noreferrer' : undefined}
                     title={link.label}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-extrabold shrink-0 whitespace-nowrap transition-all ${
+                    className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-extrabold shrink-0 whitespace-nowrap transition-all ${
                       isActive 
                         ? 'bg-gradient-to-r from-blue-600 to-sky-600 text-white shadow-sm shadow-blue-500/25' 
                         : 'text-slate-600 hover:text-blue-600 hover:bg-blue-50/70'
@@ -1023,7 +1090,7 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
                 data-nav-active={cleanCurrentPath.startsWith('/class') ? 'true' : undefined}
                 onClick={(e) => handleNavClick(e, classHref)}
                 title="Lớp học"
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-extrabold shrink-0 whitespace-nowrap transition-all ${
+                className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-extrabold shrink-0 whitespace-nowrap transition-all ${
                   cleanCurrentPath.startsWith('/class')
                     ? 'bg-teal-600 text-white shadow-sm shadow-teal-500/25'
                     : 'text-teal-700 hover:text-teal-800 hover:bg-teal-50/80'
@@ -1042,7 +1109,7 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
                     data-nav-active={isTeacherManagementPath ? 'true' : undefined}
                     onClick={(e) => handleNavClick(e, '/teacher')}
                     title="Công cụ Giáo viên"
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-extrabold shrink-0 whitespace-nowrap transition-all ${
+                    className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-extrabold shrink-0 whitespace-nowrap transition-all ${
                       cleanCurrentPath.startsWith('/teacher')
                         ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25'
                         : 'text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50/80'
@@ -1063,7 +1130,7 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
                     data-nav-active={cleanCurrentPath.startsWith('/admin') ? 'true' : undefined}
                     onClick={(e) => handleNavClick(e, '/admin')}
                     title="Trung tâm Quản trị"
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-extrabold shrink-0 whitespace-nowrap transition-all ${
+                    className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-extrabold shrink-0 whitespace-nowrap transition-all ${
                       cleanCurrentPath.startsWith('/admin')
                         ? 'bg-orange-500 text-white shadow-sm shadow-orange-500/25'
                         : 'text-orange-600 hover:text-orange-700 hover:bg-orange-50/80'
@@ -1114,7 +1181,7 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
             {/* Huy hiệu số phiên bản - Đã ẩn khỏi Navbar */}
 
             {/* LCAI AI Button (Trừ khi đang ở chế độ kiểm tra exam) */}
-            {!(window as any).eduAIExamModeGate && (
+            {!eduAiDisabled && (
               <button
                 type="button"
                 onClick={() => setLcaiModalOpen(true)}
@@ -1467,15 +1534,12 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
                   title={currentUser.lcid || currentUser.ndid || currentUser.displayName || 'Tài khoản'}
                 >
                   {/* Role badge — góc trên phải avatar */}
-                  {(isOwner || isAdmin || currentUser.eduRole === 'teacher') && (
-                    <span className={`absolute -top-2 -right-1.5 z-10 min-w-[18px] h-[18px] flex items-center justify-center text-[9px] font-black px-1 rounded-full border-2 border-white shadow-md whitespace-nowrap transition-all ${
-                      isOwner
-                        ? 'bg-rose-600 text-white'
-                        : isAdmin
-                        ? 'bg-orange-500 text-white'
-                        : 'bg-emerald-500 text-white'
-                    }`} title={isOwner ? 'Chủ sở hữu (Owner)' : isAdmin ? 'Quản trị viên (Admin)' : 'Giáo viên'}>
-                      {isOwner ? 'OW' : isAdmin ? 'AD' : 'GV'}
+                  {currentUser && (
+                    <span
+                      className={`absolute -top-2 -right-1.5 z-10 min-w-[18px] h-[18px] flex items-center justify-center text-[9px] font-black px-1 rounded-full border-2 border-white shadow-md whitespace-nowrap transition-all ${currentRoleInfo.avatarBadgeClasses}`}
+                      title={`Vai trò: ${currentRoleInfo.label}`}
+                    >
+                      {currentRoleInfo.shortBadge}
                     </span>
                   )}
                   <img
@@ -1502,6 +1566,7 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
                       {(accountsList.length > 0 ? accountsList : [currentUser]).map((acc, idx) => {
                         const isCurrent = idx === activeAccountIdx;
                         const targetUrl = idx === 0 ? window.location.pathname : `${window.location.pathname}?u=${idx}`;
+                        const accRoleInfo = getUserRoleInfo(acc);
 
                         return (
                           <div 
@@ -1512,7 +1577,7 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
                                 : 'bg-white border-slate-100 hover:bg-slate-50'
                             }`}
                           >
-                            <div className="flex items-center gap-2 min-w-0">
+                            <div className="flex items-center gap-2 min-w-0 flex-1">
                               <img
                                 src={getUserAvatarUrl(acc.photoURL, acc.displayName || acc.fullname || acc.lcid || acc.ndid)}
                                 alt="avatar"
@@ -1521,13 +1586,20 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
                                   (e.target as HTMLImageElement).src = getUserAvatarUrl('', acc.displayName || acc.fullname || acc.lcid || acc.ndid); 
                                 }}
                               />
-                              <div className="min-w-0">
-                                <div className="text-xs font-bold text-slate-800 truncate">
-                                  {acc.displayName || acc.fullname || 'Thành viên LC Edu'}
+                              <div className="min-w-0 flex-1">
+                                <div className="text-xs font-bold text-slate-800 truncate flex items-center gap-1.5">
+                                  <span className="truncate">{acc.displayName || acc.fullname || 'Thành viên LC Edu'}</span>
+                                  <span
+                                    className={`shrink-0 inline-flex items-center px-1.5 py-0.2 rounded-md text-[9px] font-black border uppercase tracking-wider ${accRoleInfo.badgeClasses}`}
+                                    title={`Vai trò: ${accRoleInfo.label}`}
+                                  >
+                                    {accRoleInfo.label}
+                                  </span>
                                 </div>
                                 {/* RAW STRING LCID */}
-                                <div className="text-[10px] text-slate-500 font-mono truncate">
-                                  {acc.lcid || acc.ndid || '—'}
+                                <div className="text-[10px] text-slate-500 font-mono truncate flex items-center gap-1">
+                                  <span>{acc.lcid || acc.ndid || '—'}</span>
+                                  {acc.grade && <span className="text-slate-400">· {acc.grade}</span>}
                                 </div>
                               </div>
                             </div>
@@ -1725,6 +1797,38 @@ export default function Navbar({ currentPath: propPath }: { currentPath?: string
               ref={mobileMenuRef}
               className="md:hidden absolute right-2 sm:right-4 top-[56px] w-[320px] max-w-[calc(100vw-1rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-[100010] animate-in fade-in zoom-in-95 duration-150 p-3 max-h-[82vh] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden flex flex-col gap-1.5"
             >
+            {currentUser && (
+              <div className="flex items-center gap-2.5 p-2.5 mb-2 bg-slate-50/90 rounded-2xl border border-slate-200/80">
+                <div className="relative shrink-0">
+                  <img
+                    src={getUserAvatarUrl(currentUser.photoURL, currentUser.displayName || currentUser.lcid || currentUser.ndid)}
+                    alt="Avatar"
+                    className="w-9 h-9 rounded-full object-cover border border-slate-200 shadow-2xs"
+                  />
+                  <span
+                    className={`absolute -top-1.5 -right-1 z-10 min-w-[16px] h-[16px] flex items-center justify-center text-[8px] font-black px-1 rounded-full border border-white shadow-xs ${currentRoleInfo.avatarBadgeClasses}`}
+                    title={currentRoleInfo.label}
+                  >
+                    {currentRoleInfo.shortBadge}
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-bold text-slate-900 truncate">
+                      {currentUser.displayName || currentUser.fullname || 'Thành viên'}
+                    </span>
+                    <span
+                      className={`inline-flex items-center px-1.5 py-0.2 rounded-md text-[9px] font-black border uppercase ${currentRoleInfo.badgeClasses}`}
+                    >
+                      {currentRoleInfo.label}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-slate-500 font-mono truncate">
+                    {currentUser.lcid || currentUser.ndid || '—'}
+                  </div>
+                </div>
+              </div>
+            )}
             <div className="px-3.5 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400">Khám phá & học tập</div>
             {navLinks.map((link) => {
               const isHomeActive = link.tab === 'home' && (cleanCurrentPath === '/' || cleanCurrentPath === '/index.html');

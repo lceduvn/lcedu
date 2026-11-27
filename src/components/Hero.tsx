@@ -20,11 +20,19 @@ export default function Hero() {
           </h1>
 
           <div className="flex flex-wrap gap-4">
-            <button className="flex items-center gap-2 bg-white/80 hover:bg-white px-5 py-2.5 rounded-full text-sm font-medium text-rose-500 border border-rose-100 shadow-sm transition-all group">
+            <button
+              data-track="hero_heartspace_btn"
+              data-track-category="hero_features"
+              className="flex items-center gap-2 bg-white/80 hover:bg-white px-5 py-2.5 rounded-full text-sm font-medium text-rose-500 border border-rose-100 shadow-sm transition-all group"
+            >
               <Heart size={16} className="fill-rose-500 group-hover:scale-110 transition-transform" />
               HeartSpace by DNA AI
             </button>
-            <button className="flex items-center gap-2 bg-white/80 hover:bg-white px-5 py-2.5 rounded-full text-sm font-medium text-emerald-600 border border-emerald-100 shadow-sm transition-all group">
+            <button
+              data-track="hero_python_online_btn"
+              data-track-category="hero_features"
+              className="flex items-center gap-2 bg-white/80 hover:bg-white px-5 py-2.5 rounded-full text-sm font-medium text-emerald-600 border border-emerald-100 shadow-sm transition-all group"
+            >
               <Code size={16} className="group-hover:rotate-12 transition-transform" />
               Python Online
             </button>

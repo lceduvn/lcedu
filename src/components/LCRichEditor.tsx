@@ -22,6 +22,8 @@ import { Highlight } from '@tiptap/extension-highlight';
 import { Placeholder } from '@tiptap/extension-placeholder';
 import { Mathematics } from '@tiptap/extension-mathematics';
 import { Link } from '@tiptap/extension-link';
+import { Image } from '@tiptap/extension-image';
+import { Extension, Mark, InputRule, mergeAttributes } from '@tiptap/core';
 import 'katex/dist/katex.min.css';
 import {
   Bold,
@@ -31,6 +33,7 @@ import {
   Code,
   Link as LinkIcon,
   AtSign,
+  Hash,
   Image as ImageIcon,
   Paperclip,
   Loader2,
@@ -46,6 +49,99 @@ import {
 } from 'lucide-react';
 import { fetchTagUserSuggestions } from '../status/services/statusService';
 import { uploadImageToImgBB, uploadFileToImgBB } from '../services/storageService';
+
+// ── Danh sách hashtag gợi ý phổ biến ──
+const DEFAULT_HASHTAGS = [
+  'lcedu', 'toanhoc', 'vatly', 'hoahoc', 'sinhoc',
+  'tienganh', 'nguvan', 'lichsu', 'dialy', 'tinhoc',
+  'onthi', 'hoidap', 'chiase', 'tintuc', 'tailieu'
+];
+
+// ── TipTap Extension: Tự động chuyển đổi $formula$ và $$formula$$ thành KaTeX trực tiếp trong ô gõ ──
+const MathAutoConvert = Extension.create({
+  name: 'mathAutoConvert',
+  addInputRules() {
+    return [
+      // Khối $$formula$$ hoặc inline $$formula$$
+      new InputRule({
+        find: /(?:^|[^\$])\$\$([^$\n]+?)\$\$$/,
+        handler: ({ state, range, match }) => {
+          const latex = match[1]?.trim();
+          if (!latex) return;
+          const { tr } = state;
+          const start = range.from + (match[0].startsWith('$$') ? 0 : 1);
+          const nodeType = state.schema.nodes.inlineMath || state.schema.nodes.blockMath;
+          if (nodeType) {
+            tr.replaceWith(start, range.to, nodeType.create({ latex }));
+          }
+        },
+      }),
+      // Cú pháp inline chuẩn $formula$
+      new InputRule({
+        find: /(?:^|[^\$])\$([^$\n]+?)\$$/,
+        handler: ({ state, range, match }) => {
+          const latex = match[1]?.trim();
+          if (!latex) return;
+          const { tr } = state;
+          const start = range.from + (match[0].startsWith('$') ? 0 : 1);
+          const nodeType = state.schema.nodes.inlineMath;
+          if (nodeType) {
+            tr.replaceWith(start, range.to, nodeType.create({ latex }));
+          }
+        },
+      }),
+    ];
+  },
+});
+
+// ── TipTap Mark: Định dạng thẻ #<thẻ> ngay khi gõ ──
+const HashtagMark = Mark.create({
+  name: 'hashtag',
+  inclusive: false,
+  addAttributes() {
+    return {
+      'data-hashtag': {
+        default: null,
+        parseHTML: (el) => el.getAttribute('data-hashtag') || el.textContent?.replace(/^#/, '') || null,
+        renderHTML: (attrs) => {
+          if (!attrs['data-hashtag']) return {};
+          return { 'data-hashtag': attrs['data-hashtag'] };
+        },
+      },
+    };
+  },
+  parseHTML() {
+    return [
+      { tag: 'span[data-hashtag]' },
+      { tag: 'span.lc-hashtag' },
+    ];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return [
+      'span',
+      mergeAttributes(HTMLAttributes, {
+        class: 'lc-hashtag inline-flex items-center gap-0.5 font-bold text-indigo-600 bg-indigo-50/90 px-1.5 py-0.5 rounded-md border border-indigo-200/80 cursor-pointer select-all',
+      }),
+      0,
+    ];
+  },
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /(?:^|\s)(#[\p{L}\p{N}_]+)\s$/u,
+        handler: ({ state, range, match }) => {
+          const fullMatch = match[0];
+          const tag = match[1];
+          if (!tag) return;
+          const { tr } = state;
+          const start = range.to - fullMatch.length + (fullMatch.startsWith(' ') ? 1 : 0);
+          const end = range.to - 1;
+          tr.addMark(start, end, this.type.create({ 'data-hashtag': tag.replace(/^#/, '') }));
+        },
+      }),
+    ];
+  },
+});
 
 // ── Bảng ký tự toán học nhanh ──
 const MATH_SYMBOLS = [
@@ -112,6 +208,7 @@ export interface LCRichEditorProps {
   containerClassName?: string;
   showToolbar?: boolean;
   enableMention?: boolean;
+  enableHashtag?: boolean;
   enableImageUpload?: boolean;
   enableFileUpload?: boolean;
   maxFileSizeMB?: number;
@@ -135,6 +232,7 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
   containerClassName = '',
   showToolbar = true,
   enableMention = true,
+  enableHashtag = true,
   enableImageUpload = true,
   enableFileUpload = true,
   maxFileSizeMB = 25,
@@ -160,6 +258,10 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
   const [mentionSuggestions, setMentionSuggestions] = useState<TagSuggestion[]>([]);
   const [showMentionMenu, setShowMentionMenu] = useState(false);
 
+  // #hashtag
+  const [hashtagSuggestions, setHashtagSuggestions] = useState<string[]>(DEFAULT_HASHTAGS);
+  const [showHashtagMenu, setShowHashtagMenu] = useState(false);
+
   const containerRef = useRef<HTMLDivElement>(null);
   const isDark = variant === 'dark';
 
@@ -179,6 +281,8 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
       Mathematics.configure({
         katexOptions: { throwOnError: false },
       }),
+      MathAutoConvert,
+      HashtagMark,
       Link.configure({
         openOnClick: true,
         autolink: true,
@@ -187,6 +291,13 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
           class: 'text-blue-600 hover:text-blue-700 underline font-semibold cursor-pointer',
           target: '_blank',
           rel: 'noopener noreferrer',
+        },
+      }),
+      Image.configure({
+        inline: false,
+        allowBase64: true,
+        HTMLAttributes: {
+          class: 'max-w-full rounded-xl my-2 shadow-sm',
         },
       }),
     ],
@@ -201,6 +312,8 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
     onUpdate: ({ editor: ed }) => {
       const html = ed.getHTML();
       onChange(html);
+      handleMentionTrigger();
+      handleHashtagTrigger();
     },
     onFocus: () => setFocused(true),
     onBlur: () => {
@@ -213,6 +326,7 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
           setColorPickerOpen(false);
           setHighlightPickerOpen(false);
           setShowMentionMenu(false);
+          setShowHashtagMenu(false);
         }
       }, 150);
     },
@@ -297,7 +411,11 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
   // ── Math symbol insert ──
   const handleInsertMath = (tex: string) => {
     if (!editor) return;
-    editor.chain().focus().insertContent(`$${tex}$`).run();
+    try {
+      (editor.chain().focus() as any).insertInlineMath({ latex: tex }).run();
+    } catch {
+      editor.chain().focus().insertContent(`$${tex}$`).run();
+    }
   };
 
   // ── @mention ──
@@ -332,6 +450,42 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
     editor.chain().focus().insertContent(`@${lcid} `).run();
     setShowMentionMenu(false);
     setMentionSuggestions([]);
+  };
+
+  // ── #hashtag ──
+  const handleHashtagTrigger = useCallback(() => {
+    if (!enableHashtag || !editor) return;
+    const text = editor.getText();
+    const hashMatch = text.match(/#([\p{L}\p{N}_]*)$/u);
+    if (hashMatch) {
+      const q = hashMatch[1].toLowerCase();
+      const filtered = q
+        ? DEFAULT_HASHTAGS.filter(t => t.toLowerCase().includes(q))
+        : DEFAULT_HASHTAGS;
+      setHashtagSuggestions(filtered.slice(0, 8));
+      setShowHashtagMenu(filtered.length > 0);
+    } else {
+      setShowHashtagMenu(false);
+    }
+  }, [enableHashtag, editor]);
+
+  const handleSelectHashtag = (tag: string) => {
+    if (!editor) return;
+    const text = editor.getText();
+    const hashMatch = text.match(/#([\p{L}\p{N}_]*)$/u);
+    if (hashMatch) {
+      const deleteCount = hashMatch[0].length;
+      for (let i = 0; i < deleteCount; i++) {
+        editor.commands.deleteRange({
+          from: editor.state.selection.from - deleteCount,
+          to: editor.state.selection.from,
+        });
+      }
+    }
+    editor.chain().focus()
+      .insertContent(`<span data-hashtag="${tag}" class="lc-hashtag inline-flex items-center gap-0.5 font-bold text-indigo-600 bg-indigo-50/90 px-1.5 py-0.5 rounded-md border border-indigo-200/80 cursor-pointer select-all">#${tag}</span> `)
+      .run();
+    setShowHashtagMenu(false);
   };
 
   // ── Toolbar button style ──
@@ -540,6 +694,14 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
             </button>
           )}
 
+                    {/* #hashtag */}
+          {enableHashtag && (
+            <button type="button" title="Gắn thẻ #hashtag" className={tbBtn()}
+              onMouseDown={e => { e.preventDefault(); editor.chain().focus().insertContent('#').run(); }}>
+              <Hash size={13} />
+            </button>
+          )}
+
           {/* @mention */}
           {enableMention && (
             <button type="button" title="Tag người dùng @lcid" className={tbBtn()}
@@ -607,6 +769,33 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
             ))}
           </div>
         )}
+
+        {/* #hashtag dropdown */}
+        {showHashtagMenu && hashtagSuggestions.length > 0 && (
+          <div className="absolute z-50 left-2 bottom-full mb-1 w-64 bg-white rounded-2xl shadow-lg border border-slate-200/80 overflow-hidden">
+            <div className="px-3 py-1.5 text-[10px] font-black text-indigo-500 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
+              <span>Gợi ý thẻ</span>
+              <span className="text-[9px] text-slate-400 font-normal">#hashtag</span>
+            </div>
+            <div className="max-h-48 overflow-y-auto divide-y divide-slate-50">
+              {hashtagSuggestions.map(tag => (
+                <button
+                  key={tag}
+                  type="button"
+                  onMouseDown={e => { e.preventDefault(); handleSelectHashtag(tag); }}
+                  className="w-full flex items-center gap-2 px-3 py-2 hover:bg-indigo-50/80 text-left transition-colors cursor-pointer"
+                >
+                  <div className="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold shrink-0">
+                    #
+                  </div>
+                  <span className="text-xs font-bold text-slate-700 hover:text-indigo-600">
+                    #{tag}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ── Editor global styles ── */}
@@ -647,8 +836,33 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
           margin: 0.5em 0;
         }
         .lc-editor-body .Tiptap-mathematics-editor,
-        .lc-editor-body .Tiptap-mathematics-render {
-          display: inline;
+        .lc-editor-body .Tiptap-mathematics-render,
+        .lc-editor-body .tiptap-mathematics-editor,
+        .lc-editor-body .tiptap-mathematics-render {
+          display: inline-flex;
+          align-items: center;
+          padding: 0 4px;
+          margin: 0 2px;
+          border-radius: 4px;
+          background: rgba(59, 130, 246, 0.08);
+          border: 1px solid rgba(59, 130, 246, 0.2);
+          vertical-align: middle;
+        }
+        .lc-editor-body .tiptap-mathematics-render--editable {
+          cursor: pointer;
+        }
+        .lc-editor-body .tiptap-mathematics-render:hover {
+          background: rgba(59, 130, 246, 0.15);
+        }
+        .lc-editor-body .inline-math-error,
+        .lc-editor-body .block-math-error {
+          color: #ef4444;
+          background: rgba(239, 68, 68, 0.1);
+          border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+        .lc-editor-body .lc-hashtag {
+          word-break: keep-all;
+          white-space: nowrap;
         }
         .lc-editor-body .ProseMirror-focused {
           outline: none;

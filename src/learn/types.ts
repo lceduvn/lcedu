@@ -54,6 +54,7 @@ export interface LearnLesson {
   description: string;
   subject: string; // Toán, Vật lý, Hóa học, Sinh học, Ngữ văn, Lịch sử, Địa lí, Tin học, Tiếng Anh...
   grade: string;   // 10, 11, 12, ĐH, Tự do
+  schoolYear?: string; // Niên khóa (ví dụ: 2024 - 2025, có thể để trống hoặc điền)
   authorCodeId: string;
   authorName: string;
   authorLcid: string;

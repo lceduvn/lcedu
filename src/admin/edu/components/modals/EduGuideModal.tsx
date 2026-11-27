@@ -475,9 +475,11 @@ export const EduGuideModal: React.FC<EduGuideModalProps> = ({
                 </div>
 
                 <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-1.5">
-                  <h5 className="font-extrabold text-slate-900">2. Quy định thẩm định bắt buộc:</h5>
+                  <h5 className="font-extrabold text-slate-900">2. Quy định thẩm định &amp; Trừng phạt lỗi kiến thức:</h5>
                   <p className="text-slate-600">
-                    Mọi đề thi đều phải được thẩm định qua Hội đồng Thẩm định AI và đạt từ <b>80/100 điểm</b> trở lên mới đủ điều kiện xuất bản lên đám mây. Đề chưa thẩm định hoặc dưới 80 điểm sẽ tự động mở hộp thoại thẩm định.
+                    Mọi đề thi đều phải được thẩm định qua Hội đồng Thẩm định AI và đạt từ <b>80/100 điểm</b> trở lên mới đủ điều kiện xuất bản lên đám mây.
+                    <br />
+                    <b>Quy tắc trừng phạt nặng lỗi kiến thức:</b> Cơ cấu điểm gồm <b>70 điểm</b> về tính đúng đắn khoa học &amp; đáp án, chỉ <b>30 điểm</b> dành cho trình bày, chính tả và ký tự. Nếu câu hỏi sai kiến thức, khóa sai đáp án hoặc thiếu dữ kiện, hệ thống sẽ <b>trừng phạt rất nặng (trừ 40–60 điểm)</b> khiến đề tụt dưới 80 điểm và không thể vượt qua thẩm định.
                   </p>
                 </div>
 

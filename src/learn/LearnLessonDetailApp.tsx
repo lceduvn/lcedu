@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import type { LearnLesson, LearnLessonComment } from './types';
-import { fetchLessonById, fetchLessonComments, addLessonComment } from './services/learnService';
+import { fetchLessonById, fetchLessonComments, addLessonComment, deleteLessonComment, updateLessonComment } from './services/learnService';
+import { RichMediaRenderer } from '../status/components/RichMediaRenderer';
+import { getUserAvatarUrl } from '../utils/avatarHelper';
 import { LearnBlockRenderer } from './components/LearnBlockRenderer';
 import { DocumentViewer } from './components/DocumentViewer';
 import { LCRichEditor } from '../components/LCRichEditor';
@@ -23,6 +25,10 @@ import {
   PlayCircle,
   ExternalLink,
   Award,
+  Trash2,
+  Edit2,
+  Check,
+  X as XIcon,
 } from 'lucide-react';
 
 interface LearnLessonDetailAppProps {
@@ -37,6 +43,8 @@ export const LearnLessonDetailApp: React.FC<LearnLessonDetailAppProps> = ({ less
   const [submittingComment, setSubmittingComment] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [viewTab, setViewTab] = useState<'blocks' | 'file'>('blocks');
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editingContent, setEditingContent] = useState<string>('');
 
   // Đọc thông tin người dùng từ localStorage / window.LCAccounts
   useEffect(() => {
@@ -106,6 +114,38 @@ export const LearnLessonDetailApp: React.FC<LearnLessonDetailAppProps> = ({ less
       console.error('Lỗi khi gửi bình luận:', err);
     } finally {
       setSubmittingComment(false);
+    }
+  };
+
+  const isOwner = currentUser?.adminLevel === 'owner' || currentUser?.role === 'owner';
+  const isAdmin = isOwner || currentUser?.role === 'admin' || currentUser?.adminLevel === 'admin' || currentUser?.codeId === '0000';
+
+  const handleDeleteComment = async (commentId: string) => {
+    if (!lesson) return;
+    if (!window.confirm('Bạn có chắc chắn muốn xóa bình luận này?')) return;
+    try {
+      await deleteLessonComment(lesson.id, commentId);
+      setComments((prev) => prev.filter((c) => c.id !== commentId));
+    } catch (err) {
+      console.error('Lỗi khi xóa bình luận:', err);
+    }
+  };
+
+  const handleStartEdit = (c: LearnLessonComment) => {
+    setEditingCommentId(c.id);
+    setEditingContent(c.content);
+  };
+
+  const handleSaveEdit = async (commentId: string) => {
+    if (!lesson || !editingContent.trim()) return;
+    try {
+      await updateLessonComment(lesson.id, commentId, editingContent.trim());
+      setComments((prev) =>
+        prev.map((c) => (c.id === commentId ? { ...c, content: editingContent.trim() } : c))
+      );
+      setEditingCommentId(null);
+    } catch (err) {
+      console.error('Lỗi khi cập nhật bình luận:', err);
     }
   };
 
@@ -226,6 +266,11 @@ export const LearnLessonDetailApp: React.FC<LearnLessonDetailAppProps> = ({ less
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
                   Khối {lesson.grade}
                 </span>
+                {lesson.schoolYear && (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200">
+                    Niên khóa: {lesson.schoolYear}
+                  </span>
+                )}
               </div>
 
               <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight leading-snug">
@@ -364,28 +409,109 @@ export const LearnLessonDetailApp: React.FC<LearnLessonDetailAppProps> = ({ less
                 Chưa có bình luận nào. Hãy là người đầu tiên đặt câu hỏi!
               </p>
             ) : (
-              comments.map((c) => (
-                <div key={c.id} className="p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-xl flex gap-3">
-                  <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs shrink-0">
-                    {c.authorName ? c.authorName.charAt(0).toUpperCase() : 'U'}
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-xs font-bold text-slate-800">{c.authorName}</span>
-                      <span className="text-[10px] text-slate-400">
-                        {new Date(c.createdAt).toLocaleTimeString('vi-VN', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}{' '}
-                        - {new Date(c.createdAt).toLocaleDateString('vi-VN')}
-                      </span>
+              comments.map((c) => {
+                const isAuthor = currentUser && (currentUser.codeId === c.authorCodeId || currentUser.lcid === c.authorLcid);
+                const canDelete = isAuthor || isAdmin || isOwner;
+                const canEdit = isAuthor;
+                const isEditing = editingCommentId === c.id;
+
+                return (
+                  <div key={c.id} className="p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-xl flex gap-3">
+                    <a
+                      href={`/status/${encodeURIComponent(c.authorLcid || '')}`}
+                      className="shrink-0 hover:opacity-85 transition-opacity"
+                      title="Xem trang cá nhân"
+                    >
+                      <img
+                        src={getUserAvatarUrl(c.authorPhotoURL, c.authorName || c.authorLcid)}
+                        alt={c.authorName || 'Avatar'}
+                        className="w-8 h-8 rounded-full object-cover border border-slate-200"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = getUserAvatarUrl('', c.authorName || c.authorLcid);
+                        }}
+                      />
+                    </a>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <a
+                            href={`/status/${encodeURIComponent(c.authorLcid || '')}`}
+                            className="text-xs font-bold text-slate-800 hover:text-blue-600 transition-colors truncate"
+                          >
+                            {c.authorName || 'Thành viên'}
+                          </a>
+                          {c.authorLcid && (
+                            <span className="text-[10px] text-slate-400 font-mono">
+                              {c.authorLcid}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] text-slate-400 shrink-0">
+                            {new Date(c.createdAt).toLocaleTimeString('vi-VN', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}{' '}
+                            - {new Date(c.createdAt).toLocaleDateString('vi-VN')}
+                          </span>
+                          {canEdit && !isEditing && (
+                            <button
+                              type="button"
+                              onClick={() => handleStartEdit(c)}
+                              className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                              title="Chỉnh sửa bình luận"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {canDelete && !isEditing && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteComment(c.id)}
+                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                              title="Xóa bình luận"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {isEditing ? (
+                        <div className="space-y-2 mt-2">
+                          <LCRichEditor
+                            value={editingContent}
+                            onChange={setEditingContent}
+                            placeholder="Nhập nội dung chỉnh sửa..."
+                            minRows={2}
+                            enableToolbar={true}
+                          />
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingCommentId(null)}
+                              className="px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-200/60 rounded-lg font-medium cursor-pointer"
+                            >
+                              Hủy
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSaveEdit(c.id)}
+                              className="px-3.5 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold cursor-pointer"
+                            >
+                              Lưu thay đổi
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                          <RichMediaRenderer content={c.content} />
+                        </div>
+                      )}
                     </div>
-                    <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
-                      {c.content}
-                    </p>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>

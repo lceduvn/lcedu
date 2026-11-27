@@ -24,6 +24,7 @@ import { PostCard } from './PostCard';
 import { FriendButton } from './FriendButton';
 import type { ChatPeer } from './ChatPanel';
 import { getUserAvatarUrl } from '../../utils/avatarHelper';
+import { triggerReAuthNotice, isFirebasePermissionError } from '../../utils/reauthHelper';
 
 interface UserProfilePageProps {
   profile: StatusUserProfile;
@@ -93,6 +94,12 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
       setEditMode(false);
       if (showToast) showToast('Đã cập nhật trang cá nhân', 'success');
     } catch (err: any) {
+      if (isFirebasePermissionError(err)) {
+        triggerReAuthNotice({
+          errorMessage: 'Không thể cập nhật hồ sơ cá nhân do phiên xác thực bị từ chối quyền (403 Forbidden). Vui lòng đăng xuất và đăng nhập lại.',
+          sourceContext: 'Status LC - Cập nhật hồ sơ cá nhân',
+        });
+      }
       if (showToast) showToast(err?.message || 'Không thể lưu', 'error');
     } finally {
       setSaving(false);

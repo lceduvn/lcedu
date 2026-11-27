@@ -27,8 +27,10 @@ export const HideExamModal: React.FC<HideExamModalProps> = ({
 
   useEffect(() => {
     if (quiz) {
-      if (quiz.isHidden) {
-        setHideMode(quiz.hideLevel === 'strict' || quiz.quizData?.hideLevel === 'strict' ? 'strict' : 'standard');
+      const isQuizHidden = Boolean(quiz.isHidden || quiz.quizData?.isHidden);
+      const isStrict = String(quiz.hideLevel || quiz.quizData?.hideLevel || '').toLowerCase().trim() === 'strict';
+      if (isQuizHidden) {
+        setHideMode(isStrict ? 'strict' : 'standard');
       } else {
         // Mặc định khi bấm ẩn đề: chọn Ẩn tiêu chuẩn, nhưng vẫn có ô Hủy ẩn (Công khai)
         setHideMode('standard');
@@ -231,9 +233,9 @@ export const HideExamModal: React.FC<HideExamModalProps> = ({
         {/* Footer */}
         <div className="p-4 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
           <div className="text-[11px] text-slate-500 font-medium hidden sm:block">
-            Hiện tại: {quiz.isHidden ? (
+            Hiện tại: {(quiz.isHidden || quiz.quizData?.isHidden) ? (
               <span className="font-bold text-amber-600">
-                Đang ẩn ({quiz.hideLevel === 'strict' ? 'Triệt để' : 'Tiêu chuẩn'})
+                Đang ẩn {((quiz.hideLevel || quiz.quizData?.hideLevel) === 'strict' ? '(Triệt để)' : '(Tiêu chuẩn)')}
               </span>
             ) : (
               <span className="font-bold text-emerald-600">Đang công khai</span>

@@ -400,7 +400,7 @@ self.addEventListener('message', (event) => {
         }
 
         // Clean body text (strip html and markdown markers)
-        let bodyText = payload.content || payload.info || '';
+        let bodyText = payload.message || payload.content || payload.info || '';
         bodyText = bodyText
             .replace(/<[^>]*>?/gm, '')
             .replace(/\*\*(.*?)\*\*/g, '$1')

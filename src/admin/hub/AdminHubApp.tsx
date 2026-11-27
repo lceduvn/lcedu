@@ -139,11 +139,12 @@ export default function AdminHubApp({ hideNavbar = false }: { hideNavbar?: boole
 
   const isOwner =
     profile?.adminLevel === 'owner' ||
-    (profile?.role === 'admin' && (profile?.codeId === '0000' || profile?.ndid === 'admin' || profile?.lcid === 'admin'));
+    profile?.role === 'owner';
   const isAdminOrOwner =
     isOwner ||
     profile?.role === 'admin' ||
-    profile?.adminLevel === 'admin';
+    profile?.adminLevel === 'admin' ||
+    profile?.codeId === '0000';
   const isTeacher = profile?.eduRole === 'teacher' || profile?.role === 'teacher';
 
   return (
@@ -190,38 +191,6 @@ export default function AdminHubApp({ hideNavbar = false }: { hideNavbar?: boole
                   Chọn phân hệ thích hợp với vai trò của bạn để bắt đầu làm việc.
                 </p>
               </div>
-
-              {/* User badge */}
-              {profile && (
-                <div className="self-start md:self-auto flex items-center gap-3 bg-white p-2.5 pr-4 rounded-2xl border border-slate-200/80 shadow-xs">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-black text-sm uppercase">
-                    {(profile.ndid || profile.displayName || 'A').charAt(0)}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-black text-slate-900">
-                        {profile.displayName || profile.ndid || 'Admin'}
-                      </span>
-                      {isOwner ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-rose-600 border border-rose-200 flex items-center gap-1">
-                          <Crown size={10} /> Chủ sở hữu
-                        </span>
-                      ) : isAdminOrOwner ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-300 flex items-center gap-1">
-                          <Shield size={10} /> Quản trị viên
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
-                          <GraduationCap size={10} /> Giáo viên
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[11px] font-mono text-slate-400">
-                      NDID: {profile.ndid || 'Chưa thiết lập'}
-                    </span>
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* Navigation Cards Grid */}

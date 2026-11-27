@@ -213,6 +213,19 @@ function renderMarkdown(rawText: string): string {
   // Numbered lists (1. Item)
   safe = safe.replace(/^(\d+)\. (.*$)/gim, '<div class="flex items-start gap-1.5 ml-1 my-0.5"><span class="text-blue-600 font-mono font-bold text-[11px] select-none">$1.</span><span>$2</span></div>');
 
+  // Dọn dẹp URL thừa bị chèn phía sau liên kết có tên: [Tên](URL) (URL) hoặc [Tên](URL) URL -> [Tên](URL)
+  safe = safe.replace(
+    /\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)\s*(?:\(\s*(https?:\/\/[^\s)]+|\/[^\s)]*)\s*\)|((?:https?:\/\/|\/)[^\s<>"'()]+))/gi,
+    (match, title, url1, url2, url3) => {
+      const trailingUrl = (url2 || url3 || '').trim().replace(/\/+$/, '');
+      const mainUrl = (url1 || '').trim().replace(/\/+$/, '');
+      if (trailingUrl && (trailingUrl === mainUrl || trailingUrl.endsWith(mainUrl) || mainUrl.endsWith(trailingUrl))) {
+        return `[${title}](${url1})`;
+      }
+      return match;
+    }
+  );
+
   // Links: [text](url)
   safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-blue-700 underline font-semibold inline-flex items-center gap-0.5">$1</a>');
 

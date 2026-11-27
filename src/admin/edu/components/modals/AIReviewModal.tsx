@@ -68,7 +68,7 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
   const [hasApiKey, setHasApiKey] = useState(true);
 
   // Kiểm tra sự tồn tại của API Key
-  useEffect(() => {
+  const checkApiKeyStatus = () => {
     try {
       const rawUser = localStorage.getItem('nd_user');
       let key = '';
@@ -83,6 +83,19 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
     } catch (_) {
       setHasApiKey(false);
     }
+  };
+
+  useEffect(() => {
+    checkApiKeyStatus();
+
+    // Lắng nghe thay đổi storage từ tab/modal khác
+    const handleStorageChange = () => {
+      checkApiKeyStatus();
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -169,25 +182,55 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
 
   // Áp dụng sửa 1 câu bằng bản sửa của AI
   const handleApplySingleFix = (critique: ExamAuditCritique) => {
-    if (!critique.fixedQuestion || !onApplyFix) return;
+    if (!onApplyFix) return;
     const qIdx = critique.questionIndex;
-    onApplyFix(qIdx, critique.fixedQuestion);
+    const currentQ = questions[qIdx];
+    if (!currentQ) return;
+
+    let targetFixedQ: Question | null = critique.fixedQuestion || null;
+
+    // Nếu AI không trả về fixedQuestion đầy đủ nhưng có gợi ý text hoặc câu hỏi cần sửa
+    if (!targetFixedQ) {
+      if (critique.suggestedCorrection) {
+        targetFixedQ = {
+          ...currentQ,
+          explanation: currentQ.explanation
+            ? `${currentQ.explanation}\n\n[Gợi ý sửa từ Hội đồng AI]: ${critique.suggestedCorrection}`
+            : `[Gợi ý sửa từ Hội đồng AI]: ${critique.suggestedCorrection}`,
+        };
+      }
+    }
+
+    if (!targetFixedQ) return;
+
+    onApplyFix(qIdx, targetFixedQ);
     setAppliedIndices((prev) => new Set([...prev, qIdx]));
     setModifiedIndices((prev) => new Set([...prev, qIdx]));
     onToast(`Đã áp dụng bản sửa AI cho câu ${qIdx + 1}. Bạn có thể bấm "Thẩm định lại câu đã sửa" để nâng điểm.`);
   };
 
-  // Áp dụng tất cả gợi ý sửa đổi
-  const availableFixes = (auditReport?.critiques || []).filter(
-    (c) => c.fixedQuestion && !appliedIndices.has(c.questionIndex)
-  );
+  // Các câu có đề xuất sửa từ AI (hoặc có fixedQuestion, hoặc có suggestedCorrection)
+  const availableFixes = (auditReport?.critiques || []).filter((c) => {
+    if (appliedIndices.has(c.questionIndex)) return false;
+    return Boolean(c.fixedQuestion || (c.suggestedCorrection && c.suggestedCorrection.trim().length > 0));
+  });
 
   const handleApplyAll = () => {
     if (availableFixes.length === 0 || !onApplyAllFixes) return;
-    const batch = availableFixes.map((c) => ({
-      index: c.questionIndex,
-      fixedQuestion: c.fixedQuestion!,
-    }));
+    const batch = availableFixes.map((c) => {
+      const qIdx = c.questionIndex;
+      const currentQ = questions[qIdx];
+      let fixedQ: Question = c.fixedQuestion || {
+        ...currentQ,
+        explanation: currentQ?.explanation
+          ? `${currentQ.explanation}\n\n[Gợi ý sửa từ Hội đồng AI]: ${c.suggestedCorrection}`
+          : `[Gợi ý sửa từ Hội đồng AI]: ${c.suggestedCorrection || ''}`,
+      };
+      return {
+        index: qIdx,
+        fixedQuestion: fixedQ,
+      };
+    });
     onApplyAllFixes(batch);
     setAppliedIndices((prev) => {
       const next = new Set(prev);
@@ -199,7 +242,7 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
       availableFixes.forEach((c) => next.add(c.questionIndex));
       return next;
     });
-    onToast(`Đã áp dụng tất cả ${batch.length} câu hỏi gợi ý. Hãy bấm "Thẩm định lại câu đã sửa" để chấm lại.`);
+    onToast(`Đã áp dụng tất cả ${batch.length} câu hỏi gợi ý sửa đổi. Hãy bấm "Thẩm định lại câu đã sửa" để chấm lại.`);
   };
 
   // Mở trình sửa tay cho câu hỏi
@@ -271,7 +314,7 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 font-medium">
-                Chấm điểm độc lập từng câu • Phát hiện lỗi chính tả, KaTeX &amp; đáp án • Yêu cầu $\ge 80/100$ điểm
+                Cơ cấu 70đ kiến thức &amp; đáp án • 30đ trình bày, KaTeX &amp; chính tả • Trừng phạt nặng lỗi sai kiến thức
               </p>
             </div>
           </div>
@@ -304,7 +347,12 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
             {onOpenKeyModal && (
               <button
                 type="button"
-                onClick={onOpenKeyModal}
+                onClick={() => {
+                  onOpenKeyModal();
+                  // Kiểm tra lại key sau khi modal đóng
+                  setTimeout(checkApiKeyStatus, 1000);
+                  setTimeout(checkApiKeyStatus, 2500);
+                }}
                 className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-[11px] shrink-0 transition"
               >
                 Nhập Key
@@ -383,6 +431,20 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
                 >
                   {isAuditing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                   <span>Thẩm định lại câu đã sửa ({modifiedIndices.size} câu)</span>
+                </button>
+              )}
+
+              {/* Nút Áp dụng tất cả trên thanh công cụ chính nếu có câu đề xuất sửa */}
+              {availableFixes.length > 0 && onApplyAllFixes && (
+                <button
+                  type="button"
+                  disabled={isAuditing}
+                  onClick={handleApplyAll}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer disabled:opacity-50 animate-in fade-in"
+                  title="Tự động áp dụng tất cả các câu hỏi có gợi ý sửa đổi từ AI"
+                >
+                  <Wand2 className="w-3.5 h-3.5" />
+                  <span>Áp dụng tất cả đề xuất sửa ({availableFixes.length} câu)</span>
                 </button>
               )}
             </div>
@@ -516,7 +578,7 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
 
                             {/* Nút thao tác câu hỏi: Áp dụng AI fix hoặc Sửa tay */}
                             <div className="flex items-center gap-1.5 shrink-0">
-                              {item.fixedQuestion && (
+                              {(item.fixedQuestion || (item.suggestedCorrection && item.suggestedCorrection.trim())) && (
                                 <button
                                   type="button"
                                   disabled={isApplied}

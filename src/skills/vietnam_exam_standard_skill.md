@@ -69,22 +69,47 @@ Tài liệu này xác lập quy chuẩn toàn diện cho việc biên soạn, ph
 
 ## 5. BỘ TIÊU CHÍ THẨM ĐỊNH & THANG ĐIỂM ĐÁNH GIÁ (100 ĐIỂM)
 
-Hội đồng thẩm định AI và Admin thực hiện đánh giá độc lập từng câu hỏi theo thang điểm 100 với các tiêu chí khắt khe:
+Hội đồng thẩm định AI và Admin thực hiện đánh giá độc lập từng câu hỏi theo thang điểm 100 với nguyên tắc: **KIẾN THỨC VÀ ĐÁP ÁN LÀ LINH HỒN CỦA ĐỀ THI - TRỪ PHẠT NẶNG LỖI SAI KIẾN THỨC**.
 
-| Tiêu chí | Trọng số | Các lỗi vi phạm bị trừ điểm |
-| :--- | :---: | :--- |
-| **Tính chính xác Khoa học & Đáp án** | 35đ | • Sai bản chất khoa học (-20đ)<br>• Đề bài mâu thuẫn, thiếu dữ kiện (-15đ)<br>• Không có đáp án đúng hoặc có nhiều hơn 1 đáp án đúng ở Phần I (-15đ)<br>• Phiếu đáp án không khớp với nội dung file PDF (-20đ) |
-| **Phân hóa Nhận thức & Sư phạm** | 25đ | • Đánh đố vô lý, câu hỏi phi sư phạm (-10đ)<br>• Phương án nhiễu vô nghĩa, nhìn vào biết ngay (-5đ)<br>• Lệch chuẩn ma trận nhận thức khối lớp (-5đ) |
-| **Trình bày KaTeX & Ký tự** | 20đ | • Lỗi thiếu dấu `$` làm vỡ công thức (-5đ/lỗi)<br>• Sai lệnh LaTeX hiển thị code thô (-3đ/lỗi)<br>• Thiếu dấu phân cách thập phân chuẩn (-2đ/lỗi) |
-| **Ngôn ngữ & Chính tả Tiếng Việt** | 10đ | • Lỗi chính tả tiếng Việt (-2đ đến -5đ/lỗi)<br>• Câu văn què cụt, thiếu chủ ngữ vị ngữ (-3đ/lỗi) |
-| **Độ hoàn thiện Lời giải thích** | 10đ | • Không có lời giải hoặc giải thích cụt lủn (-5đ)<br>• Phần II thiếu giải thích chi tiết cho từng ý a, b, c, d (-5đ) |
+### 5.1. Cơ cấu Phân bổ Điểm số (Thang 100 điểm)
+- **70 ĐIỂM: CHẤT LƯỢNG NỘI DUNG, TÍNH ĐÚNG ĐẮN KHOA HỌC & ĐÁP ÁN (NGUYÊN TẮC CỐT LÕI)**:
+  - Tính chính xác khoa học, không có bất kỳ sai sót nào về bản chất lý thuyết, định luật, công thức, số liệu.
+  - Tính duy nhất và chính xác tuyệt đối của đáp án (Phần I đúng duy nhất 1 đáp án; Phần II đúng/sai rõ ràng cho 4 lệnh hỏi; Phần III đúng số học).
+  - Đề bài mạch lạc, đủ dữ kiện để giải, không đánh đố vô lý, không mâu thuẫn nội tại.
+  - Lời giải thích khoa học, logic từng bước.
+- **30 ĐIỂM: HÌNH THỨC TRÌNH BÀY, CHÍNH TẢ, CÔNG THỨC KÝ TỰ & CÁC LỖI NHẸ KHÁC**:
+  - **15 điểm**: Trình bày công thức Toán, Lý, Hóa (KaTeX / LaTeX), không vỡ ký tự, kẹp đúng cặp dấu `$`, hiển thị chuẩn đẹp.
+  - **10 điểm**: Ngôn ngữ, chính tả tiếng Việt sư phạm, câu văn đầy đủ chủ vị, không viết tắt cẩu thả.
+  - **5 điểm**: Bố cục, phân loại ma trận nhận thức và các lỗi hiển thị nhẹ khác.
 
-### Xếp loại Thẩm định:
-- **Từ 80 đến 100 điểm: ĐẠT CHUẨN XUẤT BẢN**.
-  - Đủ điều kiện để gửi Admin duyệt đưa lên trang Khảo thí công khai (`/exam`) cho học sinh tìm đề làm.
-- **Dưới 80 điểm: CHƯA ĐẠT CHUẨN**.
-  - Hệ thống từ chối cho phép đưa lên trang tìm đề công khai.
-  - Giáo viên phải xem danh sách các câu hỏi bị trừ điểm, bấm sửa theo gợi ý của AI, và thực hiện **Thẩm định lại các câu đã sửa** cho đến khi đạt từ 80 điểm trở lên.
+---
+
+### 5.2. QUY TẮC TRỪNG PHẠT NẶNG LỖI SAI KIẾN THỨC (DISQUALIFICATION & PENALTY RULES)
+
+> [!CAUTION]
+> **NGUYÊN TẮC TRẢM ĐIỂM (KIẾN THỨC LÀ BẮT BUỘC)**:
+> Một đề thi dù hình thức trình bày đẹp đến đâu nhưng nếu sai kiến thức khoa học hoặc sai đáp án thì hoàn toàn vô giá trị trong giáo dục. Khi phát hiện lỗi kiến thức hoặc sai lệch đáp án, AI Thẩm định và Hội đồng **BẮT BUỘC PHẢI TRỪ PHẠT NẶNG**, lập tức đánh tụt điểm xuống dưới ngưỡng 80 điểm (thậm chí từ chối thẩm định ngay lập tức) để đề thi **KHÔNG THỂ VƯỢT QUA THẨM ĐỊNH** cho đến khi giáo viên sửa chữa triệt để.
+
+#### Bảng Quy Tắc Trừng Phạt Trọng Yếu:
+| Nhóm lỗi | Mức độ vi phạm | Hình phạt trừ điểm | Hậu quả thẩm định |
+| :--- | :--- | :---: | :--- |
+| **Sai bản chất kiến thức khoa học** | Định nghĩa sai, công thức sai, bản chất vật lý/hóa học/toán học sai lệch, bài toán dẫn đến vô nghiệm mà đề coi là có nghiệm | **-40đ đến -60đ / lỗi** | **LẬP TỨC KHÔNG ĐẠT** (Điểm rơi xuống dưới 60đ) |
+| **Sai lệch đáp án trắc nghiệm** | • Khóa đáp án sai (chọn nhầm phương án)<br>• Phần I có 2 đáp án cùng đúng hoặc không có phương án nào đúng<br>• Phần II xác định sai tính Đúng/Sai của các mệnh đề a, b, c, d<br>• Phần III tính sai kết quả số | **-35đ đến -50đ / lỗi** | **LẬP TỨC KHÔNG ĐẠT** (Không thể vượt qua mốc 80đ) |
+| **Đề bài mâu thuẫn hoặc thiếu dữ kiện** | Dữ liệu xung đột nhau, thiếu giả thiết then chốt không thể giải được | **-30đ đến -45đ / lỗi** | **KHÔNG ĐẠT THẨM ĐỊNH** |
+| **Không khớp đề PDF & Phiếu đáp án** | Phiếu trả lời lệch câu, sai đáp án so với nội dung trong file PDF gốc | **-40đ đến -60đ / lỗi** | **KHÔNG ĐẠT THẨM ĐỊNH** |
+| **Không có lời giải hoặc giải bừa** | Thiếu lời giải sư phạm, viết cho có lệ, giải sai các bước trung gian | **-20đ đến -30đ / lỗi** | Kéo tụt điểm toàn bài |
+| **Lỗi trình bày, chính tả, KaTeX nhẹ** | Thiếu dấu `$`, sai chính tả 1-2 từ, lỗi hiển thị nhỏ | **-2đ đến -5đ / lỗi** | Nằm trong khung tối đa 30 điểm hình thức, không tự động đánh rớt đề nếu kiến thức chuẩn |
+
+---
+
+### 5.3. Xếp loại & Điều Kiện Phê Duyệt Xuất Bản:
+- **Từ 80 đến 100 điểm: ĐẠT CHUẨN XUẤT BẢN (PASSED)**.
+  - **Điều kiện tiên quyết**: **100% CÁC CÂU HỎI HOÀN TOÀN KHÔNG CÓ BẤT KỲ LỖI SAI KIẾN THỨC NÀO**.
+  - Nếu đề có bất kỳ lỗi sai kiến thức hoặc sai đáp án nào, điểm tối đa cho phép chỉ được nằm dưới 75 điểm (tuyệt đối không được chạm mốc 80 điểm).
+  - Khi đạt $\ge 80$ điểm và có chữ ký số băm hợp lệ, đề đủ điều kiện xuất bản và đưa lên Cổng Khảo thí công khai (`/exam`).
+- **Dưới 80 điểm: CHƯA ĐẠT CHUẨN (REJECTED / ACTION REQUIRED)**.
+  - Hệ thống tự động khóa tính năng đăng tải/xuất bản.
+  - Giáo viên bắt buộc phải kiểm tra mục Báo cáo Thẩm định, xem từng lỗi sai kiến thức được AI chỉ rõ, bấm sửa hoặc dùng tính năng **"Thẩm định lại các câu đã sửa"** cho đến khi khắc phục toàn bộ lỗi kiến thức và điểm đạt từ 80 trở lên.
 
 ---
 

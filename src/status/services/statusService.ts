@@ -1,6 +1,7 @@
 import type { StatusPost, StatusComment, StatusUserProfile, PublicProfileConfig } from '../types';
 import { getFirebaseCore, sanitizeFirestorePayload, getCurrentAuthIdentity } from '../../services/lcDatabaseService';
 import { executeLCAIQuery } from './lcaiBrainService';
+import { sendInteractionNotification } from '../../services/notificationService';
 
 export function cleanFirestoreData<T>(obj: T): T {
   return sanitizeFirestorePayload(obj);
@@ -146,44 +147,62 @@ export async function deleteStatusPost(postId: string): Promise<void> {
 }
 
 /**
- * Like / Bỏ like bài viết (Tương tác thật, lưu ai like)
+ * Like / Bỏ like bài viết (Atomic Firestore Transaction & Race Condition Protected)
  */
 export async function toggleLikeStatusPost(
   postId: string,
   user: { codeId: string; lcid: string; name: string }
 ): Promise<boolean> {
-  const { db, fs } = await getFirestoreModules();
+  const { db, auth, fs } = await getFirestoreModules();
   if (!db) return false;
 
   const postRef = fs.doc(db, 'status_posts', postId);
-  const snap = await fs.getDoc(postRef);
-  if (!snap.exists()) return false;
-
-  const data = snap.data() as StatusPost;
-  const likes = { ...(data.likes || {}) };
   const userKey = user.codeId || user.lcid;
-  let isNowLiked = false;
-
-  if (likes[userKey]) {
-    delete likes[userKey];
-    isNowLiked = false;
-  } else {
-    likes[userKey] = {
-      lcid: user.lcid,
-      name: user.name || user.lcid,
-      time: Date.now(),
-    };
-    isNowLiked = true;
-  }
-
-  const likesCount = Object.keys(likes).length;
-  const payload = cleanFirestoreData({
-    likes,
-    likesCount,
-  });
 
   try {
-    await fs.updateDoc(postRef, payload);
+    const isNowLiked = await fs.runTransaction(db, async (transaction: any) => {
+      const snap = await transaction.get(postRef);
+      if (!snap.exists()) {
+        throw new Error('Bài viết không tồn tại');
+      }
+
+      const data = snap.data() as StatusPost;
+      const likes = { ...(data.likes || {}) };
+      let likedState = false;
+
+      if (likes[userKey]) {
+        delete likes[userKey];
+        likedState = false;
+      } else {
+        likes[userKey] = {
+          lcid: user.lcid,
+          name: user.name || user.lcid,
+          time: Date.now(),
+        };
+        likedState = true;
+      }
+
+      const likesCount = Object.keys(likes).length;
+      transaction.update(postRef, cleanFirestoreData({
+        likes,
+        likesCount,
+      }));
+
+              if (likedState && data.authorLcid && data.authorLcid !== user.lcid && data.authorCodeId !== userKey) {
+          sendInteractionNotification({
+            recipientLcidOrCodeId: data.authorLcid || data.authorCodeId,
+            title: 'Lượt thích mới',
+            message: `${user.name || user.lcid} đã thích bài viết của bạn.`,
+            link: `/status?post=${postId}`,
+            author: user.name || user.lcid,
+            throttleKey: `like_${data.authorLcid || data.authorCodeId}_${postId}`,
+            throttleMs: 60 * 60 * 1000,
+          }).catch(() => {});
+        }
+      return likedState;
+    });
+
+    return isNowLiked;
   } catch (err: any) {
     const isPermissionError =
       err?.code === 'permission-denied' ||
@@ -194,20 +213,40 @@ export async function toggleLikeStatusPost(
       try {
         console.warn('[StatusService] Lỗi quyền khi thích bài viết, tiến hành làm mới token...');
         await auth.currentUser.getIdToken(true);
-        await fs.updateDoc(postRef, payload);
-        return isNowLiked;
+        // Thử lại một lần nữa qua transaction
+        return await fs.runTransaction(db, async (transaction: any) => {
+          const snap = await transaction.get(postRef);
+          if (!snap.exists()) return false;
+          const data = snap.data() as StatusPost;
+          const likes = { ...(data.likes || {}) };
+          let likedState = false;
+          if (likes[userKey]) {
+            delete likes[userKey];
+            likedState = false;
+          } else {
+            likes[userKey] = {
+              lcid: user.lcid,
+              name: user.name || user.lcid,
+              time: Date.now(),
+            };
+            likedState = true;
+          }
+          transaction.update(postRef, cleanFirestoreData({
+            likes,
+            likesCount: Object.keys(likes).length,
+          }));
+          return likedState;
+        });
       } catch (retryErr) {
         throw retryErr;
       }
     }
     throw err;
   }
-
-  return isNowLiked;
 }
 
 /**
- * Tăng lượt chia sẻ bài viết thật + ghi tracking ref (từ ai chia sẻ)
+ * Tăng lượt chia sẻ bài viết thật (Atomic Firestore FieldValue.increment)
  */
 export async function incrementShareStatusPost(
   postId: string,
@@ -217,12 +256,14 @@ export async function incrementShareStatusPost(
   if (!db) return 0;
 
   const postRef = fs.doc(db, 'status_posts', postId);
-  const snap = await fs.getDoc(postRef);
-  if (!snap.exists()) return 0;
+  
+  // Dùng FieldValue.increment để đảm bảo atomic, tuyệt đối không bị race condition
+  await fs.updateDoc(postRef, {
+    sharesCount: fs.increment(1)
+  });
 
-  const data = snap.data() as StatusPost;
-  const newShares = (data.sharesCount || 0) + 1;
-  await fs.updateDoc(postRef, { sharesCount: newShares });
+  const snap = await fs.getDoc(postRef);
+  const newShares = snap.exists() ? (snap.data().sharesCount || 0) : 0;
 
   // Ghi tracking ref (ai chia sẻ, khi nào)
   if (sharerCodeId) {
@@ -371,16 +412,38 @@ export async function addPostComment(
 
   await fs.setDoc(commentRef, cleanFirestoreData(payload));
 
-  // Tăng commentsCount trên bài viết
+  // Gửi thông báo cho tác giả bài viết
+  if (post && post.authorLcid && post.authorLcid !== commentInput.authorLcid && post.authorCodeId !== commentInput.authorCodeId) {
+    sendInteractionNotification({
+      recipientLcidOrCodeId: post.authorLcid || post.authorCodeId,
+      title: 'Bình luận mới',
+      message: `${commentInput.authorName} đã bình luận bài viết của bạn: "${commentInput.content.slice(0, 60)}..."`,
+      link: `/status?post=${postId}`,
+      author: commentInput.authorName,
+    }).catch(() => {});
+  }
+
+  // Gửi thông báo cho người được tag trong bình luận
+  const commentTagMatches = commentInput.content.match(/@([a-zA-Z0-9_.]+)/g) || [];
+  commentTagMatches.forEach((m) => {
+    const tagged = m.slice(1);
+    if (tagged.toLowerCase() !== 'lcai' && tagged !== commentInput.authorLcid && tagged !== post.authorLcid) {
+      sendInteractionNotification({
+        recipientLcidOrCodeId: tagged,
+        title: 'Nhắc đến bạn trong bình luận',
+        message: `${commentInput.authorName} đã nhắc đến bạn trong bình luận: "${commentInput.content.slice(0, 60)}..."`,
+        link: `/status?post=${postId}`,
+        author: commentInput.authorName,
+      }).catch(() => {});
+    }
+  });
+
+  // Tăng commentsCount trên bài viết nguyên tử (Atomic increment)
   const postRef = fs.doc(db, 'status_posts', postId);
   try {
-    const postSnap = await fs.getDoc(postRef);
-    if (postSnap.exists()) {
-      const pData = postSnap.data();
-      await fs.updateDoc(postRef, {
-        commentsCount: (pData.commentsCount || 0) + 1,
-      });
-    }
+    await fs.updateDoc(postRef, {
+      commentsCount: fs.increment(1),
+    });
   } catch (_) {}
 
   // Kiểm tra nếu bình luận có tag @lcai hoặc @LCAI
@@ -584,15 +647,12 @@ export async function deletePostComment(postId: string, commentId: string): Prom
     }
   }
 
-  // Giảm commentsCount
+  // Giảm commentsCount nguyên tử (Atomic decrement)
   const postRef = fs.doc(db, 'status_posts', postId);
   try {
-    const pSnap = await fs.getDoc(postRef);
-    if (pSnap.exists()) {
-      const pData = pSnap.data();
-      const newCount = Math.max(0, (pData.commentsCount || 1) - 1);
-      await fs.updateDoc(postRef, { commentsCount: newCount });
-    }
+    await fs.updateDoc(postRef, {
+      commentsCount: fs.increment(-1),
+    });
   } catch (_) {}
 }
 
@@ -754,7 +814,7 @@ export async function fetchTagUserSuggestions(query: string): Promise<{ lcid: st
 }
 
 /**
- * Bình chọn trong Poll của bài viết
+ * Bình chọn trong Poll của bài viết (Atomic Transaction)
  */
 export async function voteStatusPoll(
   postId: string,
@@ -765,57 +825,41 @@ export async function voteStatusPoll(
   if (!db || !userCodeId) return;
 
   const postRef = fs.doc(db, 'status_posts', postId);
-  const snap = await fs.getDoc(postRef);
-  if (!snap.exists()) return;
 
-  const postData = snap.data() as StatusPost;
-  if (!postData.poll || !postData.poll.options) return;
+  await fs.runTransaction(db, async (transaction: any) => {
+    const snap = await transaction.get(postRef);
+    if (!snap.exists()) return;
 
-  if (postData.poll.expiresAt && Date.now() > postData.poll.expiresAt) {
-    throw new Error('Cuộc thăm dò ý kiến này đã kết thúc.');
-  }
+    const postData = snap.data() as StatusPost;
+    if (!postData.poll || !postData.poll.options) return;
 
-  const updatedOptions = postData.poll.options.map((opt) => {
-    const votes = { ...(opt.votes || {}) };
-    if (opt.id === optionId) {
-      votes[userCodeId] = Date.now();
-    } else {
-      delete votes[userCodeId];
+    if (postData.poll.expiresAt && Date.now() > postData.poll.expiresAt) {
+      throw new Error('Cuộc thăm dò ý kiến này đã kết thúc.');
     }
-    return {
-      ...opt,
-      votes,
-      votesCount: Object.keys(votes).length,
+
+    const updatedOptions = postData.poll.options.map((opt) => {
+      const votes = { ...(opt.votes || {}) };
+      if (opt.id === optionId) {
+        votes[userCodeId] = Date.now();
+      } else {
+        delete votes[userCodeId];
+      }
+      return {
+        ...opt,
+        votes,
+        votesCount: Object.keys(votes).length,
+      };
+    });
+
+    const updatedPoll = {
+      ...postData.poll,
+      options: updatedOptions,
     };
-  });
 
-  const updatedPoll = {
-    ...postData.poll,
-    options: updatedOptions,
-  };
-
-  try {
-    await fs.updateDoc(postRef, {
+    transaction.update(postRef, {
       poll: updatedPoll,
     });
-  } catch (err: any) {
-    const isPermissionError =
-      err?.code === 'permission-denied' ||
-      err?.status === 403 ||
-      (err?.message && (err.message.includes('permission') || err.message.includes('403')));
-
-    if (isPermissionError && auth?.currentUser && typeof auth.currentUser.getIdToken === 'function') {
-      try {
-        console.warn('[StatusService] Lỗi quyền khi bình chọn, tiến hành làm mới token...');
-        await auth.currentUser.getIdToken(true);
-        await fs.updateDoc(postRef, { poll: updatedPoll });
-        return;
-      } catch (retryErr) {
-        throw retryErr;
-      }
-    }
-    throw err;
-  }
+  });
 }
 
 /**
@@ -823,7 +867,7 @@ export async function voteStatusPoll(
  */
 export async function updateStatusPostSettings(
   postId: string,
-  updates: Partial<Pick<StatusPost, 'isPinned' | 'isArchived' | 'hideLikeCount' | 'replyPrivacy'>>
+  updates: Partial<Pick<StatusPost, 'isPinned' | 'isArchived' | 'hideLikeCount' | 'replyPrivacy' | 'privacy'>>
 ): Promise<void> {
   const { db, fs } = await getFirestoreModules();
   if (!db) return;
@@ -832,3 +876,36 @@ export async function updateStatusPostSettings(
   await fs.updateDoc(postRef, cleanFirestoreData(updates));
 }
 
+
+/**
+ * Tìm kiếm người dùng cho thanh tìm kiếm Status LC
+ */
+export async function searchStatusUsers(keyword: string): Promise<StatusUserProfile[]> {
+  const query = keyword.trim().toLowerCase().replace(/^@/, '');
+  if (!query) return [];
+
+  const { db, fs } = await getFirestoreModules();
+  if (!db) return [];
+
+  try {
+    const snap = await fs.getDocs(fs.query(fs.collection(db, 'users'), fs.limit(60)));
+    const results: StatusUserProfile[] = [];
+    snap.docs.forEach((docSnap: any) => {
+      const d = docSnap.data();
+      const lcid = (d.lcid || d.ndid || '').toLowerCase();
+      const name = (d.displayName || d.fullname || '').toLowerCase();
+      const codeId = docSnap.id.toLowerCase();
+      if (lcid.includes(query) || name.includes(query) || codeId.includes(query)) {
+        results.push({
+          codeId: docSnap.id,
+          lcid: d.lcid || d.ndid || docSnap.id,
+          ...d,
+        });
+      }
+    });
+    return results.slice(0, 8);
+  } catch (err) {
+    console.warn('[StatusService] Lỗi tìm kiếm người dùng:', err);
+    return [];
+  }
+}

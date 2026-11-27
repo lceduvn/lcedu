@@ -36,6 +36,7 @@ import {
   Clock
 } from 'lucide-react';
 import { deduplicateAndMergeUsers, type UserRecord } from '../userUtils';
+import { isUserEligibleForNotification } from '../../utils/notificationAudience';
 
 interface NotificationItem {
   id: string;
@@ -243,7 +244,7 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
               const fresh = snap.data();
               setCurrentUser((prev: any) => {
                 const merged = { ...prev, ...fresh, uid, codeId: fresh.codeId || uid };
-                const isOwner = merged.adminLevel === 'owner' || merged.codeId === '0000' || merged.uid === '0000' || (merged.role === 'admin' && (merged.ndid === 'admin' || merged.lcid === 'admin'));
+                const isOwner = merged.adminLevel === 'owner' || merged.role === 'owner';
                 setIsDenied(!isOwner || merged.status === 'banned');
                 setLoading(false);
                 return merged;
@@ -277,14 +278,14 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
             return;
           }
           setCurrentUser(p);
-          const isOwner = p.adminLevel === 'owner' || p.codeId === '0000' || p.uid === '0000' || (p.role === 'admin' && (p.ndid === 'admin' || p.lcid === 'admin'));
+          const isOwner = p.adminLevel === 'owner' || p.role === 'owner';
           if (isOwner && p.status !== 'banned') {
             setIsDenied(false);
             setLoading(false);
           } else {
             setTimeout(() => {
               setCurrentUser((latest: any) => {
-                const checkOwner = latest?.adminLevel === 'owner' || latest?.codeId === '0000' || latest?.uid === '0000' || (latest?.role === 'admin' && (latest?.ndid === 'admin' || latest?.lcid === 'admin'));
+                const checkOwner = latest?.adminLevel === 'owner' || latest?.role === 'owner';
                 setIsDenied(!checkOwner || latest?.status === 'banned');
                 setLoading(false);
                 return latest;
@@ -414,9 +415,7 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
       const profile = res?.profile || canonicalAuth.getUserProfile();
       const isOwner = profile && (
         profile.adminLevel === 'owner' ||
-        profile.codeId === '0000' ||
-        profile.uid === '0000' ||
-        (profile.role === 'admin' && (profile.ndid === 'admin' || profile.lcid === 'admin'))
+        profile.role === 'owner'
       );
 
       if (!isOwner || profile?.status === 'banned') {
@@ -592,6 +591,64 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
       }
     } catch (e) {
       console.error('Lỗi tải cấu hình môi trường:', e);
+    }
+  };
+
+  // 7. Load Portal Homepage Config
+  const loadPortalConfig = async () => {
+    try {
+      let db = (window as any).firebaseFirestore || (window as any).firestoreDb || (window as any).db;
+      let rtdb = (window as any).firebaseDb || (window as any).rtdb;
+      if (!db && !rtdb) {
+        await new Promise((res) => {
+          if ((window as any).firebaseFirestore || (window as any).firebaseDb) return res(true);
+          window.addEventListener('firebase-ready', () => res(true), { once: true });
+          setTimeout(res, 2000);
+        });
+        db = (window as any).firebaseFirestore || (window as any).firestoreDb || (window as any).db;
+        rtdb = (window as any).firebaseDb || (window as any).rtdb;
+      }
+
+      if (db) {
+        const { doc, getDoc } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any);
+        const snap = await getDoc(doc(db, 'system_config', 'portal_homepage'));
+        if (snap.exists()) {
+          const data = snap.data();
+          if (data.introTitle) setPortalIntroTitle(data.introTitle);
+          if (data.introTagline) setPortalIntroTagline(data.introTagline);
+          if (data.introDescription) setPortalIntroDescription(data.introDescription);
+          if (Array.isArray(data.socialLinks)) setPortalSocialLinks(data.socialLinks);
+          if (data.updatedAt) {
+            const d = data.updatedAt.toDate ? data.updatedAt.toDate() : new Date(data.updatedAt);
+            setPortalLastUpdated(d.toLocaleString('vi-VN'));
+          }
+          if (data.updatedByLcid || data.updatedBy) {
+            setPortalUpdatedBy(data.updatedByLcid || data.updatedBy);
+          }
+          return;
+        }
+      }
+
+      if (rtdb) {
+        const { ref, get } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js' as any);
+        const rtdbSnap = await get(ref(rtdb, 'system_config/portal_homepage'));
+        if (rtdbSnap.exists()) {
+          const data = rtdbSnap.val();
+          if (data.introTitle) setPortalIntroTitle(data.introTitle);
+          if (data.introTagline) setPortalIntroTagline(data.introTagline);
+          if (data.introDescription) setPortalIntroDescription(data.introDescription);
+          if (Array.isArray(data.socialLinks)) setPortalSocialLinks(data.socialLinks);
+          if (data.updatedAt) {
+            const d = new Date(data.updatedAt);
+            setPortalLastUpdated(d.toLocaleString('vi-VN'));
+          }
+          if (data.updatedByLcid || data.updatedBy) {
+            setPortalUpdatedBy(data.updatedByLcid || data.updatedBy);
+          }
+        }
+      }
+    } catch (e) {
+      console.error('Lỗi tải cấu hình Portal Homepage:', e);
     }
   };
 
@@ -1051,11 +1108,13 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
         }
       }
 
-      // 3. Hiển thị thông báo trên thiết bị Admin nếu đã được cấp quyền trước đó (KHÔNG xin quyền và KHÔNG await ở đây để tránh treo)
+      // 3. Hiển thị thông báo trên thiết bị Admin nếu Admin chính là người nhận (hoặc thông báo gửi cho toàn hệ thống)
       if (!isEdit && !payload.scheduled) {
         try {
           if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-            (window as any).LCEduPWA?.showDeviceNotification?.(payload);
+            if (isUserEligibleForNotification(payload.target, currentUser)) {
+              (window as any).LCEduPWA?.showDeviceNotification?.(payload);
+            }
           }
         } catch (_) {}
       }
@@ -1313,6 +1372,117 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
     }
   };
 
+  // Social Links Handlers (Tab 6: portal-config)
+  const handleAddSocialLink = () => {
+    if (!newSocialName.trim()) {
+      alert('Vui lòng nhập tên mạng xã hội (VD: Facebook, YouTube, TikTok...)');
+      return;
+    }
+    if (!newSocialUrl.trim()) {
+      alert('Vui lòng nhập đường dẫn URL');
+      return;
+    }
+
+    const newId = 'social_' + Date.now();
+    const item = {
+      id: newId,
+      name: newSocialName.trim(),
+      url: newSocialUrl.trim(),
+      icon: customIconUrl.trim() || newSocialIcon
+    };
+
+    setPortalSocialLinks(prev => [...prev, item]);
+    setNewSocialName('');
+    setNewSocialUrl('');
+    setCustomIconUrl('');
+  };
+
+  const handleRemoveSocialLink = (id: string) => {
+    setPortalSocialLinks(prev => prev.filter(item => item.id !== id));
+  };
+
+  const savePortalConfig = async () => {
+    try {
+      setPortalStatus('loading');
+      let db = (window as any).firebaseFirestore || (window as any).firestoreDb || (window as any).db;
+      let rtdb = (window as any).firebaseDb || (window as any).rtdb;
+
+      if (!db && !rtdb) {
+        await new Promise((res) => {
+          if ((window as any).firebaseFirestore || (window as any).firebaseDb) return res(true);
+          window.addEventListener('firebase-ready', () => res(true), { once: true });
+          setTimeout(res, 2000);
+        });
+        db = (window as any).firebaseFirestore || (window as any).firestoreDb || (window as any).db;
+        rtdb = (window as any).firebaseDb || (window as any).rtdb;
+      }
+
+      if (!db && !rtdb) {
+        alert('Không tìm thấy kết nối cơ sở dữ liệu Firestore hoặc Realtime Database.');
+        setPortalStatus('error');
+        return;
+      }
+
+      let savedOk = false;
+
+      // 1. Lưu vào Firestore
+      if (db) {
+        try {
+          const { doc, setDoc, serverTimestamp } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any);
+          const payload = {
+            introTitle: portalIntroTitle.trim(),
+            introTagline: portalIntroTagline.trim(),
+            introDescription: portalIntroDescription.trim(),
+            socialLinks: portalSocialLinks,
+            updatedAt: serverTimestamp(),
+            updatedBy: currentUser?.codeId || currentUser?.uid || 'Owner',
+            updatedByLcid: currentUser?.lcid || currentUser?.ndid || 'Owner'
+          };
+          await setDoc(doc(db, 'system_config', 'portal_homepage'), payload, { merge: true });
+          savedOk = true;
+        } catch (fsErr) {
+          console.warn('Lỗi ghi Firestore portal_homepage:', fsErr);
+        }
+      }
+
+      // 2. Đồng bộ song song vào Realtime Database
+      if (rtdb) {
+        try {
+          const { ref, set } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js' as any);
+          const rtdbPayload = {
+            introTitle: portalIntroTitle.trim(),
+            introTagline: portalIntroTagline.trim(),
+            introDescription: portalIntroDescription.trim(),
+            socialLinks: portalSocialLinks,
+            updatedAt: Date.now(),
+            updatedBy: currentUser?.codeId || currentUser?.uid || 'Owner',
+            updatedByLcid: currentUser?.lcid || currentUser?.ndid || 'Owner'
+          };
+          await set(ref(rtdb, 'system_config/portal_homepage'), rtdbPayload);
+          savedOk = true;
+        } catch (rtdbErr) {
+          console.warn('Lỗi ghi RTDB portal_homepage:', rtdbErr);
+        }
+      }
+
+      if (!savedOk) {
+        throw new Error('Không thể ghi cấu hình vào cơ sở dữ liệu.');
+      }
+
+      setPortalStatus('saved');
+      setPortalLastUpdated(new Date().toLocaleString('vi-VN'));
+      setPortalUpdatedBy(currentUser?.lcid || currentUser?.ndid || 'Owner');
+
+      setTimeout(() => {
+        setPortalStatus('idle');
+      }, 3000);
+    } catch (err: any) {
+      console.error('Lỗi lưu cấu hình Portal Homepage:', err);
+      alert('Lỗi lưu cấu hình: ' + (err.message || 'Lỗi không xác định'));
+      setPortalStatus('error');
+    }
+  };
+
   // Filtered users
   const filteredUsers = users.filter(u => {
     const q = userSearch.toLowerCase().trim();
@@ -1472,7 +1642,7 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Tài khoản: <strong className="text-slate-700">{currentUser?.ndid || currentUser?.codeId}</strong> • Toàn quyền kiểm soát và quản trị cấu hình hệ sinh thái.
+                    Toàn quyền kiểm soát và quản trị cấu hình hệ sinh thái.
                   </p>
                 </div>
               </div>

@@ -12,9 +12,29 @@ import {
   Volume2,
   Share2,
   Sparkles,
-  AlertCircle
+  AlertCircle,
+  Mail,
+  Settings,
+  Send
 } from 'lucide-react';
 import { NotificationItem } from '../components/Navbar';
+import { isUserEligibleForNotification } from '../utils/notificationAudience';
+import {
+  isBrowserNotificationEnabled,
+  setBrowserNotificationEnabled,
+  requestBrowserNotificationPermission,
+  sendTestBrowserNotification,
+} from '../services/browserNotificationService';
+import {
+  getEmailJSConfig,
+  saveEmailJSConfig,
+  isEmailNotificationEnabled,
+  setEmailNotificationEnabled,
+  getSavedNotificationEmail,
+  saveNotificationEmail,
+  sendEmailNotification,
+  isValidRealEmail,
+} from '../services/emailNotificationService';
 
 interface NotificationsPageProps {
   onBack?: () => void;
@@ -74,6 +94,15 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ onBack }) 
   const [devicePermission, setDevicePermission] = useState<string>(() => {
     return typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default';
   });
+  const [browserNotifEnabled, setBrowserNotifEnabled] = useState<boolean>(() => isBrowserNotificationEnabled());
+  const [showNotifSettings, setShowNotifSettings] = useState<boolean>(false);
+  const [emailNotifEnabled, setEmailNotifEnabled] = useState<boolean>(() => isEmailNotificationEnabled());
+  const [userNotifEmail, setUserNotifEmail] = useState<string>(() => getSavedNotificationEmail());
+  const [emailJsServiceId, setEmailJsServiceId] = useState<string>(() => getEmailJSConfig()?.serviceId || '');
+  const [emailJsTemplateId, setEmailJsTemplateId] = useState<string>(() => getEmailJSConfig()?.templateId || '');
+  const [emailJsPublicKey, setEmailJsPublicKey] = useState<string>(() => getEmailJSConfig()?.publicKey || '');
+  const [emailTestStatus, setEmailTestStatus] = useState<string>('');
+  const [isSendingTestEmail, setIsSendingTestEmail] = useState<boolean>(false);
 
   const [readNotifIds, setReadNotifIds] = useState<string[]>(() => {
     try {
@@ -122,34 +151,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ onBack }) 
         if (item.scheduled && item.scheduledTimestamp && item.scheduledTimestamp > Date.now()) {
           return false;
         }
-        if (!item.target || item.target.type === 'all' || !item.target.type) {
-          return true;
-        }
-        if (item.target.type === 'group') {
-          if (!currentUser) return false;
-          const g = item.target.groupRole;
-          if (g === 'student' && (currentUser.eduRole === 'student' || !currentUser.eduRole)) return true;
-          if (g === 'teacher' && currentUser.eduRole === 'teacher') return true;
-          if (g === 'admin' && currentUser.role === 'admin') return true;
-          if (g === 'member' && currentUser) return true;
-          if (g === 'grade_10' && String(currentUser.grade).includes('10')) return true;
-          if (g === 'grade_11' && String(currentUser.grade).includes('11')) return true;
-          if (g === 'grade_12' && String(currentUser.grade).includes('12')) return true;
-          return false;
-        }
-        if (item.target.type === 'user') {
-          if (isUserAdmin) return true;
-          if (!currentUser) return false;
-          const recipients = item.target.recipients || [];
-          const myNdid = (currentUser.ndid || '').toLowerCase().trim();
-          const myLcid = (currentUser.lcid || '').toLowerCase().trim();
-          const myCodeId = (currentUser.codeId || currentUser.uid || '').toLowerCase().trim();
-          return recipients.some(r => {
-            const target = String(r).toLowerCase().trim().replace(/^@/, '');
-            return target === myNdid || target === myLcid || target === myCodeId;
-          });
-        }
-        return true;
+        return isUserEligibleForNotification(item.target, currentUser);
       });
 
       list.sort((a, b) => (b.createdAt || b.stt || 0) - (a.createdAt || a.stt || 0));
@@ -242,15 +244,53 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ onBack }) 
   };
 
   const handleRequestDevicePermission = async () => {
-    if ((window as any).LCEduPWA?.requestNotificationPermission) {
-      const res = await (window as any).LCEduPWA.requestNotificationPermission();
-      setDevicePermission(res);
-    } else if (typeof window !== 'undefined' && 'Notification' in window) {
-      try {
-        const res = await Notification.requestPermission();
-        setDevicePermission(res);
-      } catch (_) {}
+    const res = await requestBrowserNotificationPermission();
+    setDevicePermission(res);
+    if (res === 'granted') {
+      setBrowserNotifEnabled(true);
+      setBrowserNotificationEnabled(true);
     }
+  };
+
+  const handleToggleBrowserNotif = (enabled: boolean) => {
+    setBrowserNotifEnabled(enabled);
+    setBrowserNotificationEnabled(enabled);
+  };
+
+  const handleSaveEmailSettings = () => {
+    setEmailNotificationEnabled(emailNotifEnabled);
+    saveNotificationEmail(userNotifEmail);
+    if (emailJsServiceId.trim() && emailJsTemplateId.trim() && emailJsPublicKey.trim()) {
+      saveEmailJSConfig({
+        serviceId: emailJsServiceId.trim(),
+        templateId: emailJsTemplateId.trim(),
+        publicKey: emailJsPublicKey.trim(),
+      });
+    }
+    setEmailTestStatus('Đã lưu cài đặt thông báo Email.');
+  };
+
+  const handleSendTestEmail = async () => {
+    if (!isValidRealEmail(userNotifEmail)) {
+      setEmailTestStatus('Vui lòng nhập địa chỉ email hợp lệ.');
+      return;
+    }
+    handleSaveEmailSettings();
+    setIsSendingTestEmail(true);
+    setEmailTestStatus('Đang gửi email thử nghiệm...');
+    const res = await sendEmailNotification({
+      toEmail: userNotifEmail.trim(),
+      toName: currentUser?.lcid || currentUser?.name || 'Bạn',
+      subject: 'LC Edu — Thông báo thử nghiệm qua Email',
+      message: 'Hệ thống thông báo qua Email miễn phí của LC Edu đã được kết nối thành công!',
+      actionUrl: window.location.origin + '/notifications',
+    });
+    setIsSendingTestEmail(false);
+    setEmailTestStatus(
+      res.success
+        ? 'Đã gửi email thử nghiệm thành công!'
+        : `Gửi thất bại: ${res.error || 'Lỗi không xác định'}`
+    );
   };
 
   const filteredNotifications = notifications.filter(item => {
@@ -321,6 +361,19 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ onBack }) 
 
           <button
             type="button"
+            onClick={() => setShowNotifSettings((prev) => !prev)}
+            className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all border flex items-center gap-1.5 cursor-pointer ${
+              showNotifSettings
+                ? 'bg-slate-800 text-white border-slate-800'
+                : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200'
+            }`}
+          >
+            <Settings size={14} />
+            <span>Cài đặt kênh</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleMarkAllRead}
             disabled={unreadCount === 0}
             className="px-3.5 py-2 rounded-xl text-xs font-black bg-blue-50 text-blue-600 hover:bg-blue-100 transition-all border border-blue-200 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
@@ -330,6 +383,128 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ onBack }) 
           </button>
         </div>
       </div>
+
+      {/* Notification Channels Settings Panel */}
+      {showNotifSettings && (
+        <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-xs border border-slate-200/80 grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Browser Notification */}
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Bell size={16} className="text-blue-600" />
+                <h3 className="text-sm font-black text-slate-800">Thông báo trình duyệt</h3>
+              </div>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={browserNotifEnabled && devicePermission === 'granted'}
+                  disabled={devicePermission !== 'granted'}
+                  onChange={(e) => handleToggleBrowserNotif(e.target.checked)}
+                  className="w-4 h-4 accent-blue-600 rounded"
+                />
+                <span className="text-xs font-bold text-slate-600">
+                  {devicePermission === 'granted' ? (browserNotifEnabled ? 'Đang bật' : 'Đang tắt') : 'Chưa cấp quyền'}
+                </span>
+              </label>
+            </div>
+            <p className="text-xs text-slate-500">
+              Hiển thị thông báo ngay trên trình duyệt khi có tin mới, bài viết được nhắc tới hoặc lịch thi.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {devicePermission !== 'granted' ? (
+                <button
+                  type="button"
+                  onClick={handleRequestDevicePermission}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white cursor-pointer"
+                >
+                  Cấp quyền trình duyệt
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => sendTestBrowserNotification()}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Send size={12} />
+                  <span>Gửi thử thông báo</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Email Notification (EmailJS Free) */}
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Mail size={16} className="text-emerald-600" />
+                <h3 className="text-sm font-black text-slate-800">Thông báo qua Email (EmailJS)</h3>
+              </div>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={emailNotifEnabled}
+                  onChange={(e) => setEmailNotifEnabled(e.target.checked)}
+                  className="w-4 h-4 accent-emerald-600 rounded"
+                />
+                <span className="text-xs font-bold text-slate-600">{emailNotifEnabled ? 'Đang bật' : 'Đang tắt'}</span>
+              </label>
+            </div>
+            <div className="space-y-2">
+              <input
+                type="email"
+                value={userNotifEmail}
+                onChange={(e) => setUserNotifEmail(e.target.value)}
+                placeholder="Email nhận thông báo (vd: ten@gmail.com)"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-emerald-500"
+              />
+              <div className="grid grid-cols-3 gap-1.5">
+                <input
+                  type="text"
+                  value={emailJsServiceId}
+                  onChange={(e) => setEmailJsServiceId(e.target.value)}
+                  placeholder="Service ID"
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 focus:outline-none focus:border-emerald-500"
+                />
+                <input
+                  type="text"
+                  value={emailJsTemplateId}
+                  onChange={(e) => setEmailJsTemplateId(e.target.value)}
+                  placeholder="Template ID"
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 focus:outline-none focus:border-emerald-500"
+                />
+                <input
+                  type="text"
+                  value={emailJsPublicKey}
+                  onChange={(e) => setEmailJsPublicKey(e.target.value)}
+                  placeholder="Public Key"
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSaveEmailSettings}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white cursor-pointer"
+              >
+                Lưu cấu hình
+              </button>
+              <button
+                type="button"
+                disabled={isSendingTestEmail}
+                onClick={handleSendTestEmail}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              >
+                <Send size={12} />
+                <span>{isSendingTestEmail ? 'Đang gửi...' : 'Gửi thử Email'}</span>
+              </button>
+            </div>
+            {emailTestStatus && (
+              <p className="text-[11px] font-semibold text-slate-600">{emailTestStatus}</p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="bg-white rounded-2xl p-2 sm:p-3 shadow-xs border border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3">

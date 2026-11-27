@@ -18,11 +18,13 @@ interface ThreadsMenuProps {
   isPinned?: boolean;
   isArchived?: boolean;
   hideLikeCount?: boolean;
+  privacy?: 'public' | 'friends' | 'private' | 'mentioned';
   replyPrivacy?: 'anyone' | 'following' | 'mentioned';
   onCopyLink: () => void;
   onTogglePin?: () => void;
   onToggleArchive?: () => void;
   onToggleHideLikeCount?: () => void;
+  onChangePrivacy?: (privacy: 'public' | 'friends' | 'private' | 'mentioned') => void;
   onChangeReplyPrivacy?: (privacy: 'anyone' | 'following' | 'mentioned') => void;
   onViewInsights?: () => void;
   onDelete?: () => void;
@@ -35,11 +37,13 @@ export const ThreadsPostMenu: React.FC<ThreadsMenuProps> = ({
   isPinned = false,
   isArchived = false,
   hideLikeCount = false,
+  privacy = 'public',
   replyPrivacy = 'anyone',
   onCopyLink,
   onTogglePin,
   onToggleArchive,
   onToggleHideLikeCount,
+  onChangePrivacy,
   onChangeReplyPrivacy,
   onViewInsights,
   onDelete,
@@ -130,19 +134,30 @@ export const ThreadsPostMenu: React.FC<ThreadsMenuProps> = ({
                 <EyeOff size={14} className="text-slate-400" />
               </button>
             )}
-            {onChangeReplyPrivacy && (
+            {(onChangePrivacy || onChangeReplyPrivacy) && (
               <button
                 type="button"
                 onClick={() => {
-                  const next = replyPrivacy === 'anyone' ? 'following' : replyPrivacy === 'following' ? 'mentioned' : 'anyone';
-                  onChangeReplyPrivacy(next);
+                  if (onChangePrivacy) {
+                    const next = privacy === 'public' ? 'friends' : privacy === 'friends' ? 'mentioned' : privacy === 'mentioned' ? 'private' : 'public';
+                    onChangePrivacy(next);
+                  } else if (onChangeReplyPrivacy) {
+                    const next = replyPrivacy === 'anyone' ? 'following' : replyPrivacy === 'following' ? 'mentioned' : 'anyone';
+                    onChangeReplyPrivacy(next);
+                  }
                   onClose();
                 }}
                 className="w-full flex items-center justify-between px-3.5 py-2 text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
               >
-                <span>Ai có thể trả lời</span>
+                <span>Ai có thể xem bài viết</span>
                 <span className="text-[10px] text-blue-600 font-bold uppercase">
-                  {replyPrivacy === 'anyone' ? 'Mọi người' : replyPrivacy === 'following' ? 'Theo dõi' : 'Được tag'}
+                  {privacy === 'friends'
+                    ? 'Bạn bè'
+                    : privacy === 'mentioned'
+                    ? 'Được tag'
+                    : privacy === 'private'
+                    ? 'Chỉ mình tôi'
+                    : 'Công khai'}
                 </span>
               </button>
             )}

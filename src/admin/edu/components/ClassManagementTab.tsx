@@ -26,15 +26,25 @@ import {
   Copy,
   UserPlus,
   Share2,
+  QrCode,
+  Pin,
+  Bell,
+  Megaphone,
+  X,
 } from 'lucide-react';
+import QRCode from 'qrcode';
 import {
   fetchClassGroups,
   saveClassGroup,
+  deleteClassGroup,
+  checkClassCodeAvailability,
+  normalizeClassCode,
   fetchSubmissionsByExam,
   lookupUserByNdid,
   computeCheatSuspicionAnalysis,
   subscribeLiveExamProgress,
 } from '../services/firebaseService';
+import { sendInteractionNotification } from '../../../services/notificationService';
 import { StudentTelemetryModal } from './modals/StudentTelemetryModal';
 import type { AdminUser, ClassGroupRecord, QuizRecord, StudentSubmissionRecord } from '../types';
 import type { LearnLesson } from '../../../learn/types';
@@ -85,15 +95,58 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
   const [classDesc, setClassDesc] = useState('');
   const [classVisibility, setClassVisibility] = useState<'public' | 'private'>('public');
 
-  // Detect whether we are currently at a specific class route (e.g. /teacher/class/<id> or /class/<id> or ?id=)
-  const isClassDetailPage = (() => {
+  // Helper: derive whether the current URL points at a specific class detail page
+  const deriveIsDetailPage = (): boolean => {
     if (typeof window === 'undefined') return false;
     const pathSegments = window.location.pathname.split('/').filter(Boolean);
     const last = pathSegments[pathSegments.length - 1];
     if (last && last !== 'class' && last !== 'index.html') return true;
     const urlParams = new URLSearchParams(window.location.search);
     return Boolean(urlParams.get('id'));
-  })();
+  };
+
+  // Reactive state: whether the URL points at a class detail page
+  const [isClassDetailPage, setIsClassDetailPage] = useState(deriveIsDetailPage);
+
+  // Sync selectedClass and isClassDetailPage when SPA navigation changes URL
+  useEffect(() => {
+    const syncFromUrl = () => {
+      if (typeof window === 'undefined') return;
+      const detailMode = deriveIsDetailPage();
+      setIsClassDetailPage(detailMode);
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const queryId = urlParams.get('id');
+      const pathSegments = window.location.pathname.split('/').filter(Boolean);
+      const last = pathSegments[pathSegments.length - 1];
+      const targetId = queryId || (last && last !== 'class' && last !== 'index.html' ? decodeURIComponent(last) : '');
+
+      if (!targetId) {
+        // Only reset if we're on a list page (no class ID in URL)
+        if (!detailMode) {
+          setSelectedClass(null);
+        }
+        return;
+      }
+
+      if (classes.length > 0) {
+        const found = classes.find(
+          (c) => c.id === targetId || (c.joinCode && c.joinCode.toUpperCase() === targetId.toUpperCase())
+        );
+        if (found) {
+          setSelectedClass(found);
+        }
+      }
+    };
+
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    window.addEventListener('lc-location-change', syncFromUrl);
+    return () => {
+      window.removeEventListener('popstate', syncFromUrl);
+      window.removeEventListener('lc-location-change', syncFromUrl);
+    };
+  }, [classes]);
 
   // Manage students in selected class
   const [newStudentNdid, setNewStudentNdid] = useState('');
@@ -129,6 +182,27 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
   // Private class access denied state
   const [accessDeniedMessage, setAccessDeniedMessage] = useState<string>('');
 
+  // Phase 2 states: code suggestions, safe delete modal, QR modal, announcements, filter
+  const [codeSuggestions, setCodeSuggestions] = useState<string[]>([]);
+  const [classToDelete, setClassToDelete] = useState<ClassGroupRecord | null>(null);
+  const [deletingClass, setDeletingClass] = useState(false);
+  const [qrModalClass, setQrModalClass] = useState<ClassGroupRecord | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [announcementInput, setAnnouncementInput] = useState('');
+  const [postingAnnouncement, setPostingAnnouncement] = useState(false);
+  const [assignmentFilter, setAssignmentFilter] = useState<'all' | 'new'>('all');
+
+  // Searchable picker modal states
+  const [pickerModal, setPickerModal] = useState<{
+    type: 'lesson' | 'quiz' | 'exam' | 'grade' | null;
+    search: string;
+  }>({ type: null, search: '' });
+
+  const openPicker = (type: 'lesson' | 'quiz' | 'exam' | 'grade') => {
+    setPickerModal({ type, search: '' });
+  };
+  const closePicker = () => setPickerModal({ type: null, search: '' });
+
   // Load classes
   const loadClasses = async (focusClassId?: string) => {
     setLoading(true);
@@ -153,7 +227,8 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
       let activeClass: ClassGroupRecord | null = null;
 
       if (targetClassId) {
-        activeClass = data.find((c) => c.id === targetClassId || c.joinCode === targetClassId) || null;
+        const upperTarget = targetClassId.toUpperCase();
+        activeClass = data.find((c) => c.id.toUpperCase() === upperTarget || c.joinCode?.toUpperCase() === upperTarget) || null;
         if (!activeClass) {
           // Try fetching directly by ID from Firestore
           const { fetchClassGroupById } = await import('../services/firebaseService');
@@ -283,7 +358,23 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
       const teacherNdid = user.ndid || user.displayName || user.uid || 'Admin';
       const teacherUid = user.uid || '0000';
 
-      const targetId = editingClassId || (customClassId.trim() ? customClassId.trim().toUpperCase() : undefined);
+      let targetId = editingClassId || undefined;
+      let normalizedJoinCode: string | undefined = undefined;
+
+      if (!editingClassId && customClassId.trim()) {
+        const availability = await checkClassCodeAvailability(customClassId);
+        if (!availability.available) {
+          setCodeSuggestions(availability.suggestions);
+          onToast(`Mã lớp "${availability.normalized}" đã tồn tại. Vui lòng chọn mã khác hoặc bấm gợi ý bên dưới.`, true);
+          return;
+        }
+        targetId = availability.normalized;
+        normalizedJoinCode = availability.normalized;
+      } else if (!editingClassId) {
+        normalizedJoinCode = undefined;
+      }
+
+      setCodeSuggestions([]);
 
       const payload: Partial<ClassGroupRecord> = {
         name: className.trim(),
@@ -293,6 +384,7 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
         teacherNdid,
         teacherName: user.displayName || teacherNdid,
         visibility: classVisibility,
+        ...(normalizedJoinCode ? { joinCode: normalizedJoinCode } : {}),
         studentNdids: editingClassId && selectedClass ? selectedClass.studentNdids : [],
         assignedExamIds: editingClassId && selectedClass ? selectedClass.assignedExamIds : [],
         assignedLessonIds: editingClassId && selectedClass ? (selectedClass.assignedLessonIds || []) : [],
@@ -364,6 +456,10 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
 
     if (cls.studentNdids?.includes(myNdid)) {
       onToast('Bạn đã ở trong lớp học này rồi.');
+      const detailPath = `/class/${encodeURIComponent(cls.joinCode || cls.id)}`;
+      setSelectedClass(cls);
+      window.history.pushState({}, '', detailPath);
+      window.dispatchEvent(new CustomEvent('lc-location-change'));
       return;
     }
 
@@ -419,8 +515,10 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
       const updatedExamIds = [...selectedClass.assignedExamIds, selectedExamToAssign];
       await saveClassGroup({ assignedExamIds: updatedExamIds }, selectedClass.id);
       setSelectedClass({ ...selectedClass, assignedExamIds: updatedExamIds });
+      const assignedQuiz = quizzes.find((q) => q.id === selectedExamToAssign);
       setSelectedExamToAssign('');
       onToast('Giao bài kiểm tra cho lớp thành công!');
+      notifyClassStudents(selectedClass, 'Đề kiểm tra', assignedQuiz?.title || selectedExamToAssign, selectedExamToAssign);
       await loadClasses();
     } catch (err: any) {
       onToast('Lỗi giao bài: ' + (err.message || err), true);
@@ -448,8 +546,10 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
     try {
       await saveClassGroup({ assignedLessonIds: ids }, selectedClass.id);
       setSelectedClass({ ...selectedClass, assignedLessonIds: ids });
+      const assignedLesson = availableLessons.find((l) => l.id === selectedLessonToAssign);
       setSelectedLessonToAssign('');
       onToast('Đã giao bài học cho lớp.');
+      notifyClassStudents(selectedClass, 'Bài học', assignedLesson?.title || selectedLessonToAssign, selectedLessonToAssign);
     } catch (error: any) { onToast('Lỗi giao bài học: ' + (error.message || error), true); }
   };
 
@@ -469,8 +569,10 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
     try {
       await saveClassGroup({ assignedQuizIds: ids }, selectedClass.id);
       setSelectedClass({ ...selectedClass, assignedQuizIds: ids });
+      const assignedLcQuiz = availableQuizzes.find((q) => q.id === selectedQuizToAssign);
       setSelectedQuizToAssign('');
       onToast('Đã giao Quiz LC cho lớp.');
+      notifyClassStudents(selectedClass, 'Quiz LC', assignedLcQuiz?.title || selectedQuizToAssign, selectedQuizToAssign);
     } catch (error: any) { onToast('Lỗi giao Quiz: ' + (error.message || error), true); }
   };
 
@@ -554,6 +656,143 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
     }, 600);
   };
 
+  // Phase 2 helpers: notify students, seen tracking, safe delete, QR, pin focus, announcements
+  const notifyClassStudents = (
+    cls: ClassGroupRecord,
+    itemTypeLabel: string,
+    itemTitle: string,
+    itemId: string
+  ) => {
+    const students = cls.studentNdids || [];
+    if (students.length === 0) return;
+    const classLink = `/class/${encodeURIComponent(cls.joinCode || cls.id)}`;
+    students.forEach((studentNdid) => {
+      sendInteractionNotification({
+        recipientLcidOrCodeId: studentNdid,
+        title: `[${cls.name}] Có ${itemTypeLabel} mới`,
+        message: `Giáo viên vừa giao ${itemTypeLabel} "${itemTitle}" cho lớp ${cls.name}.`,
+        link: classLink,
+        type: 'event',
+        author: cls.teacherNdid || 'Giáo viên',
+        throttleKey: `class_${cls.id}_${itemId}_${studentNdid}`,
+        throttleMs: 60000,
+      }).catch(() => {});
+    });
+  };
+
+  const getUnseenIdsForClass = (cls: ClassGroupRecord, ndid: string): string[] => {
+    if (!ndid) return [];
+    const seen = new Set((cls.seenBy?.[ndid] || []).map((x) => String(x)));
+    const allIds = [
+      ...(cls.assignedExamIds || []),
+      ...(cls.assignedLessonIds || []),
+      ...(cls.assignedQuizIds || []),
+    ];
+    return allIds.filter((id) => !seen.has(id));
+  };
+
+  const markItemAsSeen = async (itemId: string) => {
+    if (!selectedClass || isTeacherView || !myNdid) return;
+    const currentSeen = selectedClass.seenBy?.[myNdid] || [];
+    if (currentSeen.includes(itemId)) return;
+    const updatedSeenBy = {
+      ...(selectedClass.seenBy || {}),
+      [myNdid]: [...currentSeen, itemId],
+    };
+    setSelectedClass({ ...selectedClass, seenBy: updatedSeenBy });
+    try {
+      await saveClassGroup({ seenBy: updatedSeenBy }, selectedClass.id);
+    } catch (_) {}
+  };
+
+  const markAllAsSeenInClass = async () => {
+    if (!selectedClass || isTeacherView || !myNdid) return;
+    const allIds = [
+      ...(selectedClass.assignedExamIds || []),
+      ...(selectedClass.assignedLessonIds || []),
+      ...(selectedClass.assignedQuizIds || []),
+    ];
+    const updatedSeenBy = {
+      ...(selectedClass.seenBy || {}),
+      [myNdid]: Array.from(new Set([...(selectedClass.seenBy?.[myNdid] || []), ...allIds])),
+    };
+    setSelectedClass({ ...selectedClass, seenBy: updatedSeenBy });
+    try {
+      await saveClassGroup({ seenBy: updatedSeenBy }, selectedClass.id);
+      onToast('Đã đánh dấu đã xem tất cả mục mới.');
+    } catch (_) {}
+  };
+
+  const handleConfirmDeleteClass = async () => {
+    if (!classToDelete) return;
+    setDeletingClass(true);
+    try {
+      await deleteClassGroup(classToDelete.id);
+      setClasses((prev) => prev.filter((c) => c.id !== classToDelete.id));
+      if (selectedClass?.id === classToDelete.id) {
+        setSelectedClass(null);
+        if (typeof window !== 'undefined') {
+          window.history.pushState(null, '', isTeacherView ? '/teacher/class' : '/class');
+          window.dispatchEvent(new CustomEvent('lc-location-change'));
+        }
+      }
+      onToast(`Đã xóa lớp "${classToDelete.name}" thành công.`);
+      setClassToDelete(null);
+    } catch (err: any) {
+      onToast('Lỗi xóa lớp: ' + (err.message || err), true);
+    } finally {
+      setDeletingClass(false);
+    }
+  };
+
+  const handleOpenQrModal = async (cls: ClassGroupRecord) => {
+    setQrModalClass(cls);
+    const targetUrl = `https://lcedu-vn.web.app/class/${encodeURIComponent(cls.joinCode || cls.id)}`;
+    try {
+      const url = await QRCode.toDataURL(targetUrl, { width: 240, margin: 2 });
+      setQrDataUrl(url);
+    } catch (_) {
+      setQrDataUrl('');
+    }
+  };
+
+  const handlePinFocus = async (type: 'exam' | 'quiz' | 'lesson', itemId: string, title: string) => {
+    if (!selectedClass) return;
+    const isSame = selectedClass.pinnedFocus?.itemId === itemId && selectedClass.pinnedFocus?.type === type;
+    const nextPinned = isSame ? null : { type, itemId, title, pinnedAt: Date.now() };
+    try {
+      await saveClassGroup({ pinnedFocus: nextPinned }, selectedClass.id);
+      setSelectedClass({ ...selectedClass, pinnedFocus: nextPinned });
+      onToast(isSame ? 'Đã bỏ ghim nội dung tiết học.' : `Đã ghim "${title}" lên đầu lớp.`);
+    } catch (err: any) {
+      onToast('Lỗi ghim nội dung: ' + (err.message || err), true);
+    }
+  };
+
+  const handlePostAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedClass || !announcementInput.trim()) return;
+    setPostingAnnouncement(true);
+    try {
+      const newItem = {
+        id: `ann_${Date.now()}`,
+        content: announcementInput.trim(),
+        authorNdid: user?.ndid || user?.displayName || 'Giáo viên',
+        createdAt: Date.now(),
+        isPinned: false,
+      };
+      const updated = [newItem, ...(selectedClass.announcements || [])].slice(0, 20);
+      await saveClassGroup({ announcements: updated }, selectedClass.id);
+      setSelectedClass({ ...selectedClass, announcements: updated });
+      setAnnouncementInput('');
+      onToast('Đã đăng thông báo lớp học.');
+    } catch (err: any) {
+      onToast('Lỗi đăng thông báo: ' + (err.message || err), true);
+    } finally {
+      setPostingAnnouncement(false);
+    }
+  };
+
   // Filter classes for student finding
   const myNdid = (user?.ndid || user?.displayName || user?.uid || '').toLowerCase().trim();
   const joinedClasses = classes.filter((c) =>
@@ -571,7 +810,7 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
   });
 
   return (
-    <div className="space-y-6 animate-in fade-in pb-16">
+    <div className="space-y-6 animate-in fade-in pb-24 sm:pb-16">
       {/* Top Banner */}
       <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -664,8 +903,8 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
                 : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
             }`}
           >
-            <Users className="w-3.5 h-3.5" />
-            <span>Lớp tôi đã tham gia ({joinedClasses.length})</span>
+            <Users className="w-3.5 h-3.5 shrink-0" />
+            <span className="whitespace-nowrap">Lớp tôi đã tham gia ({joinedClasses.length})</span>
           </button>
           <button
             type="button"
@@ -702,21 +941,118 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
             </a>
       </div>
     </div>
-      ) : !isTeacherView && studentTab === 'find_classes' ? (
+      ) : !isTeacherView && !isClassDetailPage && studentTab === 'my_classes' ? (
+        /* Student Joined Classes Grid */
+        joinedClasses.length === 0 ? (
+          <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 space-y-3">
+            <Users className="w-10 h-10 text-slate-300 mx-auto" />
+            <h3 className="font-extrabold text-slate-800 text-base">Bạn chưa tham gia lớp học nào</h3>
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              Nhập mã lớp ở phía trên để tham gia nhanh hoặc chuyển sang tab Khám phá lớp công khai.
+            </p>
+            <button
+              type="button"
+              onClick={() => setStudentTab('find_classes')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black transition-all cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>Khám phá lớp công khai</span>
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {joinedClasses.map((cls) => {
+              const unseenCount = getUnseenIdsForClass(cls, myNdid).length;
+              return (
+              <div
+                key={cls.id}
+                className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-sm flex flex-col justify-between space-y-4"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-extrabold text-slate-900 text-sm">{cls.name}</h3>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {unseenCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-lg bg-rose-500 text-white text-[10px] font-black animate-pulse">
+                          {unseenCount} mới
+                        </span>
+                      )}
+                      <span className="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 text-[10px] font-black">
+                        {cls.grade}
+                      </span>
+                    </div>
+                  </div>
+                  {cls.description && (
+                    <p className="text-xs text-slate-500 line-clamp-2">{cls.description}</p>
+                  )}
+                  <div className="flex items-center gap-2 text-[11px] text-slate-400 font-bold pt-1">
+                    <span>GV: {cls.teacherNdid}</span>
+                    <span>•</span>
+                    <span>{cls.studentNdids?.length || 0} Học sinh</span>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-[10px] font-mono text-slate-400">
+                    Mã: <strong>{cls.joinCode || cls.id}</strong>
+                  </span>
+                  <a
+                    href={`/class/${encodeURIComponent(cls.joinCode || cls.id)}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const detailPath = `/class/${encodeURIComponent(cls.joinCode || cls.id)}`;
+                      setSelectedClass(cls);
+                      setIsClassDetailPage(true);
+                      window.history.pushState(null, '', detailPath);
+                      window.dispatchEvent(new CustomEvent('lc-location-change'));
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs flex items-center gap-1 transition-all shadow-xs"
+                  >
+                    <span>Vào lớp</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+              );
+            })}
+          </div>
+        )
+      ) : !isTeacherView && !isClassDetailPage && studentTab === 'find_classes' ? (
         /* Student Find Classes Grid */
         <div className="space-y-4">
           <div className="flex items-center gap-3 bg-white p-4 rounded-2xl border border-slate-200">
             <Search className="w-4 h-4 text-slate-400 shrink-0" />
             <input
               type="text"
-              placeholder="Tìm lớp theo tên lớp, khối lớp, hoặc NDID giáo viên..."
+              placeholder="Tìm lớp theo tên lớp, khối lớp, hoặc LCID giáo viên..."
               value={classSearchQuery}
               onChange={(e) => setClassSearchQuery(e.target.value)}
               className="w-full text-xs font-bold text-slate-800 focus:outline-none"
             />
       </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {publicFindableClasses.length === 0 ? (
+            <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 space-y-3">
+              <Search className="w-10 h-10 text-slate-300 mx-auto" />
+              <h3 className="font-extrabold text-slate-800 text-base">Không tìm thấy lớp học phù hợp</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                {classSearchQuery.trim()
+                  ? `Không có lớp công khai nào khớp với từ khóa "${classSearchQuery.trim()}".`
+                  : 'Hiện chưa có lớp học công khai nào.'}
+              </p>
+              {classSearchQuery.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setClassSearchQuery('')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black transition-all cursor-pointer"
+                >
+                  <span>Xóa từ khóa</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {publicFindableClasses.map((cls) => {
               const isJoined = (cls.studentNdids || []).includes(myNdid);
               return (
@@ -743,12 +1079,26 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
 
                   <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
                     <span className="text-[10px] font-mono text-slate-400">
-                      Mã: <strong>{cls.joinCode || cls.id.slice(0, 6)}</strong>
+                      Mã: <strong>{cls.joinCode || cls.id}</strong>
                     </span>
                     {isJoined ? (
-                      <span className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 font-extrabold text-xs flex items-center gap-1">
-                        <Check className="w-3.5 h-3.5" /> Đã tham gia
-                      </span>
+                      <a
+                        href={`/class/${encodeURIComponent(cls.joinCode || cls.id)}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const detailPath = `/class/${encodeURIComponent(cls.joinCode || cls.id)}`;
+                          setSelectedClass(cls);
+                          setIsClassDetailPage(true);
+                          window.history.pushState(null, '', detailPath);
+                          window.dispatchEvent(new CustomEvent('lc-location-change'));
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-extrabold text-xs flex items-center gap-1 transition-all"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Đã tham gia</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </a>
                     ) : (
                       <button
                         type="button"
@@ -764,6 +1114,7 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
               );
             })}
       </div>
+          )}
     </div>
       ) : isTeacherView && !isClassDetailPage ? (
         /* Teacher Class List Overview */
@@ -851,26 +1202,44 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
               </div>
 
                   <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const shareUrl = `${window.location.origin}/teacher/class/?id=${encodeURIComponent(cls.id)}`;
-                        if (navigator.clipboard && navigator.clipboard.writeText) {
-                          navigator.clipboard.writeText(shareUrl).then(() => {
-                            onToast('Đã sao chép liên kết lớp học!');
-                          });
-                        } else {
-                          window.prompt('Sao chép liên kết lớp học:', shareUrl);
-                        }
-                      }}
-                      className="p-2 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-xl transition-all cursor-pointer"
-                      title="Sao chép liên kết lớp"
-                    >
-                      <Share2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const shareUrl = `${window.location.origin}/teacher/class/?id=${encodeURIComponent(cls.id)}`;
+                          if (navigator.clipboard && navigator.clipboard.writeText) {
+                            navigator.clipboard.writeText(shareUrl).then(() => {
+                              onToast('Đã sao chép liên kết lớp học!');
+                            });
+                          } else {
+                            window.prompt('Sao chép liên kết lớp học:', shareUrl);
+                          }
+                        }}
+                        className="p-2 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-xl transition-all cursor-pointer"
+                        title="Sao chép liên kết lớp"
+                      >
+                        <Share2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setClassToDelete(cls)}
+                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all cursor-pointer"
+                        title="Xóa lớp học"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
 
                     <a
                       href={classUrl}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setSelectedClass(cls);
+                        setIsClassDetailPage(true);
+                        window.history.pushState(null, '', classUrl);
+                        window.dispatchEvent(new CustomEvent('lc-location-change'));
+                      }}
                       className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
                     >
                       <span>Vào quản lý lớp</span>
@@ -934,7 +1303,7 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
                       <span className="flex items-center gap-1">
                         Mã vào lớp:{' '}
                         <code className="px-2 py-0.5 bg-slate-100 rounded-lg text-blue-700 font-mono font-bold">
-                          {selectedClass.joinCode || selectedClass.id.slice(0, 6)}
+                          {selectedClass.joinCode || selectedClass.id}
                         </code>
                         <button
                           type="button"
@@ -971,6 +1340,14 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
                       <Share2 className="w-3.5 h-3.5 text-slate-500" />
                       <span>Chia sẻ</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenQrModal(selectedClass)}
+                      className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <QrCode className="w-3.5 h-3.5" />
+                      <span>Mã QR</span>
+                    </button>
                     {isTeacherView && (
                       <>
                         <button
@@ -988,6 +1365,14 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
                           <Edit className="w-3.5 h-3.5" />
                           <span>Sửa lớp</span>
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setClassToDelete(selectedClass)}
+                          className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Xóa lớp</span>
+                        </button>
                       </>
                     )}
               </div>
@@ -1000,6 +1385,113 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
                 )}
           </div>
 
+              {/* Pinned Focus Banner (Live Class / Highlighted Item) */}
+              {selectedClass.pinnedFocus && (
+                <div className="bg-gradient-to-r from-amber-50 to-orange-50 rounded-3xl p-5 border border-amber-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <Pin className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-wider text-amber-700">
+                        Nội dung tiết học đang ghim
+                      </span>
+                      <h3 className="text-sm font-black text-slate-900 mt-0.5">
+                        {selectedClass.pinnedFocus.title}
+                      </h3>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <a
+                      href={
+                        selectedClass.pinnedFocus.type === 'exam'
+                          ? `/exam/?id=${encodeURIComponent(selectedClass.pinnedFocus.itemId)}&classId=${encodeURIComponent(selectedClass.id)}`
+                          : selectedClass.pinnedFocus.type === 'quiz'
+                          ? `/quiz/?id=${encodeURIComponent(selectedClass.pinnedFocus.itemId)}`
+                          : `/learn/?lessonId=${encodeURIComponent(selectedClass.pinnedFocus.itemId)}`
+                      }
+                      onClick={() => markItemAsSeen(selectedClass.pinnedFocus!.itemId)}
+                      className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-all shadow-xs"
+                    >
+                      Mở ngay
+                    </a>
+                    {isTeacherView && (
+                      <button
+                        type="button"
+                        onClick={() => handlePinFocus(selectedClass.pinnedFocus!.type, selectedClass.pinnedFocus!.itemId, selectedClass.pinnedFocus!.title)}
+                        className="px-3 py-2 bg-white hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold cursor-pointer"
+                      >
+                        Bỏ ghim
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Student New Assignment Banner */}
+              {!isTeacherView && getUnseenIdsForClass(selectedClass, myNdid).length > 0 && (
+                <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <Bell className="w-4 h-4 text-blue-600 shrink-0 animate-bounce" />
+                    <span className="text-xs font-bold text-blue-900">
+                      Bạn có {getUnseenIdsForClass(selectedClass, myNdid).length} bài học / đề kiểm tra mới chưa xem trong lớp này.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={markAllAsSeenInClass}
+                    className="px-3 py-1.5 bg-white hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-black cursor-pointer shrink-0"
+                  >
+                    Đánh dấu đã xem tất cả
+                  </button>
+                </div>
+              )}
+
+              {/* Class Announcements Board */}
+              <div className="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Megaphone className="w-4 h-4 text-blue-600" />
+                    <h3 className="text-sm font-black text-slate-900">Bảng thông báo lớp học</h3>
+                  </div>
+                  <span className="text-[11px] font-bold text-slate-400">
+                    {(selectedClass.announcements || []).length} thông báo
+                  </span>
+                </div>
+                {isTeacherView && (
+                  <form onSubmit={handlePostAnnouncement} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="Nhập thông báo ngắn cho lớp học..."
+                      value={announcementInput}
+                      onChange={(e) => setAnnouncementInput(e.target.value)}
+                      className="flex-1 px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    <button
+                      type="submit"
+                      disabled={postingAnnouncement || !announcementInput.trim()}
+                      className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-black cursor-pointer shrink-0"
+                    >
+                      {postingAnnouncement ? 'Đang đăng...' : 'Đăng'}
+                    </button>
+                  </form>
+                )}
+                {(selectedClass.announcements || []).length === 0 ? (
+                  <p className="text-xs text-slate-400 font-medium">Chưa có thông báo nào từ giáo viên.</p>
+                ) : (
+                  <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                    {(selectedClass.announcements || []).map((ann) => (
+                      <div key={ann.id} className="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-start justify-between gap-3">
+                        <p className="text-xs text-slate-700 font-semibold leading-relaxed">{ann.content}</p>
+                        <span className="text-[10px] text-slate-400 font-bold shrink-0">
+                          {new Date(ann.createdAt).toLocaleDateString('vi-VN')}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Class learning resources: Learn lessons and Quiz LC */}
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                 <section className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm space-y-4">
@@ -1007,11 +1499,10 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
                     <div className="flex items-center gap-2"><BookMarked className="w-5 h-5 text-emerald-600" /><h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">Bài học được giao ({selectedClass.assignedLessonIds?.length || 0})</h3></div>
                   </div>
                   {isTeacherView && <div className="flex gap-2">
-                    <select value={selectedLessonToAssign} onChange={(e) => setSelectedLessonToAssign(e.target.value)} className="min-w-0 flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold">
-                      <option value="">-- Chọn bài học từ /learn --</option>
-                      {availableLessons.filter((lesson) => !(selectedClass.assignedLessonIds || []).includes(lesson.id)).map((lesson) => <option key={lesson.id} value={lesson.id}>[{lesson.subject}] {lesson.title}</option>)}
-                    </select>
-                    <button type="button" onClick={handleAssignLesson} disabled={!selectedLessonToAssign} className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold"><Plus className="w-3.5 h-3.5 inline mr-1" />Giao</button>
+                    <button type="button" onClick={() => openPicker('lesson')} className="min-w-0 flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-left truncate hover:border-blue-400 transition-colors cursor-pointer">
+                      {selectedLessonToAssign ? (() => { const l = availableLessons.find((x) => x.id === selectedLessonToAssign); return l ? `[${l.subject}] ${l.title}` : selectedLessonToAssign; })() : '-- Bấm để chọn bài học --'}
+                    </button>
+                    <button type="button" onClick={handleAssignLesson} disabled={!selectedLessonToAssign} className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold cursor-pointer"><Plus className="w-3.5 h-3.5 inline mr-1" />Giao</button>
                   </div>}
                   {(selectedClass.assignedLessonIds || []).length === 0 ? <p className="py-4 text-center text-xs text-slate-400">Chưa giao bài học nào.</p> : <div className="space-y-2">
                     {(selectedClass.assignedLessonIds || []).map((lessonId) => {
@@ -1025,11 +1516,10 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
                 <section className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm space-y-4">
                   <div className="flex items-center gap-2 border-b border-slate-100 pb-3"><GraduationCap className="w-5 h-5 text-violet-600" /><h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">Quiz LC được giao ({selectedClass.assignedQuizIds?.length || 0})</h3></div>
                   {isTeacherView && <div className="flex gap-2">
-                    <select value={selectedQuizToAssign} onChange={(e) => setSelectedQuizToAssign(e.target.value)} className="min-w-0 flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold">
-                      <option value="">-- Chọn Quiz LC --</option>
-                      {availableQuizzes.filter((quiz) => !(selectedClass.assignedQuizIds || []).includes(quiz.id)).map((quiz) => <option key={quiz.id} value={quiz.id}>[{quiz.subject}] {quiz.title}</option>)}
-                    </select>
-                    <button type="button" onClick={handleAssignQuiz} disabled={!selectedQuizToAssign} className="px-3 py-2 bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold"><Plus className="w-3.5 h-3.5 inline mr-1" />Giao</button>
+                    <button type="button" onClick={() => openPicker('quiz')} className="min-w-0 flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-left truncate hover:border-blue-400 transition-colors cursor-pointer">
+                      {selectedQuizToAssign ? (() => { const q = availableQuizzes.find((x) => x.id === selectedQuizToAssign); return q ? `[${q.subject}] ${q.title}` : selectedQuizToAssign; })() : '-- Bấm để chọn Quiz LC --'}
+                    </button>
+                    <button type="button" onClick={handleAssignQuiz} disabled={!selectedQuizToAssign} className="px-3 py-2 bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold cursor-pointer"><Plus className="w-3.5 h-3.5 inline mr-1" />Giao</button>
                   </div>}
                   {(selectedClass.assignedQuizIds || []).length === 0 ? <p className="py-4 text-center text-xs text-slate-400">Chưa giao Quiz LC nào.</p> : <div className="space-y-2">
                     {(selectedClass.assignedQuizIds || []).map((quizId) => {
@@ -1052,20 +1542,13 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
 
                   {isTeacherView && (
                     <div className="flex items-center gap-2 flex-wrap">
-                      <select
-                        value={selectedExamToAssign}
-                        onChange={(e) => setSelectedExamToAssign(e.target.value)}
-                        className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 max-w-xs"
+                      <button
+                        type="button"
+                        onClick={() => openPicker('exam')}
+                        className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 hover:border-blue-400 transition-colors max-w-xs truncate text-left cursor-pointer"
                       >
-                        <option value="">-- Chọn đề từ hệ thống để giao --</option>
-                        {quizzes
-                          .filter((q) => !(selectedClass.assignedExamIds || []).includes(q.id))
-                          .map((q) => (
-                            <option key={q.id} value={q.id}>
-                              [{q.grade || 'Toàn khối'}] {q.title}{q.isHidden ? ' (Đã ẩn)' : ''}
-                            </option>
-                          ))}
-                      </select>
+                        {selectedExamToAssign ? (() => { const q = quizzes.find((x) => x.id === selectedExamToAssign); return q ? `[${q.grade || 'Toàn khối'}] ${q.title}` : selectedExamToAssign; })() : '-- Bấm để chọn đề --'}
+                      </button>
                       <button
                         type="button"
                         onClick={handleAssignExam}
@@ -1569,9 +2052,32 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
                     type="text"
                     placeholder="Ví dụ: 12A1-2026 (để trống sẽ tự sinh mã)"
                     value={customClassId}
-                    onChange={(e) => setCustomClassId(e.target.value.replace(/\s+/g, ''))}
+                    onChange={(e) => {
+                      setCustomClassId(normalizeClassCode(e.target.value));
+                      if (codeSuggestions.length > 0) setCodeSuggestions([]);
+                    }}
                     className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-800 uppercase focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
+                  {codeSuggestions.length > 0 && (
+                    <div className="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-xl space-y-1.5">
+                      <p className="text-[11px] font-bold text-amber-800">Mã lớp đã tồn tại. Chọn nhanh mã khả dụng:</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {codeSuggestions.map((sug) => (
+                          <button
+                            key={sug}
+                            type="button"
+                            onClick={() => {
+                              setCustomClassId(sug);
+                              setCodeSuggestions([]);
+                            }}
+                            className="px-2.5 py-1 bg-white hover:bg-amber-100 border border-amber-300 rounded-lg text-[11px] font-mono font-black text-amber-900 cursor-pointer transition-all"
+                          >
+                            {sug}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <p className="text-[10px] text-slate-400 mt-1">
                     ID này sẽ dùng trực tiếp trên URL: <code className="text-blue-600 font-bold">/teacher/class/?id=&lt;ID&gt;</code>
                   </p>
@@ -1592,20 +2098,22 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
 
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">Khối lớp:</label>
-                <select
-                  value={classGrade}
-                  onChange={(e) => setClassGrade(e.target.value)}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="Lớp 10">Lớp 10</option>
-                  <option value="Lớp 11">Lớp 11</option>
-                  <option value="Lớp 12">Lớp 12</option>
-                  <option value="Lớp 6">Lớp 6</option>
-                  <option value="Lớp 7">Lớp 7</option>
-                  <option value="Lớp 8">Lớp 8</option>
-                  <option value="Lớp 9">Lớp 9</option>
-                  <option value="Khác">Khối khác</option>
-                </select>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {['Lớp 6', 'Lớp 7', 'Lớp 8', 'Lớp 9', 'Lớp 10', 'Lớp 11', 'Lớp 12', 'Khác'].map((grade) => (
+                    <button
+                      key={grade}
+                      type="button"
+                      onClick={() => setClassGrade(grade)}
+                      className={`px-2 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                        classGrade === grade
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-400'
+                      }`}
+                    >
+                      {grade === 'Khác' ? 'Khối khác' : grade}
+                    </button>
+                  ))}
+                </div>
           </div>
 
               <div>
@@ -1689,6 +2197,213 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
             []
           }
         />
+      )}
+
+      {/* Safe Delete Class Confirmation Modal */}
+      {classToDelete && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full border border-slate-200 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5 text-rose-600">
+                <Trash2 className="w-5 h-5" />
+                <h3 className="text-base font-black text-slate-900">Xác nhận xóa lớp học</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setClassToDelete(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl cursor-pointer"
+                aria-label="Đóng"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl space-y-1 text-xs text-rose-900">
+              <p><strong>Tên lớp:</strong> {classToDelete.name}</p>
+              <p><strong>Mã lớp:</strong> <span className="font-mono">{classToDelete.joinCode || classToDelete.id}</span></p>
+              <p><strong>Học sinh đang tham gia:</strong> {classToDelete.studentNdids?.length || 0} học sinh</p>
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Hành động này sẽ xóa vĩnh viễn lớp học khỏi hệ thống và không thể hoàn tác. Bạn có chắc chắn muốn tiếp tục?
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setClassToDelete(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={deletingClass}
+                onClick={handleConfirmDeleteClass}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-xl text-xs font-black cursor-pointer"
+              >
+                {deletingClass ? 'Đang xóa...' : 'Xác nhận xóa lớp'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* QR Code Modal */}
+      {qrModalClass && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-sm w-full border border-slate-200 shadow-xl space-y-4 text-center">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-slate-900">Mã QR vào lớp</h3>
+              <button
+                type="button"
+                onClick={() => setQrModalClass(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl cursor-pointer"
+                aria-label="Đóng"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs font-bold text-slate-600">{qrModalClass.name}</p>
+            {qrDataUrl ? (
+              <img src={qrDataUrl} alt="QR Code lớp học" className="w-48 h-48 mx-auto rounded-2xl border border-slate-200 p-2 bg-white" />
+            ) : (
+              <div className="w-48 h-48 mx-auto rounded-2xl bg-slate-100 flex items-center justify-center text-xs text-slate-400">
+                Đang tạo mã QR...
+              </div>
+            )}
+            <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs font-mono font-black text-blue-700">
+              Mã lớp: {qrModalClass.joinCode || qrModalClass.id}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const url = `https://lcedu-vn.web.app/class/${encodeURIComponent(qrModalClass.joinCode || qrModalClass.id)}`;
+                navigator.clipboard?.writeText(url).then(() => onToast('Đã sao chép liên kết lớp học!'));
+              }}
+              className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black cursor-pointer"
+            >
+              Sao chép liên kết lớp
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Searchable Picker Modal (Lessons / Quizzes / Exams) */}
+      {pickerModal.type && selectedClass && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" onClick={closePicker}>
+          <div className="bg-white rounded-3xl p-5 max-w-lg w-full border border-slate-200 shadow-xl space-y-4 max-h-[80vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-slate-900">
+                {pickerModal.type === 'lesson'
+                  ? 'Chọn bài học để giao'
+                  : pickerModal.type === 'quiz'
+                    ? 'Chọn Quiz LC để giao'
+                    : 'Chọn đề kiểm tra để giao'}
+              </h3>
+              <button
+                type="button"
+                onClick={closePicker}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl cursor-pointer"
+                aria-label="Đóng"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+              <Search className="w-4 h-4 text-slate-400 shrink-0" />
+              <input
+                type="text"
+                autoFocus
+                placeholder="Tìm theo tên, môn học hoặc khối..."
+                value={pickerModal.search}
+                onChange={(e) => setPickerModal((prev) => ({ ...prev, search: e.target.value }))}
+                className="w-full bg-transparent text-xs font-bold text-slate-800 focus:outline-none"
+              />
+            </div>
+            <div className="overflow-y-auto space-y-1.5 pr-1 flex-1 min-h-[180px]">
+              {(() => {
+                const q = pickerModal.search.trim().toLowerCase();
+                if (pickerModal.type === 'lesson') {
+                  const items = availableLessons
+                    .filter((l) => !(selectedClass.assignedLessonIds || []).includes(l.id))
+                    .filter((l) => !q || `${l.subject} ${l.title}`.toLowerCase().includes(q));
+                  if (items.length === 0) return <p className="text-center text-xs text-slate-400 py-8">Không tìm thấy bài học phù hợp.</p>;
+                  return items.map((lesson) => (
+                    <button
+                      key={lesson.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedLessonToAssign(lesson.id);
+                        closePicker();
+                      }}
+                      className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                        selectedLessonToAssign === lesson.id
+                          ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
+                          : 'bg-slate-50 border-slate-200 hover:border-blue-400 text-slate-800'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold truncate">{lesson.title}</p>
+                        <p className="text-[10px] text-slate-500 font-bold">{lesson.subject || 'Tài liệu học tập'}</p>
+                      </div>
+                      {selectedLessonToAssign === lesson.id && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
+                    </button>
+                  ));
+                }
+                if (pickerModal.type === 'quiz') {
+                  const items = availableQuizzes
+                    .filter((qz) => !(selectedClass.assignedQuizIds || []).includes(qz.id))
+                    .filter((qz) => !q || `${qz.subject} ${qz.title}`.toLowerCase().includes(q));
+                  if (items.length === 0) return <p className="text-center text-xs text-slate-400 py-8">Không tìm thấy Quiz LC phù hợp.</p>;
+                  return items.map((quiz) => (
+                    <button
+                      key={quiz.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedQuizToAssign(quiz.id);
+                        closePicker();
+                      }}
+                      className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                        selectedQuizToAssign === quiz.id
+                          ? 'bg-violet-50 border-violet-500 text-violet-900'
+                          : 'bg-slate-50 border-slate-200 hover:border-blue-400 text-slate-800'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold truncate">{quiz.title}</p>
+                        <p className="text-[10px] text-slate-500 font-bold">{quiz.subject || 'Quiz LC'} · {quiz.questions?.length || 0} câu</p>
+                      </div>
+                      {selectedQuizToAssign === quiz.id && <Check className="w-4 h-4 text-violet-600 shrink-0" />}
+                    </button>
+                  ));
+                }
+                const items = quizzes
+                  .filter((ex) => !(selectedClass.assignedExamIds || []).includes(ex.id))
+                  .filter((ex) => !q || `${ex.grade || ''} ${ex.title}`.toLowerCase().includes(q));
+                if (items.length === 0) return <p className="text-center text-xs text-slate-400 py-8">Không tìm thấy đề kiểm tra phù hợp.</p>;
+                return items.map((exam) => (
+                  <button
+                    key={exam.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedExamToAssign(exam.id);
+                      closePicker();
+                    }}
+                    className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                      selectedExamToAssign === exam.id
+                        ? 'bg-blue-50 border-blue-500 text-blue-900'
+                        : 'bg-slate-50 border-slate-200 hover:border-blue-400 text-slate-800'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold truncate">{exam.title}{exam.isHidden ? ' (Đã ẩn)' : ''}</p>
+                      <p className="text-[10px] text-slate-500 font-bold">{exam.grade || 'Toàn khối'}</p>
+                    </div>
+                    {selectedExamToAssign === exam.id && <Check className="w-4 h-4 text-blue-600 shrink-0" />}
+                  </button>
+                ));
+              })()}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

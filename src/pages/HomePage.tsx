@@ -33,7 +33,7 @@ export interface PortalHomepageConfig {
 const DEFAULT_HOMEPAGE_CONFIG: PortalHomepageConfig = {
   introTitle: 'LC Edu — Nền tảng Giáo dục & Khảo thí Trực tuyến',
   introTagline: 'Học tập thông minh · Khảo thí chuẩn mực · Tương tác thời gian thực',
-  introDescription: 'Hệ thống tích hợp toàn diện các phân hệ: Soạn bài học & tài liệu đa phương tiện, khảo thí GDPT 2018, đấu trí Quiz trực tiếp, mô phỏng thí nghiệm vật lý, thời khóa biểu và quản lý lớp học trực tuyến.',
+  introDescription: '',
   socialLinks: [
     {
       id: 'fb-official',
@@ -70,37 +70,88 @@ export default function HomePage({ currentUser }: HomePageProps) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let unsub: (() => void) | null = null;
+    let unsubFirestore: (() => void) | null = null;
+    let unsubRtdb: (() => void) | null = null;
     let isCancelled = false;
+
+    const applyData = (data: any) => {
+      if (!data) return;
+      setConfig({
+        introTitle: data.introTitle?.trim() || DEFAULT_HOMEPAGE_CONFIG.introTitle,
+        introTagline: data.introTagline?.trim() || DEFAULT_HOMEPAGE_CONFIG.introTagline,
+        introDescription: data.introDescription?.trim() || DEFAULT_HOMEPAGE_CONFIG.introDescription,
+        socialLinks: Array.isArray(data.socialLinks) ? data.socialLinks : DEFAULT_HOMEPAGE_CONFIG.socialLinks
+      });
+      setLoading(false);
+    };
 
     const loadConfig = async () => {
       try {
-        const db = (window as any).firestoreDb || (window as any).db;
+        // Chờ firebase khởi tạo nếu chưa có
+        let db = (window as any).firebaseFirestore || (window as any).firestoreDb || (window as any).db;
+        let rtdb = (window as any).firebaseDb || (window as any).rtdb;
+
+        if (!db && !rtdb) {
+          await new Promise((res) => {
+            if ((window as any).firebaseFirestore || (window as any).firebaseDb) return res(true);
+            window.addEventListener('firebase-ready', () => res(true), { once: true });
+            setTimeout(res, 2000);
+          });
+          db = (window as any).firebaseFirestore || (window as any).firestoreDb || (window as any).db;
+          rtdb = (window as any).firebaseDb || (window as any).rtdb;
+        }
+
+        // 1. Lắng nghe Firestore Realtime
         if (db) {
-          const { doc, onSnapshot } = await import(
-            'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
-          );
-          unsub = onSnapshot(
-            doc(db, 'system_config', 'portal_homepage'),
-            (snap: any) => {
-              if (isCancelled) return;
-              if (snap && snap.exists && snap.exists()) {
-                const data = snap.data();
-                setConfig({
-                  introTitle: data.introTitle?.trim() || DEFAULT_HOMEPAGE_CONFIG.introTitle,
-                  introTagline: data.introTagline?.trim() || DEFAULT_HOMEPAGE_CONFIG.introTagline,
-                  introDescription: data.introDescription?.trim() || DEFAULT_HOMEPAGE_CONFIG.introDescription,
-                  socialLinks: Array.isArray(data.socialLinks) ? data.socialLinks : DEFAULT_HOMEPAGE_CONFIG.socialLinks
-                });
+          try {
+            const { doc, onSnapshot } = await import(
+              'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+            );
+            unsubFirestore = onSnapshot(
+              doc(db, 'system_config', 'portal_homepage'),
+              (snap: any) => {
+                if (isCancelled) return;
+                if (snap && snap.exists && snap.exists()) {
+                  applyData(snap.data());
+                } else {
+                  setLoading(false);
+                }
+              },
+              (err: any) => {
+                console.warn('[HomePage] Firestore snapshot warning:', err);
+                if (!isCancelled) setLoading(false);
               }
-              setLoading(false);
-            },
-            (err: any) => {
-              console.warn('[HomePage] Snapshot warning:', err);
-              if (!isCancelled) setLoading(false);
-            }
-          );
-        } else {
+            );
+          } catch (fsErr) {
+            console.warn('[HomePage] Firestore listen error:', fsErr);
+          }
+        }
+
+        // 2. Lắng nghe Realtime Database song song
+        if (rtdb) {
+          try {
+            const { ref, onValue } = await import(
+              'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js' as any
+            );
+            unsubRtdb = onValue(
+              ref(rtdb, 'system_config/portal_homepage'),
+              (snap: any) => {
+                if (isCancelled) return;
+                const val = snap.val();
+                if (val) {
+                  applyData(val);
+                }
+              },
+              (rtdbErr: any) => {
+                console.warn('[HomePage] RTDB listener error:', rtdbErr);
+              }
+            );
+          } catch (rtdbImportErr) {
+            console.warn('[HomePage] RTDB import error:', rtdbImportErr);
+          }
+        }
+
+        if (!db && !rtdb) {
           setLoading(false);
         }
       } catch (err) {
@@ -113,7 +164,8 @@ export default function HomePage({ currentUser }: HomePageProps) {
 
     return () => {
       isCancelled = true;
-      if (unsub) unsub();
+      if (unsubFirestore) unsubFirestore();
+      if (unsubRtdb) unsubRtdb();
     };
   }, []);
 
@@ -208,6 +260,16 @@ export default function HomePage({ currentUser }: HomePageProps) {
 
   const navCards = [
     {
+      href: '/status',
+      title: 'Bảng tin Status LC',
+      badge: 'Cộng đồng học tập',
+      description: 'Bảng tin chia sẻ bài viết, bài học, trao đổi công thức Toán LaTeX, hình ảnh và đính kèm tài liệu với cộng đồng.',
+      icon: Rss,
+      gradient: 'from-rose-500 to-amber-500',
+      badgeBg: 'bg-rose-50 text-rose-700 border-rose-200',
+      actionText: 'Xem Bảng tin'
+    },
+    {
       href: '/learn',
       title: 'Tài liệu học tập',
       badge: 'Bố cục A4 & AI',
@@ -238,16 +300,6 @@ export default function HomePage({ currentUser }: HomePageProps) {
       actionText: 'Mở Quiz LC'
     },
     {
-      href: '/status',
-      title: 'Bảng tin Status LC',
-      badge: 'Cộng đồng học tập',
-      description: 'Bảng tin chia sẻ bài viết, bài học, trao đổi công thức Toán LaTeX, hình ảnh và đính kèm tài liệu với cộng đồng.',
-      icon: Rss,
-      gradient: 'from-rose-500 to-amber-500',
-      badgeBg: 'bg-rose-50 text-rose-700 border-rose-200',
-      actionText: 'Xem Bảng tin'
-    },
-    {
       href: '/physics-lab',
       title: 'Thí nghiệm Vật lý',
       badge: 'Mô phỏng trực quan',
@@ -256,16 +308,6 @@ export default function HomePage({ currentUser }: HomePageProps) {
       gradient: 'from-sky-500 to-cyan-600',
       badgeBg: 'bg-sky-50 text-sky-700 border-sky-200',
       actionText: 'Vào Thí nghiệm'
-    },
-    {
-      href: '/timetable',
-      title: 'Thời khóa biểu',
-      badge: 'Lịch học thông minh',
-      description: 'Quản lý lịch học theo tuần, nhắc nhở tiết học, ghi chú sự kiện học đường và tùy biến giao diện trực quan.',
-      icon: Calendar,
-      gradient: 'from-amber-500 to-orange-600',
-      badgeBg: 'bg-amber-50 text-amber-700 border-amber-200',
-      actionText: 'Xem TKB'
     },
     {
       href: '/class',
@@ -302,35 +344,42 @@ export default function HomePage({ currentUser }: HomePageProps) {
   return (
     <div className="flex-1 w-full overflow-y-auto overscroll-y-contain px-4 sm:px-6 py-6 sm:py-8 max-w-6xl mx-auto space-y-8 select-none">
       {/* Hero Introduction Card */}
-      <div className="relative overflow-hidden rounded-3xl bg-white/80 backdrop-blur-xl border border-slate-200/80 p-6 sm:p-10 shadow-sm transition-all">
-        {/* Ambient Top Glow */}
-        <div className="absolute top-0 right-0 w-80 h-80 bg-blue-400/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
-        <div className="absolute bottom-0 left-0 w-72 h-72 bg-sky-400/10 rounded-full blur-3xl pointer-events-none -ml-20 -mb-20" />
+      <section
+        className="relative overflow-hidden rounded-[24px] sm:rounded-3xl p-6 sm:p-10 text-white shadow-lg shadow-blue-600/15 transition-all"
+        style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #3b82f6 55%, #93c5fd 130%)' }}
+      >
+        {/* Background Glass Highlights per /exam hero */}
+        <div className="absolute right-[-50px] top-[-50px] w-[240px] h-[240px] rounded-full bg-white/10 pointer-events-none" />
+        <div className="absolute right-[60px] bottom-[-70px] w-[180px] h-[180px] rounded-full bg-[#e0f2fe]/30 pointer-events-none" />
+        <div className="absolute -left-12 -bottom-12 w-48 h-48 rounded-full bg-white/5 pointer-events-none" />
 
         <div className="relative z-10 max-w-3xl space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50/90 border border-blue-200/80 text-blue-700 text-xs font-black tracking-wide">
-            <Sparkles size={13} className="text-blue-600" />
-            <span>LC Edu Portal</span>
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Brand Logo Box */}
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/20 border-2 border-white/60 flex items-center justify-center shrink-0 shadow-inner p-2 backdrop-blur-xs">
+              <img src="/assets/images/logo.svg" alt="LC Edu" className="w-full h-full object-contain drop-shadow" />
+            </div>
+
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white text-xs font-black tracking-wide shadow-xs">
+              <Sparkles size={13} className="text-amber-300" />
+              <span>LC Edu Portal</span>
+            </div>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 tracking-tight leading-tight">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight leading-tight drop-shadow-xs">
             {config.introTitle}
           </h1>
 
           {config.introTagline && (
-            <p className="text-sm sm:text-base font-bold text-blue-600/90">
+            <p className="text-sm sm:text-base font-extrabold text-[#bae6fd]">
               {config.introTagline}
             </p>
           )}
 
-          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
-            {config.introDescription}
-          </p>
-
           {/* Social Links Bar */}
           {config.socialLinks && config.socialLinks.length > 0 && (
-            <div className="pt-2 sm:pt-4 border-t border-slate-100 flex flex-wrap items-center gap-2 sm:gap-3">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 mr-1">
+            <div className="pt-3 sm:pt-4 border-t border-white/20 flex flex-wrap items-center gap-2 sm:gap-3">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-white/80 flex items-center gap-1.5 mr-1">
                 <Share2 size={13} />
                 <span>Kênh kết nối:</span>
               </span>
@@ -341,18 +390,18 @@ export default function HomePage({ currentUser }: HomePageProps) {
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50/90 hover:bg-white border border-slate-200/80 text-xs font-bold text-slate-700 hover:text-blue-600 hover:border-blue-200 shadow-2xs hover:shadow-xs hover:-translate-y-0.5 active:scale-95 transition-all"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white text-xs font-bold text-white hover:text-blue-700 border border-white/30 hover:border-white shadow-xs hover:shadow-md hover:-translate-y-0.5 active:scale-95 transition-all backdrop-blur-md"
                   title={item.name}
                 >
                   {renderSocialIcon(item)}
                   <span>{item.name}</span>
-                  <ExternalLink size={11} className="text-slate-400 shrink-0" />
+                  <ExternalLink size={11} className="opacity-70 shrink-0" />
                 </a>
               ))}
             </div>
           )}
         </div>
-      </div>
+      </section>
 
       {/* Bento Grid Sub-Pages Navigation */}
       <div>

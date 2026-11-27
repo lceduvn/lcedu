@@ -1,7 +1,8 @@
 /**
- * LCAIAssistantModal.tsx — Hộp thoại Trợ lý Học tập LCAI Đa phiên (Multi-Session Chat)
+ * LCAIAssistantModal.tsx — Hộp thoại Trợ lý Học tập LCAI Đa phiên & Đồng bộ Đa Thiết bị (Cross-Device Cloud Sync)
  * Hỗ trợ lưu trữ lịch sử nhiều cuộc trò chuyện như ChatGPT/Gemini, ghi nhớ ngữ cảnh đa lượt (Multi-turn),
- * nhận diện danh tính người dùng và ngữ cảnh trang web, phong cách tự nhiên đa dạng, tuân thủ LCRichEditor.
+ * đồng bộ hóa đám mây Firestore theo tài khoản người dùng (CodeID), nhận diện danh tính và ngữ cảnh trang web,
+ * tuân thủ chuẩn công cụ Nhập liệu LC (LCRichEditor).
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { 
@@ -17,28 +18,39 @@ import {
   PanelLeftOpen, 
   Clock,
   ChevronRight,
-  User as UserIcon
+  User as UserIcon,
+  Cloud,
+  CloudOff,
+  Loader2,
+  CheckCheck
 } from 'lucide-react';
 import { executeLCAIApiCall, LCAIContent } from '../services/lcaiApiService';
+import { 
+  LCAIMessage as Message, 
+  LCAIChatSession as ChatSession,
+  LCAISyncStatus,
+  loadLocalLCAISessions,
+  saveLocalLCAISessions,
+  syncSessionToCloud,
+  deleteSessionFromCloud,
+  subscribeLCAIChatSessions
+} from '../services/lcaiSyncService';
 import { LCRichEditor } from './LCRichEditor';
 import { RichMediaRenderer } from '../status/components/RichMediaRenderer';
 
-export interface Message {
-  id: string;
-  sender: 'user' | 'assistant';
-  text: string;
-  timestamp: number;
-}
+export type { Message, ChatSession };
 
-export interface ChatSession {
-  id: string;
-  title: string;
-  createdAt: number;
-  updatedAt: number;
-  messages: Message[];
+export function cleanSessionTitle(raw: string): string {
+  if (!raw) return 'Cuộc trò chuyện mới';
+  // Strip HTML tags
+  let cleaned = raw.replace(/<[^>]*>/g, ' ');
+  // Strip markdown symbols and excessive punctuation
+  cleaned = cleaned.replace(/[$#*_`~[\]()]/g, ' ');
+  // Normalize whitespace
+  cleaned = cleaned.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return 'Cuộc trò chuyện mới';
+  return cleaned.slice(0, 36) + (cleaned.length > 36 ? '...' : '');
 }
-
-const SESSIONS_STORAGE_KEY = 'lcai_chat_sessions_v2';
 
 function getCurrentUserInfo() {
   let profile: any = null;
@@ -52,8 +64,8 @@ function getCurrentUserInfo() {
   const name = profile?.displayName || profile?.name || profile?.lcid || profile?.ndid || '';
   const lcid = profile?.lcid || profile?.ndid || '';
   const codeId = profile?.codeId || '';
-  const isOwner = profile?.role === 'admin' && (profile?.adminLevel === 'owner' || codeId === '0000');
-  const isAdmin = isOwner || profile?.role === 'admin' || profile?.adminLevel === 'admin';
+  const isOwner = profile?.adminLevel === 'owner' || profile?.role === 'owner';
+  const isAdmin = isOwner || profile?.role === 'admin' || profile?.adminLevel === 'admin' || codeId === '0000';
   const isTeacher = profile?.eduRole === 'teacher' || profile?.isVerifiedTeacher || profile?.teacherTier === 'verified';
   
   let roleName = 'Khách chưa đăng nhập';
@@ -99,28 +111,9 @@ function createNewSession(userInfo: ReturnType<typeof getCurrentUserInfo>): Chat
     createdAt: now,
     updatedAt: now,
     messages: [createWelcomeMessage(userInfo)],
+    authorCodeId: userInfo.codeId,
+    authorLcid: userInfo.lcid,
   };
-}
-
-function loadSavedSessions(): ChatSession[] {
-  try {
-    const raw = localStorage.getItem(SESSIONS_STORAGE_KEY);
-    if (raw) {
-      const parsed: ChatSession[] = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
-      }
-    }
-  } catch (_) {}
-  return [];
-}
-
-function saveSessions(sessions: ChatSession[]) {
-  try {
-    localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
-  } catch (err) {
-    console.warn('[LCAI] Lỗi lưu lịch sử trò chuyện:', err);
-  }
 }
 
 function formatSessionTime(timestamp: number): string {
@@ -137,15 +130,20 @@ export const LCAIAssistantModal: React.FC<{
   onClose: () => void;
   initialPrompt?: string;
 }> = ({ isOpen, onClose, initialPrompt }) => {
+  const initialUserInfo = getCurrentUserInfo();
+
   const [sessions, setSessions] = useState<ChatSession[]>(() => {
-    const saved = loadSavedSessions();
-    if (saved.length > 0) return saved;
-    const initialInfo = getCurrentUserInfo();
-    return [createNewSession(initialInfo)];
+    const cached = loadLocalLCAISessions(initialUserInfo.codeId);
+    if (cached.length > 0) return cached;
+    return [createNewSession(initialUserInfo)];
   });
 
   const [activeSessionId, setActiveSessionId] = useState<string>(() => {
     return sessions[0]?.id || '';
+  });
+
+  const [syncStatus, setSyncStatus] = useState<LCAISyncStatus>(() => {
+    return initialUserInfo.codeId ? 'syncing' : 'guest';
   });
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -156,14 +154,74 @@ export const LCAIAssistantModal: React.FC<{
   // Đồng bộ session đang kích hoạt
   const currentSession = sessions.find((s) => s.id === activeSessionId) || sessions[0] || createNewSession(getCurrentUserInfo());
 
-  // Lưu sessions mỗi khi có thay đổi
+  // Lưu sessions vào cache cục bộ mỗi khi có thay đổi
   useEffect(() => {
     if (sessions.length > 0) {
-      saveSessions(sessions);
+      const userInfo = getCurrentUserInfo();
+      saveLocalLCAISessions(userInfo.codeId, sessions);
     }
   }, [sessions]);
 
-  // Nhận initialPrompt khi mở từ bên ngoài
+  // Đảm bảo activeSessionId luôn trỏ vào một session hợp lệ
+  useEffect(() => {
+    if (sessions.length > 0 && !sessions.some((s) => s.id === activeSessionId)) {
+      setActiveSessionId(sessions[0].id);
+    }
+  }, [sessions, activeSessionId]);
+
+  // Lắng nghe và đồng bộ dữ liệu thời gian thực từ Firestore đám mây (Cross-Device Cloud Sync)
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const userInfo = getCurrentUserInfo();
+    const codeId = userInfo.codeId;
+
+    if (!codeId) {
+      setSyncStatus('guest');
+      return;
+    }
+
+    let isMounted = true;
+    let unsubscribe: (() => void) | null = null;
+
+    const startSync = async () => {
+      unsubscribe = await subscribeLCAIChatSessions(
+        codeId,
+        (cloudSessions) => {
+          if (!isMounted) return;
+          if (cloudSessions.length > 0) {
+            setSessions((prev) => {
+              // Gộp các session đám mây với session mới tạo tại máy cục bộ (nếu có tin nhắn chưa kịp lên cloud)
+              const cloudMap = new Map(cloudSessions.map((s) => [s.id, s]));
+              const localUnsynced = prev.filter(
+                (s) => !cloudMap.has(s.id) && s.messages.some((m) => m.sender === 'user')
+              );
+              const merged = [...localUnsynced, ...cloudSessions];
+              merged.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+              return merged;
+            });
+            saveLocalLCAISessions(codeId, cloudSessions);
+          }
+        },
+        (status) => {
+          if (isMounted) {
+            setSyncStatus(status);
+          }
+        }
+      );
+    };
+
+    startSync();
+
+    return () => {
+      isMounted = false;
+      if (typeof unsubscribe === 'function') {
+        unsubscribe();
+      }
+    };
+  }, [isOpen]);
+
+  // Nhận initialPrompt khi mở từ bên ngoài (như click gợi ý bài giảng, câu hỏi...)
   useEffect(() => {
     if (initialPrompt && isOpen) {
       handleSend(initialPrompt);
@@ -176,29 +234,46 @@ export const LCAIAssistantModal: React.FC<{
   }, [currentSession.messages, loading]);
 
   // Tạo cuộc trò chuyện mới
-  const handleCreateNewSession = () => {
+  const handleCreateNewSession = async () => {
     const userInfo = getCurrentUserInfo();
     const newSess = createNewSession(userInfo);
+
     setSessions((prev) => [newSess, ...prev]);
     setActiveSessionId(newSess.id);
     setInputText('');
     setIsSidebarOpen(false);
+
+    // Đồng bộ lên đám mây nếu người dùng đã đăng nhập
+    if (userInfo.codeId) {
+      setSyncStatus('syncing');
+      await syncSessionToCloud(userInfo.codeId, newSess);
+      setSyncStatus('synced');
+    }
   };
 
   // Xóa một cuộc trò chuyện
-  const handleDeleteSession = (sessionId: string, e?: React.MouseEvent) => {
+  const handleDeleteSession = async (sessionId: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    const userInfo = getCurrentUserInfo();
     const remaining = sessions.filter((s) => s.id !== sessionId);
+
     if (remaining.length === 0) {
-      const userInfo = getCurrentUserInfo();
       const fresh = createNewSession(userInfo);
       setSessions([fresh]);
       setActiveSessionId(fresh.id);
+      if (userInfo.codeId) {
+        await syncSessionToCloud(userInfo.codeId, fresh);
+      }
     } else {
       setSessions(remaining);
       if (activeSessionId === sessionId) {
         setActiveSessionId(remaining[0].id);
       }
+    }
+
+    // Xóa khỏi đám mây Firestore
+    if (userInfo.codeId) {
+      await deleteSessionFromCloud(userInfo.codeId, sessionId);
     }
   };
 
@@ -207,6 +282,7 @@ export const LCAIAssistantModal: React.FC<{
     const query = (textToSend || inputText).trim();
     if (!query || loading) return;
 
+    const userInfo = getCurrentUserInfo();
     const userMsg: Message = {
       id: `u_${Date.now()}`,
       sender: 'user',
@@ -218,21 +294,27 @@ export const LCAIAssistantModal: React.FC<{
     const updatedMessages = [...currentSession.messages, userMsg];
     const isFirstQuestion = currentSession.messages.filter((m) => m.sender === 'user').length === 0;
     const newTitle = isFirstQuestion
-      ? query.slice(0, 32) + (query.length > 32 ? '...' : '')
+      ? cleanSessionTitle(query)
       : currentSession.title;
 
+    const updatedSessionWithUser: ChatSession = {
+      ...currentSession,
+      title: newTitle,
+      updatedAt: Date.now(),
+      messages: updatedMessages,
+    };
+
     setSessions((prev) =>
-      prev.map((s) =>
-        s.id === currentSession.id
-          ? {
-              ...s,
-              title: newTitle,
-              updatedAt: Date.now(),
-              messages: updatedMessages,
-            }
-          : s
-      )
+      prev.map((s) => (s.id === currentSession.id ? updatedSessionWithUser : s))
     );
+
+    // Đồng bộ ngay tin nhắn người dùng lên đám mây
+    if (userInfo.codeId) {
+      setSyncStatus('syncing');
+      syncSessionToCloud(userInfo.codeId, updatedSessionWithUser).then(() => {
+        setSyncStatus('synced');
+      });
+    }
 
     setInputText('');
     setLoading(true);
@@ -247,7 +329,6 @@ export const LCAIAssistantModal: React.FC<{
         }));
 
       // Thu thập thông tin người dùng và ngữ cảnh trang web hiện tại
-      const userInfo = getCurrentUserInfo();
       const userContext = `[THÔNG TIN NGƯỜI DÙNG HIỆN TẠI]:
 - Họ và tên: ${userInfo.name || 'Khách (chưa đăng nhập tài khoản)'}
 - LCID: ${userInfo.lcid || 'Chưa có'}
@@ -275,17 +356,22 @@ export const LCAIAssistantModal: React.FC<{
         timestamp: Date.now(),
       };
 
+      const updatedSessionWithAi: ChatSession = {
+        ...updatedSessionWithUser,
+        updatedAt: Date.now(),
+        messages: [...updatedMessages, aiMsg],
+      };
+
       setSessions((prev) =>
-        prev.map((s) =>
-          s.id === currentSession.id
-            ? {
-                ...s,
-                updatedAt: Date.now(),
-                messages: [...updatedMessages, aiMsg],
-              }
-            : s
-        )
+        prev.map((s) => (s.id === currentSession.id ? updatedSessionWithAi : s))
       );
+
+      // Đồng bộ câu trả lời của LCAI lên đám mây
+      if (userInfo.codeId) {
+        setSyncStatus('syncing');
+        await syncSessionToCloud(userInfo.codeId, updatedSessionWithAi);
+        setSyncStatus('synced');
+      }
     } catch (err: any) {
       console.error('[LCAI Modal] Lỗi gọi AI:', err);
       const errMsg: Message = {
@@ -297,17 +383,20 @@ export const LCAIAssistantModal: React.FC<{
           '). Bạn vui lòng kiểm tra lại kết nối hoặc thử lại sau nhé!',
         timestamp: Date.now(),
       };
+
+      const updatedSessionWithError: ChatSession = {
+        ...updatedSessionWithUser,
+        updatedAt: Date.now(),
+        messages: [...updatedMessages, errMsg],
+      };
+
       setSessions((prev) =>
-        prev.map((s) =>
-          s.id === currentSession.id
-            ? {
-                ...s,
-                updatedAt: Date.now(),
-                messages: [...updatedMessages, errMsg],
-              }
-            : s
-        )
+        prev.map((s) => (s.id === currentSession.id ? updatedSessionWithError : s))
       );
+
+      if (userInfo.codeId) {
+        syncSessionToCloud(userInfo.codeId, updatedSessionWithError);
+      }
     } finally {
       setLoading(false);
     }
@@ -339,15 +428,50 @@ export const LCAIAssistantModal: React.FC<{
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <span className="font-black text-sm sm:text-base tracking-tight truncate">
-                  {currentSession.title}
+                  {cleanSessionTitle(currentSession.title)}
                 </span>
                 <span className="px-1.5 py-0.5 text-[9px] font-black bg-amber-400 text-blue-950 rounded-full uppercase tracking-wider shrink-0">
                   2.0
                 </span>
+
+                {/* Huy hiệu Đồng bộ Đa Thiết bị (Cloud Sync Status Badge) */}
+                {syncStatus === 'synced' && (
+                  <div
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/40 text-emerald-100 text-[10px] font-bold shrink-0"
+                    title="Dữ liệu đã được đồng bộ tự động giữa các thiết bị (máy tính, điện thoại)"
+                  >
+                    <Cloud className="w-3 h-3 text-emerald-300" />
+                    <span className="hidden xs:inline">Đồng bộ</span>
+                  </div>
+                )}
+                {syncStatus === 'syncing' && (
+                  <div
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/40 text-sky-100 text-[10px] font-bold shrink-0"
+                    title="Đang đồng bộ với đám mây LC Edu..."
+                  >
+                    <Loader2 className="w-3 h-3 text-sky-300 animate-spin" />
+                    <span className="hidden xs:inline">Đang lưu...</span>
+                  </div>
+                )}
+                {syncStatus === 'guest' && (
+                  <div
+                    className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-300/30 text-amber-100 text-[10px] font-medium shrink-0"
+                    title="Đăng nhập tài khoản để tự động đồng bộ cuộc trò chuyện giữa các thiết bị"
+                  >
+                    <CloudOff className="w-3 h-3 text-amber-300" />
+                    <span>Lưu cục bộ</span>
+                  </div>
+                )}
+                {syncStatus === 'offline' && (
+                  <div
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-500/25 text-slate-200 text-[10px] font-medium shrink-0"
+                    title="Chế độ ngoại tuyến"
+                  >
+                    <CloudOff className="w-3 h-3 text-slate-300" />
+                    <span>Ngoại tuyến</span>
+                  </div>
+                )}
               </div>
-              <p className="text-[11px] text-blue-100 truncate">
-                LCAI · Trợ lý Học tập & Khảo thí LC Edu
-              </p>
             </div>
           </div>
 
@@ -421,7 +545,7 @@ export const LCAIAssistantModal: React.FC<{
                         <div className="flex items-center gap-2 min-w-0 flex-1">
                           <MessageSquare className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate leading-tight">{sess.title}</p>
+                            <p className="truncate leading-tight">{cleanSessionTitle(sess.title)}</p>
                             <span className="text-[10px] text-slate-400 font-normal">
                               {formatSessionTime(sess.updatedAt)}
                             </span>
@@ -430,7 +554,7 @@ export const LCAIAssistantModal: React.FC<{
                         <button
                           type="button"
                           onClick={(e) => handleDeleteSession(sess.id, e)}
-                          className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all shrink-0"
+                          className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all shrink-0 cursor-pointer"
                           title="Xóa đoạn chat này"
                           aria-label="Xóa đoạn chat"
                         >
@@ -441,13 +565,39 @@ export const LCAIAssistantModal: React.FC<{
                   })}
                 </div>
 
-                {/* Footer Sidebar */}
+                {/* Footer Sidebar với Trạng thái Đồng bộ */}
                 <div className="p-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between shrink-0">
                   <div className="flex items-center gap-1.5 truncate">
                     <UserIcon className="w-3 h-3 text-slate-400 shrink-0" />
                     <span className="truncate">{getCurrentUserInfo().name || 'Khách'}</span>
                   </div>
-                  <span className="font-mono text-[9px] text-slate-300">LC Edu</span>
+
+                  <div className="flex items-center gap-1 shrink-0 text-[10px]">
+                    {syncStatus === 'synced' && (
+                      <span className="inline-flex items-center gap-1 text-emerald-600 font-medium">
+                        <Cloud className="w-3 h-3" />
+                        <span className="hidden sm:inline">Đã đồng bộ</span>
+                      </span>
+                    )}
+                    {syncStatus === 'syncing' && (
+                      <span className="inline-flex items-center gap-1 text-sky-600 font-medium">
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        <span className="hidden sm:inline">Đang lưu...</span>
+                      </span>
+                    )}
+                    {syncStatus === 'guest' && (
+                      <span className="inline-flex items-center gap-1 text-amber-600">
+                        <CloudOff className="w-3 h-3" />
+                        <span className="hidden sm:inline">Cục bộ</span>
+                      </span>
+                    )}
+                    {syncStatus === 'offline' && (
+                      <span className="inline-flex items-center gap-1 text-slate-400">
+                        <CloudOff className="w-3 h-3" />
+                        <span>Ngoại tuyến</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
               </aside>
             </>
@@ -464,8 +614,15 @@ export const LCAIAssistantModal: React.FC<{
                     className={`flex gap-2.5 sm:gap-3 ${isUser ? 'justify-end' : 'justify-start'} animate-in fade-in-50`}
                   >
                     {!isUser && (
-                      <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                        <Bot className="w-4 h-4" />
+                      <div className="w-8 h-8 rounded-xl bg-white border border-slate-200/90 shadow-2xs flex items-center justify-center shrink-0 p-1 mt-0.5">
+                        <img
+                          src="/assets/images/logo.svg"
+                          alt="LC Edu LCAI"
+                          className="w-5 h-5 object-contain"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLElement).style.display = 'none';
+                          }}
+                        />
                       </div>
                     )}
                     <div
@@ -506,10 +663,7 @@ export const LCAIAssistantModal: React.FC<{
                 enableImageUpload={true}
                 enableFileUpload={true}
               />
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] text-slate-400 truncate">
-                  Công cụ chuẩn <b>Nhập liệu LC</b> · Hỗ trợ Toán LaTeX & Đa phương tiện
-                </span>
+              <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => handleSend()}

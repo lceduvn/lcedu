@@ -29,7 +29,10 @@ import {
   subscribeStatusPosts,
   fetchUserProfileByLcid,
   recordShareClick,
+  searchStatusUsers,
 } from './services/statusService';
+import { subscribeFriends } from './services/friendService';
+import { PostDetailModal } from './components/PostDetailModal';
 import { CreatePostBox } from './components/CreatePostBox';
 import { PostCard } from './components/PostCard';
 import { UserProfilePage } from './components/UserProfilePage';
@@ -89,6 +92,84 @@ export function StatusApp({
   // Toast helper
   const toast = showToast || ((msg: string) => console.log(msg));
 
+  // Bạn bè của user hiện tại (cho bộ lọc quyền xem 'friends')
+  const [friendCodeIds, setFriendCodeIds] = useState<Set<string>>(new Set());
+
+  // Tìm kiếm bài viết & người dùng
+  const [searchQuery, setSearchQuery] = useState('');
+  const [userSearchResults, setUserSearchResults] = useState<StatusUserProfile[]>([]);
+
+  // Modal xem chi tiết bài viết (Threads style)
+  const [selectedPost, setSelectedPost] = useState<StatusPost | null>(null);
+
+  // Lắng nghe danh sách bạn bè
+  useEffect(() => {
+    if (!currentUser?.codeId) return;
+    let unsub: (() => void) | null = null;
+    subscribeFriends(currentUser.codeId, (friendsList) => {
+      setFriendCodeIds(new Set(friendsList.map((f) => f.codeId)));
+    }).then((u) => {
+      unsub = u;
+    });
+    return () => {
+      if (unsub) unsub();
+    };
+  }, [currentUser?.codeId]);
+
+  // Tìm kiếm người dùng khi nhập query
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q || q.length < 2) {
+      setUserSearchResults([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      searchStatusUsers(q).then((res) => {
+        setUserSearchResults(res);
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Bộ lọc quyền xem bài viết (public, friends, private, mentioned)
+  const isPostVisibleToUser = (post: StatusPost): boolean => {
+    // Admin / Owner luôn xem được để hỗ trợ kiểm duyệt & quản trị hệ thống
+    if (currentUser && (currentUser.isAdmin || currentUser.codeId === '0000' || currentUser.lcid === 'lcedu')) {
+      return true;
+    }
+    const isAuthor = currentUser && (
+      currentUser.codeId === post.authorCodeId ||
+      currentUser.lcid === post.authorLcid ||
+      currentUser.ndid === post.authorLcid
+    );
+    if (isAuthor) return true; // Tác giả luôn thấy bài viết của mình
+
+    const privacy = post.privacy || 'public';
+    if (privacy === 'public') return true;
+    if (privacy === 'private') return false; // Riêng tư -> người khác không thấy
+    if (privacy === 'friends') {
+      return friendCodeIds.has(post.authorCodeId);
+    }
+    if (privacy === 'mentioned') {
+      const myLcid = (currentUser?.lcid || currentUser?.ndid || '').toLowerCase();
+      return (post.taggedUsers || []).some((t) => t.toLowerCase() === myLcid);
+    }
+    return true;
+  };
+
+  // ─── Lắng nghe sự kiện click hashtag từ RichMediaRenderer ───────────────
+  useEffect(() => {
+    const handleSelectTag = (e: any) => {
+      const tag = e.detail?.tag;
+      if (tag) {
+        setSearchQuery(`#${tag}`);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+    window.addEventListener('status-select-tag', handleSelectTag);
+    return () => window.removeEventListener('status-select-tag', handleSelectTag);
+  }, []);
+
   // ─── Xử lý ?post= param khi mở link share ────────────────────────────────
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -100,11 +181,16 @@ export function StatusApp({
       import('./services/statusService').then(({ recordShareClick }) => {
         recordShareClick(postParam, refParam).catch(() => {});
       });
-      // Scroll đến bài viết sau 500ms
+      // Mở modal bài viết tương tự Threads
       setTimeout(() => {
-        const el = document.getElementById(`status-post-${postParam}`);
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 800);
+        const found = posts.find((p) => p.id === postParam);
+        if (found) {
+          setSelectedPost(found);
+        } else {
+          const el = document.getElementById(`status-post-${postParam}`);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 500);
     }
   }, []);
 
@@ -131,13 +217,28 @@ export function StatusApp({
     }
   }, [initialPath]);
 
-  // ─── Listen browser back/forward ─────────────────────────────────────────
+  // ─── Listen browser back/forward & Multi-Tab Auth Sync ───────────────────
   useEffect(() => {
     const handlePop = () => {
       setCurrentPath(window.location.pathname);
     };
+
+    // Lắng nghe thay đổi auth/session giữa các tab (khi tab khác logout hoặc đổi tài khoản)
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'nd_user' || e.key === 'nd_accounts') {
+        window.dispatchEvent(new CustomEvent('nd-auth-state-changed', {
+          detail: { state: e.newValue ? 'authenticated' : 'unauthenticated' }
+        }));
+      }
+    };
+
     window.addEventListener('popstate', handlePop);
-    return () => window.removeEventListener('popstate', handlePop);
+    window.addEventListener('storage', handleStorageChange);
+
+    return () => {
+      window.removeEventListener('popstate', handlePop);
+      window.removeEventListener('storage', handleStorageChange);
+    };
   }, []);
 
   // ─── Feed subscription ────────────────────────────────────────────────────
@@ -262,7 +363,7 @@ export function StatusApp({
             ) : profileUser ? (
               <UserProfilePage
                 profile={profileUser}
-                posts={profilePosts}
+                posts={profilePosts.filter(isPostVisibleToUser)}
                 currentUser={currentUser}
                 isOwnProfile={!!isOwnProfile}
                 onNavigateLcid={handleNavigateLcid}
@@ -330,6 +431,63 @@ export function StatusApp({
         <div className="max-w-2xl mx-auto px-4 py-4 space-y-4 pb-20">
 
 
+          {/* Thanh tìm kiếm Status LC: Tìm bài viết & Tìm người dùng */}
+          <div className="relative">
+            <div className="relative flex items-center bg-white rounded-2xl border border-slate-200/90 shadow-2xs focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition-all">
+              <Search className="w-4 h-4 text-slate-400 ml-3.5 shrink-0" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm kiếm bài viết, hashtag, người dùng (@lcid)..."
+                className="w-full py-2.5 px-3 text-xs sm:text-sm bg-transparent outline-hidden text-slate-800 placeholder:text-slate-400"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="p-1.5 mr-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 cursor-pointer"
+                  title="Xóa tìm kiếm"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            {/* Dropdown kết quả tìm kiếm người dùng */}
+            {searchQuery.trim().length >= 2 && userSearchResults.length > 0 && (
+              <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl border border-slate-200 shadow-xl p-2 z-30 space-y-1 animate-in fade-in">
+                <div className="px-2 py-1 text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                  Người dùng ({userSearchResults.length})
+                </div>
+                {userSearchResults.map((u) => (
+                  <div
+                    key={u.codeId}
+                    onClick={() => {
+                      setSearchQuery('');
+                      handleNavigateLcid(u.lcid);
+                    }}
+                    className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    <img
+                      src={getUserAvatarUrl(u.photoURL, u.displayName || u.fullname || u.lcid)}
+                      alt="Avatar"
+                      className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-slate-800 truncate">
+                        {u.displayName || u.fullname || u.lcid}
+                      </div>
+                      <div className="text-[10px] text-slate-400 font-mono">
+                        {u.lcid}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Create Post Box */}
           <CreatePostBox
             currentUser={currentUser}
@@ -353,11 +511,22 @@ export function StatusApp({
           ) : (
             <div className={`space-y-${prefs.feedLayout === 'compact' ? '2' : '4'}`}>
               {posts
+                .filter(isPostVisibleToUser)
                 .filter((post) => {
                   if (!prefs.hideOwnPosts) return true;
                   const myCodeId = currentUser?.codeId;
                   const myLcid = currentUser?.lcid || currentUser?.ndid;
                   return post.authorCodeId !== myCodeId && post.authorLcid !== myLcid;
+                })
+                .filter((post) => {
+                  if (!searchQuery.trim()) return true;
+                  const q = searchQuery.trim().toLowerCase();
+                  const matchContent = post.content.toLowerCase().includes(q);
+                  const matchAuthor = (post.authorName || '').toLowerCase().includes(q) || (post.authorLcid || '').toLowerCase().includes(q);
+                  const matchTag = (post.taggedUsers || []).some((t) => t.toLowerCase().includes(q));
+                  const cleanTag = q.replace(/^#/, '');
+                  const matchHashtag = (post.hashtags || []).some((h) => h.toLowerCase().includes(cleanTag));
+                  return matchContent || matchAuthor || matchTag || matchHashtag;
                 })
                 .map((post) => (
                 <PostCard
@@ -370,6 +539,12 @@ export function StatusApp({
                   fontSizeClass={prefs.fontSize === 'sm' ? 'text-sm' : prefs.fontSize === 'lg' ? 'text-lg' : 'text-base'}
                   compact={prefs.feedLayout === 'compact'}
                   showViewCount={prefs.showViewCount}
+                  onOpenPostDetail={(p) => {
+                    setSelectedPost(p);
+                    if (typeof window !== 'undefined') {
+                      window.history.pushState(null, '', `?post=${p.id}`);
+                    }
+                  }}
                 />
               ))}
             </div>
@@ -377,6 +552,23 @@ export function StatusApp({
         </div>
       </div>
     </div>
+
+    {/* Khung hiển thị riêng cho bài viết (Threads style modal) */}
+    <PostDetailModal
+      post={selectedPost}
+      currentUser={currentUser}
+      isOpen={!!selectedPost}
+      onClose={() => {
+        setSelectedPost(null);
+        if (typeof window !== 'undefined') {
+          const clean = window.location.pathname;
+          window.history.replaceState(null, '', clean);
+        }
+      }}
+      onNavigateLcid={handleNavigateLcid}
+      onDelete={handlePostDeleted}
+      showToast={showToast}
+    />
 
     {/* Floating Chat Panel */}
     {currentUser && (

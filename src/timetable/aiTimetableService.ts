@@ -306,7 +306,14 @@ export async function callGeminiDirectFallback(contents: any[], generationConfig
     throw new Error('Chưa cấu hình API Key cho AI. Vui lòng kiểm tra lại cấu hình hoặc thêm API key trong Cài đặt tài khoản.');
   }
 
-  const modelsToTry = ['gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-2.0-flash'];
+  const modelsToTry = [
+    'gemini-3.5-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-flash-lite-latest',
+    'gemini-3.8-flash',
+    'gemini-3.1-flash-lite',
+  ];
 
   for (const model of modelsToTry) {
     try {

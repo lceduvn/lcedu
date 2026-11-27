@@ -274,6 +274,7 @@ export const RunnerTab: React.FC<RunnerTabProps> = ({
       matrixDuration={matrixDuration}
       fullDuration={fullDuration}
       structure={editorStructure}
+      allowAiSupport={editorStructure?.allowAiSupport ?? true}
       passages={passages}
       questions={editorQuestions}
       proctoring={proctoring}

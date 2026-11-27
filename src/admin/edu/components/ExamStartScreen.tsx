@@ -21,7 +21,6 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { resolveExamStructure, type QuizRecord } from '../types';
-import { LCPreviewBanner } from '../../../components/LCPreviewBanner';
 import { updatePageOpenGraphMeta } from '../../../services/bannerGenerator';
 
 interface ExamStartScreenProps {
@@ -111,7 +110,6 @@ export const ExamStartScreen: React.FC<ExamStartScreenProps> = ({
   const grade =
     quiz.grade || quiz.class || qData.grade || qData.class || examInfo.grade || examInfo.class || '';
   const subject = quiz.subject || qData.subject || examInfo.subject || '';
-  const book = quiz.book || qData.book || examInfo.book || '';
   const lesson = quiz.lesson || qData.lesson || examInfo.lesson || '';
   const year = quiz.year || qData.year || examInfo.year || '';
   const department = quiz.department || qData.department || examInfo.department || '';
@@ -146,9 +144,8 @@ export const ExamStartScreen: React.FC<ExamStartScreenProps> = ({
     { label: 'Loại đề', value: attempt, icon: '📄' },
     { label: 'Lớp / Khối', value: grade, icon: '🎒' },
     { label: 'Môn học', value: subject, icon: '📚' },
-    { label: 'Sách giáo khoa', value: book, icon: '📖' },
     { label: 'Bài học', value: lesson, icon: '📝' },
-    { label: 'Năm học', value: year, icon: '📅' },
+    { label: 'Niên khóa', value: year, icon: '📅' },
     { label: 'Ngày tạo đề', value: createdDateStr, icon: '🕒' },
   ].filter((f) => f.value && String(f.value).trim() !== '');
 
@@ -163,6 +160,10 @@ export const ExamStartScreen: React.FC<ExamStartScreenProps> = ({
   const auditSignature = quiz.auditSignature ?? qData.auditSignature;
   const allowedModes = struct?.allowedModes || quiz.allowedModes || qData.allowedModes || 'both';
   const allowedSampling = struct?.allowedSampling || quiz.allowedSampling || qData.allowedSampling || 'both';
+  const allowAiInPractice =
+    allowedModes !== 'exam' &&
+    (struct?.allowAiSupport ?? quiz.allowAiSupport ?? qData.allowAiSupport ?? true) !== false;
+  const proctoringConfig = quiz.proctoring || qData.proctoring || qData.config?.proctoring;
 
   const hasConfiguredCounts = Boolean(
     struct &&
@@ -258,21 +259,6 @@ export const ExamStartScreen: React.FC<ExamStartScreenProps> = ({
             </div>
           )}
 
-          {/* LC Preview Banner Vector */}
-          <div className="w-full max-w-xl mx-auto mb-6">
-            <LCPreviewBanner
-              data={{
-                subsystem: 'exam',
-                title: quiz.title || qData.title || 'Đề kiểm tra trực tuyến',
-                code: quiz.code || (quiz as any).id || '',
-                codeLabel: 'MÃ ĐỀ THI',
-                subInfo: `${matrixCount} câu hỏi • ${matrixDuration} phút ${subject ? `• Môn ${subject}` : ''}`,
-                targetUrl: typeof window !== 'undefined' ? window.location.href : 'https://lcedu-vn.web.app/exam',
-              }}
-              aspectRatio="og"
-            />
-          </div>
-
           {/* Quiz Title */}
           <h1 className="text-2xl md:text-4xl font-black text-slate-900 mb-3 leading-tight tracking-tight">
             {quiz.title || qData.title || 'Đề kiểm tra trực tuyến'}
@@ -355,11 +341,24 @@ export const ExamStartScreen: React.FC<ExamStartScreenProps> = ({
             </div>
             <div className="w-px h-8 bg-slate-200 hidden sm:block" />
             <div className="flex flex-col items-center">
-              <span className="text-base md:text-lg font-black text-blue-600">AI</span>
+              <span className={`text-base md:text-lg font-black ${allowAiInPractice ? 'text-blue-600' : 'text-slate-500'}`}>
+                {allowAiInPractice ? 'AI' : 'Không AI'}
+              </span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Hỗ trợ giải thích
+                {allowAiInPractice ? 'Hỗ trợ Luyện tập' : 'Tắt trợ lý AI'}
               </span>
             </div>
+            {proctoringConfig?.enabled && (
+              <>
+                <div className="w-px h-8 bg-slate-200 hidden sm:block" />
+                <div className="flex flex-col items-center">
+                  <span className="text-base md:text-lg font-black text-rose-600">Giám sát</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    {proctoringConfig.requireCamera ? 'Camera & Nhật ký' : 'Ghi nhận thao tác'}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Linked Lesson Card if available */}
@@ -496,7 +495,9 @@ export const ExamStartScreen: React.FC<ExamStartScreenProps> = ({
                 </div>
                 <h3 className="text-lg font-black text-slate-900 mb-1.5">Luyện tập</h3>
                 <p className="text-slate-500 text-xs leading-relaxed mb-4">
-                  Kiểm tra đáp án ngay từng câu. Cho phép xem giải thích chi tiết và làm lại câu chưa đúng.
+                  {allowAiInPractice
+                    ? 'Kiểm tra đáp án ngay từng câu. Có hỗ trợ trợ lý LCAI giải thích và làm lại câu chưa đúng.'
+                    : 'Kiểm tra đáp án ngay từng câu, xem lời giải có sẵn và làm lại câu chưa đúng. Đề thi này tắt trợ lý LCAI.'}
                 </p>
                 {allowedModes === 'exam' && (
                   <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md">
@@ -535,7 +536,7 @@ export const ExamStartScreen: React.FC<ExamStartScreenProps> = ({
                 </div>
                 <h3 className="text-lg font-black text-slate-900 mb-1.5">Thi thử</h3>
                 <p className="text-slate-500 text-xs leading-relaxed mb-4">
-                  Mô phỏng kỳ thi nghiêm túc. Bấm giờ tự động, cấm xem trước đáp án cho đến khi nộp bài.
+                  Mô phỏng kỳ thi nghiêm túc. Bấm giờ tự động, tắt hoàn toàn trợ lý AI (LCAI) và khóa đáp án cho đến khi nộp bài.
                 </p>
                 {allowedModes === 'practice' && (
                   <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md">
@@ -817,7 +818,9 @@ export const ExamStartScreen: React.FC<ExamStartScreenProps> = ({
               <div className="p-3 bg-emerald-50/70 rounded-2xl border border-emerald-100">
                 <span className="font-black text-emerald-900 block mb-1">📖 Chế độ Luyện tập</span>
                 <p className="text-emerald-950">
-                  Bạn có thể nhấn nút <strong>Kiểm tra</strong> sau khi chọn phương án để xem đáp án đúng, đọc lời giải chi tiết và gợi ý từ trợ lý ảo.
+                  {allowAiInPractice
+                    ? 'Bạn có thể nhấn nút Kiểm tra sau khi chọn phương án để xem đáp án đúng, đọc lời giải chi tiết và hỏi trợ lý LCAI.'
+                    : 'Bạn có thể nhấn nút Kiểm tra sau khi chọn phương án để xem đáp án đúng và đọc lời giải có sẵn (đề thi này không bật trợ lý AI).'}
                 </p>
               </div>
 

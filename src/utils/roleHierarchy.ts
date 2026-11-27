@@ -50,15 +50,13 @@ export function getUserRoleLevel(user?: UserRoleProfile | null): RoleLevel {
   // 1. Owner
   if (
     user.adminLevel === 'owner' ||
-    user.codeId === '0000' ||
-    user.uid === '0000' ||
-    (user.role === 'admin' && (user.ndid === 'admin' || user.lcid === 'admin'))
+    user.role === 'owner'
   ) {
     return 'owner';
   }
 
   // 2. Admin
-  if (user.role === 'admin' || user.adminLevel === 'admin') {
+  if (user.role === 'admin' || user.adminLevel === 'admin' || user.codeId === '0000' || user.uid === '0000') {
     return 'admin';
   }
 

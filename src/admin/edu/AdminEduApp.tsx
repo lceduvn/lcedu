@@ -104,7 +104,6 @@ export const AdminEduApp: React.FC = () => {
   const [allowedCodeIds, setAllowedCodeIds] = useState<string[]>([]);
   const [metaYear, setMetaYear] = useState<string>('');
   const [metaSchool, setMetaSchool] = useState<string>('LC Edu');
-  const [metaBook, setMetaBook] = useState<string>('');
   const [pubDesc, setPubDesc] = useState<string>('');
   const [pubHot, setPubHot] = useState<boolean>(false);
   const [pubComingSoon, setPubComingSoon] = useState<boolean>(false);
@@ -129,6 +128,7 @@ export const AdminEduApp: React.FC = () => {
     shuffleWithinType: true,
     allowShuffle: true,
     allowReview: true,
+    allowAiSupport: true,
     allowedSampling: 'both',
     allowedModes: 'both',
     allowClassExam: true,
@@ -203,7 +203,6 @@ export const AdminEduApp: React.FC = () => {
         if (Array.isArray(d.collaborators)) setCollaborators(d.collaborators);
         if (d.metaYear) setMetaYear(d.metaYear);
         if (d.metaSchool) setMetaSchool(d.metaSchool);
-        if (d.metaBook) setMetaBook(d.metaBook);
         if (d.pubDesc) setPubDesc(d.pubDesc);
         if (d.pubHot !== undefined) setPubHot(d.pubHot);
         if (d.pubComingSoon !== undefined) setPubComingSoon(d.pubComingSoon);
@@ -236,7 +235,6 @@ export const AdminEduApp: React.FC = () => {
           collaborators,
           metaYear,
           metaSchool,
-          metaBook,
           pubDesc,
           pubHot,
           pubComingSoon,
@@ -269,7 +267,6 @@ export const AdminEduApp: React.FC = () => {
     collaborators,
     metaYear,
     metaSchool,
-    metaBook,
     pubDesc,
     pubHot,
     pubComingSoon,
@@ -448,9 +445,9 @@ export const AdminEduApp: React.FC = () => {
         allowedCodeIds,
         year: metaYear.trim(),
         school: metaSchool.trim(),
-        book: metaBook.trim(),
         totalPoints: calcPoints,
         allowReview: structure.allowReview ?? true,
+        allowAiSupport: structure.allowedModes === 'exam' ? false : (structure.allowAiSupport ?? true),
         auditScore,
         auditRemarks,
         auditPassed,
@@ -486,6 +483,7 @@ export const AdminEduApp: React.FC = () => {
         collaborators,
         collaboratorCodeIds,
         school: metaSchool.trim(),
+        year: metaYear.trim(),
         accessType,
         allowedCodeIds,
         title: pubTitle.trim(),
@@ -498,6 +496,7 @@ export const AdminEduApp: React.FC = () => {
         matrixDuration,
         fullDuration,
         allowReview: structure.allowReview ?? true,
+        allowAiSupport: structure.allowedModes === 'exam' ? false : (structure.allowAiSupport ?? true),
         auditScore,
         auditRemarks,
         auditPassed,
@@ -661,9 +660,8 @@ export const AdminEduApp: React.FC = () => {
           ? qData.allowedCodeIds
           : []
       );
-      setMetaYear(qData.year || '');
+      setMetaYear(record.year || qData.year || '');
       setMetaSchool(record.school || qData.school || 'LC Edu');
-      setMetaBook(qData.book || '');
       setPubDesc(record.description || qData.description || '');
       setPubHot(Boolean(record.isHot));
       setPubComingSoon(Boolean(record.isComingSoon));
@@ -736,8 +734,6 @@ export const AdminEduApp: React.FC = () => {
     addToast('Đã tải tệp JSON về máy.');
   };
 
-  // NDID: strictly preserve raw string, no '@' prefix
-  const displayNdid = user?.ndid || user?.displayName || user?.uid || 'Admin';
   const isOwner = user?.adminLevel === 'owner';
   const isAdmin = isOwner || user?.role === 'admin' || user?.adminLevel === 'admin';
 
@@ -863,21 +859,6 @@ export const AdminEduApp: React.FC = () => {
 
           {/* Action Toolbar */}
           <div className="flex items-center gap-2 flex-wrap">
-            {/* User Profile Pill */}
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-200/80 text-xs">
-              <div className="w-6 h-6 rounded-md bg-slate-900 text-white font-bold flex items-center justify-center text-[11px]">
-                {displayNdid.charAt(0).toUpperCase()}
-              </div>
-              <div className="leading-tight">
-                <span className="font-bold text-slate-800 block text-xs truncate max-w-[120px]" title={displayNdid}>
-                  {displayNdid}
-                </span>
-                <span className="text-[10px] text-slate-500 font-medium">
-                  {isOwner ? 'Chủ sở hữu' : 'Quản trị viên'}
-                </span>
-              </div>
-            </div>
-
             {/* Quick Action: NDAI Assistant Button */}
             <button
               type="button"
@@ -1205,8 +1186,6 @@ export const AdminEduApp: React.FC = () => {
             setMetaYear={setMetaYear}
             metaSchool={metaSchool}
             setMetaSchool={setMetaSchool}
-            metaBook={metaBook}
-            setMetaBook={setMetaBook}
             pubDesc={pubDesc}
             setPubDesc={setPubDesc}
             pubHot={pubHot}
@@ -1376,7 +1355,8 @@ export const AdminEduApp: React.FC = () => {
         isOpen={isGeminiKeyOpen}
         onClose={() => setIsGeminiKeyOpen(false)}
         user={user}
-        onKeySaved={() => addToast('Đã lưu khóa cá nhân Gemini thành công!')}
+        onSaved={() => addToast('Đã lưu khóa cá nhân Gemini thành công!')}
+        onToast={addToast}
       />
 
       {/* AI Config Modal (Owner only) */}

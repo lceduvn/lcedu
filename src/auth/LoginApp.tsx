@@ -173,7 +173,7 @@ export default function LoginApp() {
         <div className="flex p-1 mb-5 bg-[#eff6ff] rounded-[16px] border border-[#bfdbfe]/60">
           <button
             type="button"
-            onClick={() => { setLoginMethod('lcid'); setStatus(null); }}
+            data-track="auth_switch_lcid" data-track-category="auth" onClick={() => { setLoginMethod('lcid'); setStatus(null); }}
             className={`flex-1 py-2 px-3 rounded-[12px] text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               loginMethod === 'lcid'
                 ? 'bg-white text-[#2563eb] shadow-sm shadow-blue-500/10'
@@ -185,7 +185,7 @@ export default function LoginApp() {
           </button>
           <button
             type="button"
-            onClick={() => { setLoginMethod('email'); setStatus(null); }}
+            data-track="auth_switch_email" data-track-category="auth" onClick={() => { setLoginMethod('email'); setStatus(null); }}
             className={`flex-1 py-2 px-3 rounded-[12px] text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               loginMethod === 'email'
                 ? 'bg-white text-[#2563eb] shadow-sm shadow-blue-500/10'
@@ -198,7 +198,7 @@ export default function LoginApp() {
         </div>
 
         {/* Login Form */}
-        <form onSubmit={handleLogin} className="space-y-4">
+        <form onSubmit={handleLogin} data-track="auth_login_form" data-track-category="auth" className="space-y-4">
           {loginMethod === 'lcid' ? (
             <div>
               <label className="block text-xs font-extrabold text-[#1e293b] mb-1.5" htmlFor="lcid-input">
@@ -264,6 +264,8 @@ export default function LoginApp() {
 
           <button
             type="submit"
+            data-track="auth_login_submit_btn"
+            data-track-category="auth"
             disabled={loading}
             className="w-full py-3 px-4 rounded-[14px] bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-sm font-extrabold shadow-[0_4px_14px_rgba(37,99,235,0.25)] hover:shadow-[0_6px_20px_rgba(37,99,235,0.35)] active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
           >
@@ -284,6 +286,8 @@ export default function LoginApp() {
         {/* Google Login Button */}
         <button
           type="button"
+          data-track="auth_login_google_btn"
+          data-track-category="auth"
           onClick={handleGoogleLogin}
           disabled={googleLoading}
           className="w-full py-2.5 px-4 rounded-[14px] bg-white hover:bg-[#f8fafc] border border-slate-200 text-[#1e293b] text-sm font-extrabold shadow-xs active:scale-[0.99] transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60"

@@ -122,10 +122,10 @@ export function autolinkPlainText(text: string): string {
 
 /**
  * Trả về chuỗi Markdown link chuẩn đầy đủ tên trang và URL chính thức
- * Ví dụ: formatOfficialPageLink('learn') => "[Studio Bài học](https://lceduvn.web.app/learn) (https://lceduvn.web.app/learn)"
+ * Ví dụ: formatOfficialPageLink('learn') => "[Studio Bài học](https://lceduvn.web.app/learn)"
  */
 export function formatOfficialPageLink(pageKey: keyof typeof LC_EDU_PAGES): string {
   const p = LC_EDU_PAGES[pageKey];
   if (!p) return '';
-  return `[${p.name}](${p.url}) (${p.url})`;
+  return `[${p.name}](${p.url})`;
 }

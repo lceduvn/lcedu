@@ -36,6 +36,8 @@ export interface AdminDevNote {
   fixedAt?: any;
   fixedByLcid?: string;
   priority: 'low' | 'medium' | 'high' | 'critical';
+  count?: number;
+  lastSeenAt?: any;
   createdAt: any;
   updatedAt: any;
 }
@@ -317,7 +319,7 @@ export default function AdminNotesApp({ hideNavbar = false }: { hideNavbar?: boo
         currentUser?.ndid ||
         currentUser?.displayName ||
         'admin';
-      const isOwner = currentUser?.adminLevel === 'owner' || currentUser?.codeId === '0000';
+      const isOwner = currentUser?.adminLevel === 'owner' || currentUser?.role === 'owner';
       const role = isOwner ? 'owner' : 'admin';
       const roleName = isOwner ? 'Chủ sở hữu (Owner)' : 'Quản trị viên (Admin)';
 
@@ -776,6 +778,12 @@ export default function AdminNotesApp({ hideNavbar = false }: { hideNavbar?: boo
                           ? 'Mức vừa'
                           : 'Mức thấp'}
                       </span>
+
+                      {note.count && note.count > 1 ? (
+                        <span className="px-2 py-0.5 rounded-lg text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300 animate-pulse" title={`Lỗi này đã được ghi nhận tự động ${note.count} lần`}>
+                          🔥 Lặp {note.count} lần
+                        </span>
+                      ) : null}
                     </div>
 
                     {/* Fix toggle button */}
@@ -982,7 +990,7 @@ export default function AdminNotesApp({ hideNavbar = false }: { hideNavbar?: boo
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-[11px] text-slate-600 flex items-center justify-between">
                 <span>Người ghi: <strong>{currentUser?.lcid || currentUser?.ndid || 'Admin'}</strong></span>
                 <span className="font-bold text-amber-700">
-                  {currentUser?.adminLevel === 'owner' || currentUser?.codeId === '0000'
+                  {currentUser?.adminLevel === 'owner' || currentUser?.role === 'owner'
                     ? 'Chủ sở hữu (Owner)'
                     : 'Quản trị viên (Admin)'}
                 </span>

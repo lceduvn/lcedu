@@ -174,6 +174,19 @@ service cloud.firestore {
           (('fbUid' in resource.data) && resource.data.fbUid == request.auth.uid)
         );
       }
+
+      // LCAI Chat Sessions (Đồng bộ đa thiết bị theo CodeID)
+      match /lcai_chats/{sessionId} {
+        allow read, write: if isSignedIn() && (
+          request.auth.uid == codeId ||
+          codeId == getCodeIdByUid(request.auth.uid) ||
+          (exists(/databases/$(database)/documents/users/$(codeId)) && (
+            (('fbUid' in getUserDoc(codeId)) && getUserDoc(codeId).fbUid == request.auth.uid) ||
+            (('uid' in getUserDoc(codeId)) && getUserDoc(codeId).uid == request.auth.uid)
+          )) ||
+          isCallerAdmin()
+        );
+      }
     }
 
     // Atomic sequential CodeID allocation counters (Phase 01-C1)
@@ -282,7 +295,8 @@ service cloud.firestore {
 
     match /notifications/{notifId} {
       allow read: if true;
-      allow write: if isCallerAdmin();
+      allow create: if isSignedIn();
+      allow update, delete: if isCallerAdmin();
     }
 
     match /config/{configId} {
@@ -291,6 +305,13 @@ service cloud.firestore {
 
     match /system_config/{configId} {
       allow read, write: if true;
+    }
+
+    // STEM Experiment UX Analytics & Interaction Records (toàn bộ học sinh / người dùng)
+    match /stem_analytics_records/{recordId} {
+      allow read: if true;
+      allow create: if true;
+      allow update, delete: if isCallerAdmin();
     }
 
     // EduSpace Quizzes, Lessons & Exam Sessions
@@ -373,12 +394,27 @@ service cloud.firestore {
       allow delete: if isCallerAdmin();
     }
 
+    // EduND Exam Sessions & Live Action Logs (chỉ cho phép thêm log mới, chặn sửa/xóa)
+    match /edu_exam_sessions/{sessionId} {
+      allow read: if true;
+      allow create, update: if isSignedIn() || true;
+      allow delete: if isCallerAdmin();
+
+      match /logs/{logId} {
+        allow read: if true;
+        allow create: if isSignedIn() || true;
+        allow update, delete: if isCallerAdmin();
+      }
+    }
+
     // Admin & Developer Notes
     // Allows authenticated users to read and write notes while client-side auth gate enforces owner/admin access.
-    // Also allows isCallerAdmin() explicitly.
+    // Also permits system error reporting (lcid == 'Hệ thống') even for unauthenticated clients.
     match /admin_dev_notes/{noteId} {
       allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow create: if isSignedIn() || request.resource.data.lcid == 'Hệ thống';
+      allow update: if isSignedIn() || (request.resource.data.lcid == 'Hệ thống' && resource.data.lcid == 'Hệ thống');
+      allow delete: if isCallerAdmin();
     }
 
     // Status LC — Mạng xã hội học tập Status LC
@@ -407,7 +443,10 @@ service cloud.firestore {
       // Bình luận bài viết
       match /comments/{commentId} {
         allow read: if true;
-        allow create: if isSignedIn();
+        // Bắt buộc đăng nhập; nếu client tự gán isAI == true thì chặn ngay (chỉ backend/admin được tạo)
+        allow create: if isSignedIn() && (
+          !('isAI' in request.resource.data) || request.resource.data.isAI == false || isCallerAdmin()
+        );
         allow update: if isSignedIn() && (
           isCallerAdmin() ||
           isStatusContentAuthor(resource.data) ||

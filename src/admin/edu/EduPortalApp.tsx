@@ -48,7 +48,8 @@ export const EduPortalApp: React.FC = () => {
   const [selectedGrade, setSelectedGrade] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
   const [selectedExamType, setSelectedExamType] = useState('');
-  const [selectedTab, setSelectedTab] = useState<'all' | 'verified' | 'hot'>('all');
+  const [selectedYear, setSelectedYear] = useState('');
+  const [selectedTab, setSelectedTab] = useState<'verified' | 'all' | 'hidden' | 'hot'>('verified');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Quick Code input state
@@ -66,7 +67,22 @@ export const EduPortalApp: React.FC = () => {
       setQuickCodeError('Vui lòng nhập mã đề thi.');
       return;
     }
-    const targetUrl = `/exam/?id=${encodeURIComponent(trimmed)}`;
+    let cleanCode = trimmed;
+    try {
+      if (cleanCode.includes('?id=')) {
+        cleanCode = cleanCode.split('?id=')[1].split('&')[0];
+      } else if (cleanCode.includes('/exam/')) {
+        cleanCode = cleanCode.split('/exam/')[1].split('?')[0].split('#')[0];
+      }
+      cleanCode = decodeURIComponent(cleanCode).trim();
+    } catch (_) {}
+
+    if (!cleanCode) {
+      setQuickCodeError('Mã đề thi không hợp lệ.');
+      return;
+    }
+
+    const targetUrl = `/exam/?id=${encodeURIComponent(cleanCode)}`;
     if (typeof (window as any).navigateTo === 'function') {
       (window as any).navigateTo(targetUrl);
     } else {
@@ -149,19 +165,12 @@ export const EduPortalApp: React.FC = () => {
   // Visible quizzes
   const accessibleQuizzes = useMemo(() => {
     return quizzes.filter((q) => {
-      // Đề nháp chưa xuất bản hoặc đang chờ duyệt:
-      if (q.isDraft || q.status === 'draft' || q.status === 'pending_approval' || q.quizData?.isDraft) {
-        const isSysAdmin =
-          user?.adminLevel === 'owner' || user?.role === 'admin' || user?.adminLevel === 'admin';
-        const isCreatorOrCollab = canUserSeeQuizInList(user, q, false);
-        return Boolean(isSysAdmin || isCreatorOrCollab);
-      }
-
-      // Ẩn đề thi tạm thời:
-      if (q.isHidden) {
-        const hideLevel = q.hideLevel || q.quizData?.hideLevel || 'standard';
-        // Cấp cao 'strict' (Ẩn triệt để): không hiện trong giao diện cổng khảo thí luôn dù là admin hay giáo viên
-        if (hideLevel === 'strict') {
+      // 1. Ẩn đề thi tạm thời (Ưu tiên kiểm tra trước tiên):
+      const isQuizHidden = Boolean(q.isHidden || q.quizData?.isHidden);
+      if (isQuizHidden) {
+        const hideLevel = String(q.hideLevel || q.quizData?.hideLevel || 'standard').toLowerCase().trim();
+        // Cấp cao 'strict' (Ẩn triệt để): không hiện trong giao diện cổng khảo thí đối với bất kỳ ai (kể cả admin và giáo viên)
+        if (hideLevel === 'strict' || hideLevel === 'triet_de') {
           return false;
         }
         // Cấp 'standard' (Ẩn tiêu chuẩn): chỉ quản trị viên hoặc người ra đề/cộng tác viên mới thấy
@@ -171,6 +180,14 @@ export const EduPortalApp: React.FC = () => {
         if (!isSysAdmin && !isCreatorOrCollab) {
           return false;
         }
+      }
+
+      // 2. Đề nháp chưa xuất bản hoặc đang chờ duyệt:
+      if (q.isDraft || q.status === 'draft' || q.status === 'pending_approval' || q.quizData?.isDraft) {
+        const isSysAdmin =
+          user?.adminLevel === 'owner' || user?.role === 'admin' || user?.adminLevel === 'admin';
+        const isCreatorOrCollab = canUserSeeQuizInList(user, q, false);
+        return Boolean(isSysAdmin || isCreatorOrCollab);
       }
 
       if (q.visibility === 'private') {
@@ -198,7 +215,25 @@ export const EduPortalApp: React.FC = () => {
 
   // Counts
   const verifiedCount = useMemo(() => accessibleQuizzes.filter((q) => q.isVerified).length, [accessibleQuizzes]);
+  const hiddenCount = useMemo(() => accessibleQuizzes.filter((q) => q.isHidden).length, [accessibleQuizzes]);
   const hotCount = useMemo(() => accessibleQuizzes.filter((q) => q.isHot).length, [accessibleQuizzes]);
+  const isTeacherOrAdmin = Boolean(
+    user?.role === 'teacher' ||
+      user?.role === 'admin' ||
+      user?.adminLevel === 'admin' ||
+      user?.adminLevel === 'owner' ||
+      user?.isVerifiedTeacher
+  );
+
+  // Trích xuất danh sách niên khóa hiện có
+  const availableYears = useMemo(() => {
+    const set = new Set<string>();
+    accessibleQuizzes.forEach((q) => {
+      const y = (q.year || q.quizData?.year || '').trim();
+      if (y) set.add(y);
+    });
+    return Array.from(set).sort().reverse();
+  }, [accessibleQuizzes]);
 
   // Filtered quizzes
   const filteredQuizzes = useMemo(() => {
@@ -210,6 +245,7 @@ export const EduPortalApp: React.FC = () => {
       const g = (item.grade || item.class || item.quizData?.grade || item.quizData?.class || '').trim();
       const s = (item.subject || item.quizData?.subject || '').trim();
       const t = (item.examType || item.quizData?.examType || '').trim();
+      const y = (item.year || item.quizData?.year || '').trim();
       const title = (item.title || item.quizData?.title || '').toLowerCase();
       const id = (item.id || '').toLowerCase();
       const author = (item.author || item.quizData?.author || '').toLowerCase();
@@ -217,8 +253,10 @@ export const EduPortalApp: React.FC = () => {
       if (selectedGrade && g !== selectedGrade) return false;
       if (selectedSubject && s !== selectedSubject) return false;
       if (selectedExamType && t !== selectedExamType) return false;
+      if (selectedYear && y !== selectedYear) return false;
 
       if (selectedTab === 'verified' && !item.isVerified) return false;
+      if (selectedTab === 'hidden' && !item.isHidden) return false;
       if (selectedTab === 'hot' && !item.isHot) return false;
 
       if (qLower) {
@@ -227,7 +265,8 @@ export const EduPortalApp: React.FC = () => {
           title.includes(qLower) ||
           s.toLowerCase().includes(qLower) ||
           g.toLowerCase().includes(qLower) ||
-          author.includes(qLower);
+          author.includes(qLower) ||
+          y.toLowerCase().includes(qLower);
         if (!matches) return false;
       }
 
@@ -257,7 +296,7 @@ export const EduPortalApp: React.FC = () => {
 
       return 0;
     });
-  }, [accessibleQuizzes, selectedGrade, selectedSubject, selectedExamType, selectedTab, searchQuery, user]);
+  }, [accessibleQuizzes, selectedGrade, selectedSubject, selectedExamType, selectedYear, selectedTab, searchQuery, user]);
 
   return (
     <div className="min-h-screen bg-transparent text-[#1e293b] font-['Nunito',sans-serif] pb-24 selection:bg-[#dbeafe] selection:text-[#1d4ed8]">
@@ -286,30 +325,38 @@ export const EduPortalApp: React.FC = () => {
                   <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-none text-white">
                     LC <span className="text-[#bae6fd]">Edu</span>
                   </h1>
-                  <p className="text-xs sm:text-sm font-semibold text-white/90 mt-1.5">
-                    Hệ thống Khảo thí &amp; Luyện thi Trực tuyến Chuẩn GDPT 2018
-                  </p>
                 </div>
               </div>
 
-              {/* Status Indicator */}
-              <div className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-md text-xs font-bold text-white border border-white/25 shadow-xs">
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    isRealtimeConnected ? 'bg-emerald-400 animate-pulse' : 'bg-rose-300'
-                  }`}
-                />
-                <span className="font-mono text-[11px]">
-                  {isRealtimeConnected ? 'Realtime' : 'Offline'}
-                </span>
+              {/* Action Buttons & Status */}
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setShowCodeModal(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[14px] bg-white text-[#1d4ed8] hover:bg-[#eff6ff] font-extrabold text-xs sm:text-sm shadow-md shadow-blue-950/15 transition-all cursor-pointer active:scale-95"
+                >
+                  <KeyRound className="w-4 h-4 text-blue-600" />
+                  <span>Vào bằng mã đề</span>
+                </button>
+
+                {/* Status Indicator */}
+                <div className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-md text-xs font-bold text-white border border-white/25 shadow-xs">
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      isRealtimeConnected ? 'bg-emerald-400 animate-pulse' : 'bg-rose-300'
+                    }`}
+                  />
+                  <span className="font-mono text-[11px]">
+                    {isRealtimeConnected ? 'Realtime' : 'Offline'}
+                  </span>
+                </div>
               </div>
             </div>
 
               {/* Tagline */}
               <div className="relative z-10 max-w-2xl mb-6">
-                <p className="text-sm sm:text-base leading-relaxed text-white/95 font-medium">
-                  Tagline: <strong className="font-extrabold text-white">"Học thông minh — Rõ ràng mỗi bước"</strong>. 
-                  Luyện tập đề thi thường xuyên, giữa kì, cuối kì và đề tốt nghiệp THPT với giao diện hiện đại, rõ ràng.
+                <p className="text-sm sm:text-base leading-relaxed text-white/95 font-extrabold">
+                  Học thông minh — Rõ ràng mỗi bước
                 </p>
               </div>
 
@@ -354,7 +401,7 @@ export const EduPortalApp: React.FC = () => {
 
             {/* SEARCH & FILTERS BAR */}
             <section className="bg-white rounded-[20px] p-5 md:p-6 shadow-sm border border-[rgba(30,41,59,0.08)] space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {/* Search Input */}
                 <div className="relative">
                   <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -407,10 +454,40 @@ export const EduPortalApp: React.FC = () => {
                     ))}
                   </select>
                 </div>
+
+                {/* Academic Year Selector */}
+                <div>
+                  <select
+                    value={selectedYear}
+                    onChange={(e) => setSelectedYear(e.target.value)}
+                    aria-label="Lọc theo niên khóa"
+                    className="w-full px-3.5 py-2.5 bg-[#eff6ff] border border-[#bfdbfe] rounded-[14px] text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#3b82f6] transition-all cursor-pointer"
+                  >
+                    <option value="">Tất cả niên khóa</option>
+                    {availableYears.map((yr) => (
+                      <option key={yr} value={yr}>
+                        Niên khóa {yr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               {/* Status Filter Badges per CL Edu Brand Guide */}
               <div className="flex items-center gap-2 pt-2 border-t border-slate-100 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setSelectedTab('verified')}
+                  className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold transition-all cursor-pointer ${
+                    selectedTab === 'verified'
+                      ? 'bg-[#059669] text-white shadow-sm'
+                      : 'bg-[#d1fae5] text-[#047857] hover:bg-[#a7f3d0]'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Đề kiểm duyệt ({verifiedCount})</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setSelectedTab('all')}
@@ -423,18 +500,19 @@ export const EduPortalApp: React.FC = () => {
                   Tất cả đề ({accessibleQuizzes.length})
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setSelectedTab('verified')}
-                  className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold transition-all cursor-pointer ${
-                    selectedTab === 'verified'
-                      ? 'bg-[#059669] text-white shadow-sm'
-                      : 'bg-[#d1fae5] text-[#047857] hover:bg-[#a7f3d0]'
-                  }`}
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Đã kiểm duyệt ({verifiedCount})</span>
-                </button>
+                {isTeacherOrAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTab('hidden')}
+                    className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold transition-all cursor-pointer ${
+                      selectedTab === 'hidden'
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                    }`}
+                  >
+                    <span>Đề ẩn ({hiddenCount})</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -449,14 +527,24 @@ export const EduPortalApp: React.FC = () => {
                   <span>Đề nổi bật ({hotCount})</span>
                 </button>
 
+                <button
+                  type="button"
+                  onClick={() => setShowCodeModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blue-50 text-blue-700 hover:bg-blue-100 font-extrabold text-xs border border-blue-200/60 transition-all cursor-pointer active:scale-95"
+                >
+                  <KeyRound className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Vào bằng mã đề</span>
+                </button>
+
                 {/* Reset button if any filter applied */}
-                {(selectedGrade || selectedSubject || selectedExamType || searchQuery || selectedTab !== 'all') && (
+                {(selectedGrade || selectedSubject || selectedExamType || selectedYear || searchQuery || selectedTab !== 'all') && (
                   <button
                     type="button"
                     onClick={() => {
                       setSelectedGrade('');
                       setSelectedSubject('');
                       setSelectedExamType('');
+                      setSelectedYear('');
                       setSelectedTab('all');
                       setSearchQuery('');
                     }}
@@ -502,6 +590,11 @@ export const EduPortalApp: React.FC = () => {
                               {quiz.subject}
                             </span>
                           )}
+                          {(quiz.year || qData.year) && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10.5px] font-extrabold border border-teal-200">
+                              {quiz.year || qData.year}
+                            </span>
+                          )}
                           {(quiz.examDisplayMode === 'file_only' || qData.examDisplayMode === 'file_only' || quiz.attachedDocument || qData.attachedDocument) && (
                             <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-extrabold border border-indigo-100">
                               Đề tệp
@@ -516,7 +609,7 @@ export const EduPortalApp: React.FC = () => {
 
                         {/* Status Badges */}
                         <div className="flex items-center gap-1">
-                          {quiz.isHidden && (
+                          {(quiz.isHidden || quiz.quizData?.isHidden) && (
                             <span
                               className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#fef3c7] text-[#92400e] text-[10px] font-extrabold border border-[#fde68a]"
                               title="Đề thi đang tạm ẩn (chỉ bạn và quản trị viên thấy)"
@@ -650,6 +743,7 @@ export const EduPortalApp: React.FC = () => {
                     setSelectedGrade('');
                     setSelectedSubject('');
                     setSelectedExamType('');
+                    setSelectedYear('');
                     setSelectedTab('all');
                     setSearchQuery('');
                   }}

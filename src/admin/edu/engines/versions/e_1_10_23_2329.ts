@@ -56,7 +56,7 @@ export const Engine_1_10_23_2329: IEngineAdapter = {
     const fullDuration = Number(raw.fTime || raw.fullDuration || 90);
     const author = raw.author || (raw.quizData && raw.quizData.author) || 'Giáo viên';
     const school = raw.school || (raw.quizData && raw.quizData.school) || '';
-    const book = raw.book || (raw.quizData && raw.quizData.book) || '';
+    const year = raw.year || (raw.quizData && raw.quizData.year) || '';
     const description = raw.desc || raw.description || (raw.quizData && raw.quizData.description) || '';
     const collaborators = Array.isArray(raw.collabs || raw.collaborators) ? (raw.collabs || raw.collaborators) : [];
 
@@ -331,7 +331,7 @@ export const Engine_1_10_23_2329: IEngineAdapter = {
       examType,
       author,
       school,
-      book,
+      year,
       description,
       collaborators,
       duration: matrixDuration,
@@ -356,7 +356,7 @@ export const Engine_1_10_23_2329: IEngineAdapter = {
         examType,
         author,
         school,
-        book,
+        year,
         description,
         collaborators,
         duration: matrixDuration,
@@ -597,7 +597,7 @@ export const Engine_1_10_23_2329: IEngineAdapter = {
     };
 
     if (exam.school || qData.school) payload.school = exam.school || qData.school;
-    if (exam.book || qData.book) payload.book = exam.book || qData.book;
+    if (exam.year || qData.year) payload.year = exam.year || qData.year;
     if (exam.description || qData.description) payload.desc = exam.description || qData.description;
     if (Array.isArray(exam.collaborators || qData.collaborators) && (exam.collaborators || qData.collaborators).length > 0) {
       payload.collabs = exam.collaborators || qData.collaborators;

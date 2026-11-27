@@ -1,3 +1,4 @@
+import { tracker } from '../analytics';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   AITimetableExtractionResult,
@@ -30,6 +31,14 @@ export const AITimetableModal: React.FC<AITimetableModalProps> = ({
   onApply
 }) => {
   const [activeTab, setActiveTab] = useState<'file' | 'text'>('file');
+  useEffect(() => {
+    if (isOpen) {
+      tracker.startTimer('timetable_ai_import', { category: 'timetable_ai' });
+    } else {
+      tracker.cancelTimer('timetable_ai_import');
+    }
+  }, [isOpen]);
+
   
   // Danh sách các tệp tin được chọn (hỗ trợ nhiều tệp)
   interface UploadedFileInfo {
@@ -221,6 +230,7 @@ export const AITimetableModal: React.FC<AITimetableModalProps> = ({
 
   const handleConfirmApply = () => {
     if (!result) return;
+    tracker.endTimer('timetable_ai_import', { category: 'timetable_ai', completed: true, slots_count: result.slots?.length || 0 });
     onApply(result, applyMode, updateMetadata);
     onClose();
   };

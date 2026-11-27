@@ -18,6 +18,7 @@ import {
   School,
   Calendar,
   Layers,
+  Sparkles,
 } from 'lucide-react';
 import type {
   AdminUser,
@@ -43,8 +44,6 @@ interface ExamSettingsSectionProps {
   setMetaSchool: (val: string) => void;
   metaYear: string;
   setMetaYear: (val: string) => void;
-  metaBook: string;
-  setMetaBook: (val: string) => void;
   pubDesc: string;
   setPubDesc: (val: string) => void;
   structure: ExamStructure;
@@ -91,8 +90,6 @@ export const ExamSettingsSection: React.FC<ExamSettingsSectionProps> = ({
   setMetaSchool,
   metaYear,
   setMetaYear,
-  metaBook,
-  setMetaBook,
   pubDesc,
   setPubDesc,
   structure,
@@ -276,6 +273,40 @@ export const ExamSettingsSection: React.FC<ExamSettingsSectionProps> = ({
               <option value="ontap">Luyện tập / Ôn tập chuyên đề</option>
             </select>
           </div>
+
+          <label
+            className={`flex items-start gap-3 p-3.5 rounded-xl border transition-all sm:col-span-2 md:col-span-3 ${
+              structure.allowedModes === 'exam'
+                ? 'border-slate-200 bg-slate-100/80 text-slate-400 cursor-not-allowed'
+                : 'border-blue-200/80 bg-blue-50/40 hover:bg-blue-50/70 cursor-pointer'
+            }`}
+          >
+            <input
+              type="checkbox"
+              disabled={structure.allowedModes === 'exam'}
+              checked={structure.allowedModes === 'exam' ? false : (structure.allowAiSupport ?? true)}
+              onChange={(e) =>
+                setStructure((prev) => ({
+                  ...prev,
+                  allowAiSupport: e.target.checked,
+                }))
+              }
+              className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4 disabled:opacity-50"
+            />
+            <div className="flex-1">
+              <div className="flex items-center gap-1.5">
+                <Sparkles className={`w-3.5 h-3.5 ${structure.allowedModes === 'exam' ? 'text-slate-400' : 'text-blue-600'}`} />
+                <span className={`text-xs font-extrabold ${structure.allowedModes === 'exam' ? 'text-slate-500' : 'text-slate-800'}`}>
+                  Hỗ trợ trợ lý LCAI cho học sinh
+                </span>
+              </div>
+              <span className="text-[11px] text-slate-500 leading-relaxed block mt-0.5">
+                {structure.allowedModes === 'exam'
+                  ? 'Đề thi đang đặt ở chế độ Kiểm tra. Trợ lý LCAI luôn bị tắt trong chế độ kiểm tra.'
+                  : 'Cho phép học sinh sử dụng trợ lý LCAI để hỏi đáp và giải thích câu hỏi khi làm bài ở chế độ Luyện tập. Chế độ Kiểm tra luôn tắt LCAI.'}
+              </span>
+            </div>
+          </label>
         </div>
       </div>
 

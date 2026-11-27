@@ -60,7 +60,12 @@ async function fetchLatestQuizzes(): Promise<QuizRecord[]> {
     const snap = await fs.getDocs(q);
     return snap.docs
       .map((d: any) => ({ id: d.id, ...d.data() } as QuizRecord))
-      .filter((q: any) => q.status !== 'draft');
+      .filter((q: any) => {
+        if (q.status === 'draft' || q.isDraft || q.quizData?.isDraft) return false;
+        const isHidden = Boolean(q.isHidden || q.quizData?.isHidden);
+        if (isHidden) return false;
+        return true;
+      });
   } catch {
     return [];
   }

@@ -1,22 +1,23 @@
 /**
- * friendService.ts — Dịch vụ Kết bạn & Nhắn tin riêng LC Edu
+ * friendService.ts — Dịch vụ Theo dõi / Kết bạn & Nhắn tin riêng LC Edu
  *
  * Firestore schema:
  *   friendships/{sortedId}  — sortedId = [codeId1, codeId2].sort().join('_')
- *     { from, to, status: 'pending'|'accepted'|'rejected', createdAt, updatedAt }
+ *     { from, to, status: 'pending'|'accepted'|'rejected', authorUid, creatorUid, createdAt, updatedAt }
  *
  *   direct_messages/{chatId}/messages/{msgId}
  *     chatId = [codeId1, codeId2].sort().join('_')
- *     { senderCodeId, senderLcid, text, createdAt }
+ *     { senderCodeId, senderLcid, authorUid, text, createdAt }
  *
  * Lưu trữ theo CodeID (không dùng LCID làm key Firestore).
  * Hiển thị ra UI bằng LCID (RAW STRING, không tự thêm @).
  */
 import { getFirebaseCore, sanitizeFirestorePayload } from '../../services/lcDatabaseService';
+import { sendInteractionNotification } from '../../services/notificationService';
 
 async function getFs() {
-  const { db, fs } = await getFirebaseCore();
-  return { db, fs };
+  const { auth, db, fs } = await getFirebaseCore();
+  return { auth, db, fs };
 }
 
 /** Tạo friendshipId từ 2 codeId (sort để nhất quán) */
@@ -35,6 +36,8 @@ export interface FriendshipDoc {
   from: string;
   to: string;
   status: 'pending' | 'accepted' | 'rejected';
+  authorUid?: string;
+  creatorUid?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -56,11 +59,26 @@ export async function getFriendshipStatus(
     return { status: 'none', docId: null };
   }
   try {
-    const { db, fs } = await getFs();
+    const { auth, db, fs } = await getFs();
     if (!db) return { status: 'none', docId: null };
     const docId = makeFriendshipId(myCodeId, otherCodeId);
-    const snap = await fs.getDoc(fs.doc(db, 'friendships', docId));
-    if (!snap.exists()) return { status: 'none', docId };
+    let snap: any;
+    try {
+      snap = await fs.getDoc(fs.doc(db, 'friendships', docId));
+    } catch (readErr: any) {
+      if (auth?.currentUser && typeof auth.currentUser.getIdToken === 'function') {
+        try {
+          await auth.currentUser.getIdToken(true);
+          snap = await fs.getDoc(fs.doc(db, 'friendships', docId));
+        } catch (_) {
+          throw readErr;
+        }
+      } else {
+        throw readErr;
+      }
+    }
+
+    if (!snap || !snap.exists()) return { status: 'none', docId };
     const data = snap.data() as FriendshipDoc;
     if (data.status === 'accepted') return { status: 'accepted', docId };
     if (data.status === 'rejected') return { status: 'none', docId };
@@ -73,40 +91,101 @@ export async function getFriendshipStatus(
   }
 }
 
-/** Gửi yêu cầu kết bạn */
+/** Gửi yêu cầu theo dõi / kết bạn */
 export async function sendFriendRequest(fromCodeId: string, toCodeId: string): Promise<void> {
-  const { db, fs } = await getFs();
+  const { auth, db, fs } = await getFs();
   if (!db) throw new Error('DB unavailable');
   const docId = makeFriendshipId(fromCodeId, toCodeId);
-  await fs.setDoc(fs.doc(db, 'friendships', docId), sanitizeFirestorePayload({
+  const payload = sanitizeFirestorePayload({
     from: fromCodeId,
     to: toCodeId,
+    authorUid: auth?.currentUser?.uid || null,
+    creatorUid: auth?.currentUser?.uid || null,
     status: 'pending',
     createdAt: Date.now(),
     updatedAt: Date.now(),
-  }));
+  });
+
+  try {
+    await fs.setDoc(fs.doc(db, 'friendships', docId), payload);
+    sendInteractionNotification({
+      recipientLcidOrCodeId: toCodeId,
+      title: 'Lời mời kết bạn',
+      message: 'Bạn có một lời mời kết bạn mới trên Status LC.',
+      link: '/status',
+      author: 'Status LC',
+    }).catch(() => {});
+  } catch (err: any) {
+    if (auth?.currentUser && typeof auth.currentUser.getIdToken === 'function') {
+      try {
+        await auth.currentUser.getIdToken(true);
+        await fs.setDoc(fs.doc(db, 'friendships', docId), payload);
+        return;
+      } catch (retryErr) {
+        throw retryErr;
+      }
+    }
+    throw err;
+  }
 }
 
-/** Chấp nhận yêu cầu kết bạn */
+/** Chấp nhận yêu cầu theo dõi / kết bạn */
 export async function acceptFriendRequest(fromCodeId: string, toCodeId: string): Promise<void> {
-  const { db, fs } = await getFs();
+  const { auth, db, fs } = await getFs();
   if (!db) throw new Error('DB unavailable');
   const docId = makeFriendshipId(fromCodeId, toCodeId);
-  await fs.updateDoc(fs.doc(db, 'friendships', docId), sanitizeFirestorePayload({
+  const payload = sanitizeFirestorePayload({
     status: 'accepted',
     updatedAt: Date.now(),
-  }));
+    authorUid: auth?.currentUser?.uid || null,
+  });
+
+  try {
+    await fs.updateDoc(fs.doc(db, 'friendships', docId), payload);
+    sendInteractionNotification({
+      recipientLcidOrCodeId: fromCodeId,
+      title: 'Chấp nhận kết bạn',
+      message: 'Lời mời kết bạn của bạn đã được chấp nhận!',
+      link: '/status',
+      author: 'Status LC',
+    }).catch(() => {});
+  } catch (err: any) {
+    if (auth?.currentUser && typeof auth.currentUser.getIdToken === 'function') {
+      try {
+        await auth.currentUser.getIdToken(true);
+        await fs.updateDoc(fs.doc(db, 'friendships', docId), payload);
+        return;
+      } catch (retryErr) {
+        throw retryErr;
+      }
+    }
+    throw err;
+  }
 }
 
-/** Hủy yêu cầu hoặc hủy kết bạn */
+/** Hủy yêu cầu hoặc hủy kết bạn / bỏ theo dõi */
 export async function removeFriendship(codeId1: string, codeId2: string): Promise<void> {
-  const { db, fs } = await getFs();
+  const { auth, db, fs } = await getFs();
   if (!db) throw new Error('DB unavailable');
   const docId = makeFriendshipId(codeId1, codeId2);
-  await fs.deleteDoc(fs.doc(db, 'friendships', docId));
+
+  try {
+    await fs.deleteDoc(fs.doc(db, 'friendships', docId));
+  } catch (err: any) {
+    if (auth?.currentUser && typeof auth.currentUser.getIdToken === 'function') {
+      try {
+        await auth.currentUser.getIdToken(true);
+        await fs.deleteDoc(fs.doc(db, 'friendships', docId));
+        return;
+      } catch (retryErr) {
+        throw retryErr;
+      }
+    }
+    throw err;
+  }
 }
 
-/** Lắng nghe danh sách bạn bè đã accepted */
+/** Lắng nghe danh sách bạn bè / người theo dõi đã accepted */
 export async function subscribeFriends(
   myCodeId: string,
   callback: (friends: { codeId: string }[]) => void
@@ -179,13 +258,14 @@ export async function sendDirectMessage(
   text: string
 ): Promise<void> {
   if (!text.trim()) return;
-  const { db, fs } = await getFs();
+  const { auth, db, fs } = await getFs();
   if (!db) throw new Error('DB unavailable');
   const chatId = makeChatId(fromCodeId, toCodeId);
   const col = fs.collection(db, 'direct_messages', chatId, 'messages');
   await fs.addDoc(col, sanitizeFirestorePayload({
     senderCodeId: fromCodeId,
     senderLcid: fromLcid,
+    authorUid: auth?.currentUser?.uid || null,
     text: text.trim(),
     createdAt: Date.now(),
   }));

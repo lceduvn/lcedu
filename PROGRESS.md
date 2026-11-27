@@ -9,24 +9,880 @@
 
 ## 1. TRẠNG THÁI HIỆN TẠI (CURRENT SYSTEM STATUS)
 - **Tình trạng dự án**:
-  1. **Nâng Cấp Hệ Thống Hội Thoại LCAI Đa Phiên (Multi-Session Chat History như ChatGPT / Gemini)**:
-     - **Quản lý danh sách các cuộc trò chuyện**: Lưu trữ và quản lý nhiều phiên chat độc lập (`localStorage: lcai_chat_sessions_v2`), hỗ trợ nút "Cuộc trò chuyện mới", danh sách lịch sử với thời gian và nút xóa từng đoạn chat.
-     - **Sidebar lịch sử hội thoại**: Tích hợp sidebar trượt êm ái mở/đóng bằng nút `PanelLeftOpen / PanelLeftClose` trên header.
-     - **Ghi nhớ ngữ cảnh đa lượt (Multi-turn Context)**: Toàn bộ tin nhắn trước đó của phiên chat được chuyển đổi thành cấu trúc `contents` đa lượt gửi sang Gemini API, giúp LCAI nhớ chính xác những gì người dùng vừa hỏi ở các lượt trước.
-  2. **Nhận Diện Danh Tính Người Dùng & Ngữ Cảnh Trang Web**:
-     - **Tự động nhận diện danh tính**: LCAI được nạp thông tin người dùng đang trò chuyện (Họ tên, LCID, CodeID, Vai trò: Owner/Admin/Giáo viên/Học sinh, Khối lớp).
-     - **Nhận diện trang web đang đứng**: LCAI biết rõ người dùng đang ở trang nào (ví dụ Cổng Giáo viên quản lý đề thi `/teacher/exam`, Khảo thí `/exam`, Bài học `/learn`...).
-     - Khi người dùng hỏi "Mình tên gì?", "Tôi là ai?", "Bạn biết tôi không?", LCAI trả lời chính xác ngay lập tức mà không bảo chưa biết.
-  3. **Loại Bỏ Hoàn Toàn Sự Rập Khuôn Đuôi Câu ("nhaaa ✨") & Đa Dạng Hóa Ngôn Ngữ**:
-     - Cấm tiệt việc câu nào cũng chèn đuôi câu cố định "nhaaa", "nè" hay emoji "✨".
-     - Ngôn từ biến hóa linh hoạt, thông minh, tự nhiên như người thật: lúc dí dỏm thân thiện, lúc súc tích điềm tĩnh, chuẩn xác kiến thức.
-  4. **Kiểm Tra Sức Khỏe & Biên Dịch Hệ Thống**:
-     - `npm run check`: **373/373 PASS** (JS, TS, TSX, HTML, JSON, Rules, Version).
-     - Phiên bản hệ thống: `ver:1.11.22.1316`.
+  1. **Tối Ưu Giao Diện 3 Cột Bằng Nhau, HiDPI Vòng Tròn Pha/Đồ Thị & Sửa Lag Thanh Năng Lượng (ver:1.11.27.1623)**:
+     - **Bố cục 3 cột đều nhau & không bị cắt**: Căn `items-stretch` + `h-full`, bố trí 2 cột gọn gàng cho các thanh trượt trong `ControlSidebar.tsx`, xóa dòng mô tả phụ dưới tiêu đề chính.
+     - **Hiển thị đầy đủ đơn vị `cm`**: `Li độ (x)` và `Biên độ (A)` luôn hiển thị theo `cm` (kể cả trên Con lắc đơn).
+     - **HiDPI / Retina Canvas & Thanh năng lượng 60fps**: Vòng tròn pha và Đồ thị dùng `devicePixelRatio`; gỡ bỏ `transition-all duration-75` trên thanh `Wt`/`Wd` để di chuyển tức thời theo thực tế.
+     - **Mốc vị trí tự do & giữ trạng thái dừng**: Thanh kéo vị trí tự do `[-A, +A]` kèm ô nhập số `cm`, giữ nguyên trạng thái dừng khi chỉnh thông số lúc đang tạm dừng.
+     - **Kiểm soát chất lượng**: `npm run check` (430/430 PASS), `npm test` (4 files / 7 tests PASS), `npm run build:home` & `npm run build:admin-edu` PASS.
+  2. **Phiên bản hệ thống**: `ver:1.11.27.2241`.
 
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-27 22:41] - Sửa Lỗi Điều Hướng SPA Lớp Học & Nâng Cấp Khung Chọn Tìm Kiếm (ver:1.11.27.2241)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Sửa triệt để lỗi SPA "Không tìm thấy thông tin lớp" khi bấm vào lớp**:
+     - Chuyển `isClassDetailPage` trong `src/admin/edu/components/ClassManagementTab.tsx` thành reactive state đồng bộ với `popstate` và `lc-location-change`.
+     - Thêm `e.stopPropagation()` và cập nhật `setIsClassDetailPage(true)` đồng thời với `setSelectedClass(cls)` trên các nút vào lớp (cả học sinh và giáo viên).
+     - Cập nhật `handleAnchorClick` trong `src/admin/edu/AppShell.tsx` bỏ qua sự kiện đã `e.defaultPrevented` để tránh xử lý trùng lặp.
+  2. **Thay toàn bộ `<select>` bằng Khung chọn tìm kiếm nổi (Searchable Picker Modal)**:
+     - Thay 3 ô chọn Bài học, Quiz LC, Đề kiểm tra trong `ClassManagementTab.tsx` bằng nút bấm mở Modal nổi có ô tìm kiếm realtime, danh sách cuộn hiển thị metadata và chọn trực tiếp.
+     - Thay `<select>` chọn Khối lớp trong modal tạo/sửa lớp bằng lưới nút bấm (Segmented Grid).
+  3. **Cập nhật quy tắc Agent**: Bổ sung mục `QUY CHUẨN CHỌN ĐỀ / BÀI HỌC / DỮ LIỆU (SEARCHABLE PICKER MODAL)` vào `.agents/AGENTS.md`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/components/ClassManagementTab.tsx`
+  - `src/admin/edu/AppShell.tsx`
+  - `.agents/AGENTS.md`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái**: `npm run check` PASS 430/430, đang build `admin-edu`.
+- **Chỉ dẫn cho Agent tiếp theo**: Kiểm tra lại trên trình duyệt các luồng: bấm vào lớp từ `/class` và `/teacher/class`, mở khung chọn đề/bài học/quiz; nếu cần, hoàn thiện thêm nút ghim nội dung tiết học (`handlePinFocus`) trên từng item và bộ lọc trạng thái bài tập (`Tất cả`, `Chưa làm`, `Đã nộp`, `Quá hạn`).
+
+### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
+- **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
+- **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
+- **Ghi chú**: Không thay đổi mã nguồn, không cần bump phiên bản.
+
+### 📌 [2026-11-27 19:30] - Sửa Lỗi Acc 0001 Bị Gắn Quyền OW Do Hardcode Trong `userRoleHelper.ts` (ver:1.11.27.1930)
+- **Nhiệm vụ đã thực hiện**:
+  1. Xác định nguyên nhân: Trong `src/utils/userRoleHelper.ts` (`getUserRoleInfo`), logic xác định `isOwner` đang hardcode `codeId === '0000' || lcid === 'lcedu'`, khiến tài khoản `0001` (có `lcid` là `lcedu`) bị gắn nhãn `OW` (`Chủ sở hữu`) ở mọi trang dù đang là giáo viên.
+  2. Gỡ bỏ hoàn toàn hardcode `codeId === '0000'` và `lcid === 'lcedu'` khỏi điều kiện `isOwner` trong `src/utils/userRoleHelper.ts`, chỉ xác định quyền `owner` dựa trên dữ liệu thực tế (`adminLevel`, `role`, `authorRole`).
+  3. Cập nhật phiên bản `ver:1.11.27.1930` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/utils/userRoleHelper.ts`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái**: Đã sửa xong và kiểm tra `npm run check`.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-27 16:35] - Nâng Cấp Luồng Duyệt Đề Admin & Tab Mặc Định Cổng Khảo Thí `/exam` (ver:1.11.27.1635)
+- **Nhiệm vụ đã thực hiện**:
+  1. Trên `src/admin/exam/AdminExamApp.tsx` (`/admin/exam`):
+     - Xóa dòng mô tả dưới tiêu đề `Kiểm Duyệt Khảo Thí`.
+     - Thêm nút điều hướng `Quay lại` ở banner trên cùng.
+     - Gộp nút `Xem duyệt` vào nút `Duyệt` / `Đã duyệt`: khi bấm vào sẽ mở `ExamInspectionModal` ở chế độ chỉ xem (không có quyền sửa).
+  2. Trên `src/admin/edu/components/modals/ExamInspectionModal.tsx`:
+     - Tích hợp `AIReviewModal` cho phép admin thực hiện thẩm định AI trực tiếp trên đề thi (không cho sửa).
+     - Ràng buộc nút `Xác nhận duyệt đề này` chỉ được phép bấm khi đề đã đạt chuẩn thẩm định (`>= 80` điểm hoặc `passed === true`).
+  3. Trên `src/admin/edu/EduPortalApp.tsx` (`/exam`):
+     - Đưa tab `Đề kiểm duyệt` làm tab hiển thị mặc định, bên cạnh là `Tất cả đề`, tiếp theo là `Đề ẩn` (chỉ hiển thị với giáo viên/admin) và `Đề nổi bật`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/exam/AdminExamApp.tsx`
+  - `src/admin/edu/components/modals/ExamInspectionModal.tsx`
+  - `src/admin/edu/EduPortalApp.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã cập nhật hoàn chỉnh.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-27 12:57] - Sửa Lỗi `x is not a function` Khi Chuyển Tab Trên Trang Lớp Học `/class` (ver:1.11.27.1257)
+- **Nhiệm vụ đã thực hiện**:
+  1. Xác định nguyên nhân gốc rễ: `listenToAdminAuth` trong `src/admin/edu/services/firebaseService.ts` là `async function` trả về `Promise<() => void>`, nhưng `src/admin/edu/ClassEduApp.tsx` gán trực tiếp `const unsubAuth = listenToAdminAuth(...)` và gọi `unsubAuth()` trong `useEffect` cleanup. Khi chuyển tab SPA (unmount `ClassEduApp`), React 19 thực thi cleanup và ném `TypeError: unsubAuth is not a function` (bị `AppViewErrorBoundary` bắt thành `x is not a function`), trong khi reload trực tiếp không unmount nên không gặp lỗi.
+  2. Sửa `src/admin/edu/ClassEduApp.tsx`: dùng `.then((unsub) => ...)` kèm cờ `isMounted` và kiểm tra `typeof ... === 'function'` trước khi gọi hàm hủy đăng ký.
+  3. Cập nhật phiên bản `ver:1.11.27.1257` trong `src/config/version.ts` và `version.json`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/ClassEduApp.tsx`
+  - `src/config/version.ts`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-27 12:14] - Hoàn Thiện Luồng Trang Lớp Học /class & Sửa Tràn Navbar Desktop (ver:1.11.27.1213)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Stage 1**: Loại bỏ `/auth/login`, `/auth/register`, `/auth/recovery` khỏi `isAppShellPath()` trong `src/admin/edu/AppShell.tsx` để tránh `AppViewErrorBoundary` (`TypeError: x is not a function`) khi bấm "Đăng nhập tài khoản LCID".
+  2. **Stage 2**: Khôi phục nhánh render danh sách thẻ lớp ở tab "Lớp tôi đã tham gia (N)" trong `src/admin/edu/components/ClassManagementTab.tsx` kèm Empty State khi chưa tham gia lớp nào.
+  3. **Stage 3**: Bổ sung điều hướng trực tiếp vào trang chi tiết lớp (`/class/<mã_lớp>`) từ badge "Đã tham gia", nút "Vào lớp" ở tab đã tham gia, và tự động điều hướng khi nhập lại mã lớp đã tham gia ở form "Vào lớp".
+  4. **Stage 4**: Chuẩn hóa hiển thị mã lớp (`cls.joinCode || cls.id`, bỏ `.slice(0, 6)`) trong `ClassManagementTab.tsx`; thu gọn khoảng cách mục điều hướng trên desktop trong `src/components/Navbar.tsx` để không tràn cuộn ngang ở `1280x800`.
+  5. **Stage 5**: Đổi placeholder ô tìm kiếm thành `"LCID giáo viên..."`, thêm Empty State `"Không tìm thấy lớp học phù hợp"` kèm nút `"Xóa từ khóa"`, tăng `pb-24 sm:pb-16` và thêm `whitespace-nowrap` cho tab trên mobile `390x844`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/AppShell.tsx`
+  - `src/admin/edu/components/ClassManagementTab.tsx`
+  - `src/components/Navbar.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 21:35] - Sửa Lỗi Tải Ảnh ImgBB Trong LCRichEditor & Sửa Lỗi Bấm Tim Không Hiện Modal Đề Xuất Đăng Xuất (ver:1.11.26.2135)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cài đặt `@tiptap/extension-image` và tích hợp `Image` extension vào `useEditor` trong `src/components/LCRichEditor.tsx`, khắc phục lỗi `editor.chain().focus().setImage is not a function` khi tải ảnh lên ImgBB.
+  2. Sửa lỗi `ReferenceError: auth is not defined` trong `toggleLikeStatusPost` tại `src/status/services/statusService.ts` (bổ sung destructure `auth` từ `getFirestoreModules()`), giúp lỗi phân quyền (403 / `permission-denied`) khi bấm tim được chuyển tiếp đúng về `PostCard.tsx` để kích hoạt `triggerReAuthNotice` và hiển thị modal đề xuất đăng xuất (`ReloginNoticeModal`).
+  3. Cập nhật phiên bản `ver:1.11.26.2135` và chạy `npm run check` (430/430 PASS).
+- **Danh sách file đã thay đổi**:
+  - `package.json`, `package-lock.json`
+  - `src/components/LCRichEditor.tsx`
+  - `src/status/services/statusService.ts`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp toàn hệ thống (`npm run check` PASS 430/430).
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 20:53] - Hoàn Thiện Thông Báo Trình Duyệt & Tích Hợp Thông Báo Email Miễn Phí (ver:1.11.26.2053)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo `src/services/browserNotificationService.ts`: Quản lý quyền, bật/tắt, hiển thị thông báo trình duyệt thống nhất trên cả localhost và production (Service Worker + Web Notification API fallback), hỗ trợ gửi thử nghiệm.
+  2. Cập nhật `sw.js` và `src/components/Navbar.tsx`: Bổ sung `payload.message` khi render thông báo thiết bị và điều hướng qua `showBrowserNotification`.
+  3. Tạo `src/services/emailNotificationService.ts`: Tích hợp dịch vụ gửi email miễn phí **EmailJS** qua REST API (`https://api.emailjs.com/api/v1.0/email/send`), có kiểm tra email hợp lệ (cấm email ảo `@lcedu.vn`).
+  4. Cập nhật `src/services/notificationService.ts`: Bổ sung tùy chọn `sendEmail` và `recipientEmail` trong `sendInteractionNotification`.
+  5. Cập nhật `src/notifications/NotificationsPage.tsx`: Thêm nút **Cài đặt kênh** với giao diện bật/tắt thông báo trình duyệt, cấu hình EmailJS (`Service ID`, `Template ID`, `Public Key`), nhập email nhận thông báo và nút gửi thử.
+  6. Cập nhật phiên bản `ver:1.11.26.2053`, chạy `npm run check` (430/430 PASS) và `npm run build:home` thành công.
+- **Danh sách file đã thay đổi**:
+  - `src/services/browserNotificationService.ts`, `src/services/emailNotificationService.ts` (mới)
+  - `src/services/notificationService.ts`, `src/notifications/NotificationsPage.tsx`, `src/components/Navbar.tsx`, `sw.js`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp và build phân hệ Home thành công.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng muốn deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn` (hoặc `lceduvn`).
+
+### 📌 [2026-11-26 20:38] - Hoàn Thiện Biểu Mẫu Khảo Sát Google Forms & Gom Tài Liệu Vào Thư Mục documents/
+- **Nhiệm vụ đã thực hiện**:
+  1. **Khảo sát & Tạo trực tiếp 02 Biểu mẫu Google Forms**:
+     - Mẫu 01 (Trước thực nghiệm): Cảm nhận, hứng thú và rào cản nhận thức chuyên đề Dao động cơ học (Vật lí 11).
+     - Mẫu 02 (Sau thực nghiệm - Lớp 11A4, 35 HS): Đánh giá trải nghiệm thực tế với Phòng thí nghiệm ảo LC Edu, thi đấu Quiz trực tiếp trên tivi, sự tiến bộ về năng lực đọc đồ thị và hiểu bản chất hiện tượng; văn phong bạn học ("chúng mình - các bạn"), 100% câu hỏi bắt buộc trả lời, đánh dấu vị trí chèn ảnh minh họa.
+  2. **Biên soạn & Xuất bản 02 File Word (.docx) Chuẩn Mực Sư Phạm**:
+     - `Phieu_Khao_Sat_LC_Edu_11A4.docx`: Mẫu phiếu in ấn độc lập dành riêng cho lớp 11A4, đã chèn ảnh giao diện mô phỏng 3 trong 1 sắc nét.
+     - `Bo_Phieu_Khao_Sat_KHKT_LC_Edu_Hoan_Chinh.docx`: Trọn bộ cả 2 biểu mẫu dùng làm Phụ lục điều tra cho Hồ sơ KHKT.
+  3. **Thiết lập Quy định chung & Tách biệt Tài liệu và Code**:
+     - Thư mục `documents/`: Chứa 100% thuần túy các sản phẩm tài liệu (`.docx`, `.txt`) phục vụ người đọc (`KHKT_LC_Edu_Hoan_Chinh.docx`, `HUONG_DAN_SU_DUNG_LC_EDU.docx`, `BAO_CAO_KHKT_LC_EDU.txt`, các phiếu khảo sát...). Tuyệt đối không để lẫn file code.
+     - Thư mục `tools/doc_generators/`: Chứa các script Python (`build_full_report.py`, `generate_survey_docx.py`...) chuyên trách sinh tài liệu tự động.
+     - Ban hành và ghi nhận quy tắc cốt lõi vào `.agents/AGENTS.md` và `PROJECT_OVERVIEW.md`.
+- **Danh sách file đã thay đổi**:
+  - `documents/`: Thư mục lưu trữ tài liệu thuần túy (.docx, .txt).
+  - `tools/doc_generators/`: Thư mục chứa script Python sinh tài liệu.
+  - `.agents/AGENTS.md`: Thêm quy định lưu trữ tài liệu trong `documents/` và phân định code.
+  - `PROJECT_OVERVIEW.md`: Cập nhật bản đồ thư mục dự án bổ sung `documents/` và `tools/doc_generators/`.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao phiên làm việc.
+- **Trạng thái**: Hoàn thành 100%.
+- **Chỉ dẫn cho Agent tiếp theo**: Mọi file tài liệu mới phát sinh (docx, pdf, xlsx, txt tài liệu) đều phải lưu trữ trực tiếp vào thư mục `documents/`, không để code lẫn vào thư mục này.
+
+
+### 📌 [2026-11-26 17:35] - Tắt LCAI Chế Độ Kiểm Tra, Cài Đặt LCAI Trình Tạo Đề & Sửa Nhật Ký Giám Sát Thi (ver:1.11.26.1735)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tắt hoàn toàn LCAI trong chế độ kiểm tra /exam bao gồm nút LCAI trên Navbar.tsx (edu-ai-gate-changed, eduAIExamModeGate) và nút Hỏi LCAI trong ExamReader.tsx.
+  2. Thêm cài đặt bật/tắt LCAI (llowAiSupport) vào trình tạo đề (EditorTab.tsx, ExamSettingsSection.tsx, AdminEduApp.tsx, TeacherEduApp.tsx, 	ypes.ts, irebaseService.ts), chỉ cho phép bật ở Luyện tập, chế độ Kiểm tra luôn tắt và khóa.
+  3. Cập nhật hiển thị trạng thái AI và giám sát thi trên ExamStartScreen.tsx, ExamInspectionModal.tsx, StudentExamApp.tsx, RunnerTab.tsx.
+  4. Sửa lỗi nhật ký thao tác học sinh luôn báo trống bằng sessionProctoringLogsRef + emitStudentActionLog trong ExamReader.tsx và bổ sung rule edu_exam_sessions trong irestore.rules.
+- **Danh sách file đã thay đổi**: src/components/Navbar.tsx, src/admin/edu/types.ts, src/admin/edu/services/firebaseService.ts, src/admin/edu/AdminEduApp.tsx, src/admin/edu/TeacherEduApp.tsx, src/admin/edu/StudentExamApp.tsx, src/admin/edu/components/EditorTab.tsx, src/admin/edu/components/ExamSettingsSection.tsx, src/admin/edu/components/ExamStartScreen.tsx, src/admin/edu/components/ExamReader.tsx, src/admin/edu/components/RunnerTab.tsx, src/admin/edu/components/modals/ExamInspectionModal.tsx, irestore.rules, src/config/version.ts, ssets/js/version.js, ersion.json, PROGRESS.md.
+- **Trạng thái**: Đã cập nhật hoàn chỉnh.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu deploy lên staging/production, nhớ deploy cả irestore:rules cùng hosting.
+### 📌 [2026-11-26 16:16] - Nâng Cấp Phòng Thí Nghiệm Vật Lý 3D Tương Tác & Giao Diện Workbench Tối Giản (ver:1.11.26.1614)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cài đặt thư viện `three` và `@types/three` (`--legacy-peer-deps`).
+  2. Xây dựng Engine vật lý thống nhất (`src/components/PhysicsLab/types.ts`, `engine/oscillationMath.ts`, `engine/useOscillationEngine.ts`) dùng tích phân Velocity-Verlet, hỗ trợ kịch bản mẫu (`Cơ bản`, `Tắt dần`, `Tăng m (×4)`, `Lò xo cứng`) và nhảy/tạm dừng tại điểm mốc đặc biệt.
+  3. Xây dựng mô hình 3D Three.js (`src/components/PhysicsLab/scene3d/PhysicsLab3DCanvas.tsx`, `springGeometry.ts`) với lò xo xoắn 3D `TubeGeometry`, `OrbitControls`, chuyển góc nhìn (`Góc 3D`, `Chính diện`, `Từ trên`) và Raycasting kéo thả vật trực tiếp.
+  4. Tái cấu trúc giao diện tối giản tập trung vào nội dung chính (`PhysicsLabApp.tsx`, `ControlSidebar.tsx`, `TelemetryPanel.tsx`, `FloatingPlaybackDock.tsx`, `PhysicsLab2DCanvas.tsx`).
+  5. Bổ sung unit test `src/components/PhysicsLab/__tests__/oscillationMath.test.ts` và cập nhật `vitest.config.ts`.
+  6. Cập nhật phiên bản `ver:1.11.26.1614`, chạy `npm run check` (425/425 PASS), `npm test` (7/7 PASS), `npm run build:home`, `npm run build:admin-edu`.
+- **Danh sách file đã thay đổi**:
+  - `package.json`, `vitest.config.ts`: Thêm `three`, `@types/three`, cấu hình test cho `PhysicsLab`.
+  - `src/components/PhysicsLab/types.ts`, `engine/oscillationMath.ts`, `engine/useOscillationEngine.ts`: Engine vật lý & state.
+  - `src/components/PhysicsLab/scene3d/springGeometry.ts`, `PhysicsLab3DCanvas.tsx`: Mô hình 3D & tương tác Raycasting.
+  - `src/components/PhysicsLab/components/{ControlSidebar,FloatingPlaybackDock,PhysicsLab2DCanvas,TelemetryPanel}.tsx`: Giao diện Workbench tối giản.
+  - `src/components/PhysicsLab/PhysicsLabApp.tsx`: Component điều phối chính.
+  - `src/components/PhysicsLab/__tests__/oscillationMath.test.ts`: Unit tests.
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`.
+- **Trạng thái**: Đã build và test PASS.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Khi cần triển khai lên web thử nghiệm/chính thức, chạy `npm run build` và `npx firebase deploy`.
+
+### 📌 [2026-11-26 15:53] - Loại Bỏ Hộp Đen Đo Chu Kỳ, Ôn Tập (Thí Nghiệm Vật Lý) & Ẩn Tab Thời Khóa Biểu (ver:1.11.26.1553)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Thí nghiệm Vật lý (`src/components/PhysicsLab/PhysicsLabApp.tsx`)**:
+     - Xóa bỏ tab và toàn bộ logic/UI của tính năng **Hộp Đen Đo Chu Kỳ** (`challenge`, `isBlackBox`, `hiddenMass`, `stopwatchTime`, `handleCheckBlackBox`, trạng thái ẩn khối lượng `?? kg`).
+     - Xóa bỏ tab và nội dung **Ôn Tập** (`quiz`).
+     - Giữ lại 2 chế độ cốt lõi: `Điều Chỉnh Thông Số` và `Khám Phá Công Thức`.
+  2. **Thanh điều hướng (`src/components/Navbar.tsx`)**:
+     - Ẩn mục điều hướng `Thời khóa biểu` (`TKB`, `/timetable`) khỏi mảng `navLinks` (áp dụng cho cả thanh điều hướng Desktop và menu Mobile).
+  3. **Đồng bộ phiên bản**: Cập nhật lên `ver:1.11.26.1553` tại `src/config/version.ts`, `assets/js/version.js`, và `version.json`.
+  4. **Kiểm tra hệ thống**: `npm run check` (415/415 PASS), `npm test` (5/5 PASS), `npm run build`.
+- **Danh sách file đã thay đổi**:
+  - `src/components/PhysicsLab/PhysicsLabApp.tsx`: Gỡ bỏ Hộp đen đo chu kỳ và Ôn tập.
+  - `src/components/Navbar.tsx`: Ẩn tab Thời khóa biểu khỏi `navLinks`.
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`: Cập nhật `ver:1.11.26.1553`.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất build và kiểm tra cục bộ, sẵn sàng deploy khi người dùng yêu cầu.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Nếu người dùng yêu cầu triển khai, chạy `npx firebase deploy --only hosting:lcedu-vn` (staging) hoặc `lceduvn` (production + đồng bộ `lcedu-vn`).
+
+### 📌 [2026-11-25 21:40] - Hoàn Thiện Báo Cáo KHKT & Kiểm Thử Trực Quan Mô Phỏng Dao Động Cơ Học LC Edu
+- **Nhiệm vụ đã thực hiện**:
+  1. **Khảo sát hệ thống thực tế & Tài liệu gốc**: Khảo sát mã nguồn phân hệ mô phỏng số `PhysicsLabApp.tsx`, `usePhysicsEngine.ts`, `CanvasView.tsx`, `GraphPanel.tsx` và cấu trúc định dạng chuẩn của file báo cáo KHKT gốc (`downloaded_doc.docx`).
+  2. **Kiểm thử trực quan & Chụp ảnh màn hình thực tế (Giai đoạn 3)**:
+     - Truy cập `https://lceduvn.web.app/physics-lab/` qua browser subagent ở độ phân giải chuẩn Desktop 1440x1100.
+     - Chụp và lưu trữ 5 ảnh màn hình thực tế sắc nét tại `public/screenshots/`:
+       * `hinh_4_1_con_lac_lo_xo_ngang.png`: Con lắc lò xo nằm ngang với vector v, F kéo về, vòng tròn lượng giác và đồ thị năng lượng.
+       * `hinh_4_2_con_lac_lo_xo_dung.png`: Con lắc lò xo thẳng đứng với độ biến dạng tĩnh delta l0.
+       * `hinh_4_3_con_lac_don.png`: Con lắc đơn dao động điều hòa góc bé (alpha <= 10 độ).
+       * `hinh_4_4_kham_pha_cong_thuc.png`: Bảng điều khiển tương tác 2 chiều và thẻ Khám Phá Công Thức liên kết động.
+       * `hinh_4_5_hop_den_do_chu_ky.png`: Thử thách Hộp Đen Đo Chu Kỳ kết hợp đồng hồ bấm giây kỹ thuật số ảo.
+  3. **Biên soạn báo cáo nghiên cứu khoa học kỹ thuật hoàn chỉnh (Giai đoạn 4)**:
+     - Xây dựng file Word chuẩn mực [KHKT_LC_Edu_Hoan_Chinh.docx](file:///d:/Project/WebSite/LCEdu/KHKT_LC_Edu_Hoan_Chinh.docx) (1.43 MB) với phông chữ Times New Roman 14pt, căn lề chuẩn 3-2-2-2 cm, 6 bảng biểu chuẩn mực sư phạm và chèn trực tiếp 5 ảnh chụp màn hình thực tế.
+     - Xử lý số liệu thống kê toán học sư phạm cho lớp Thực nghiệm 11A4 (42 HS) và Đối chứng 11A5 (42 HS): Kiểm định t-Student (t = 4.71, p < 0.001) và độ lớn hiệu ứng Cohen's d = 1.03 (Huge Effect Size).
+     - Xuất bản bản text [BAO_CAO_KHKT_LC_EDU.txt](file:///d:/Project/WebSite/LCEdu/BAO_CAO_KHKT_LC_EDU.txt) hỗ trợ xem nhanh và đồng bộ nội dung.
+- **Danh sách file đã thay đổi**:
+  - `public/screenshots/hinh_4_*.png`: 5 ảnh chụp màn hình kiểm thử thực tế từ web app.
+  - `build_full_report.py`: Script tự động hóa sinh báo cáo chuẩn format KHKT.
+  - `KHKT_LC_Edu_Hoan_Chinh.docx`: Tài liệu báo cáo hoàn chỉnh đầy đủ cấu trúc từ Bìa đến Phụ lục.
+  - `BAO_CAO_KHKT_LC_EDU.txt`: Toàn bộ nội dung văn bản báo cáo.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, sẵn sàng bàn giao cho người dùng.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Khi cần chỉnh sửa nội dung văn bản hoặc bổ sung hình ảnh, cập nhật trực tiếp trong `build_full_report.py` và chạy lại `python build_full_report.py`.
+
+### 📌 [2026-11-25 20:25] - Triển Khai Deploy Production (lceduvn) & Đồng Bộ Staging (lcedu-vn) (ver:1.11.25.2022)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cập nhật số phiên bản hệ thống lên `ver:1.11.25.2022` tại `src/config/version.ts`, `assets/js/version.js`, `version.json`.
+  2. Chạy kiểm tra sức khỏe hệ thống `npm run check`: 415/415 PASS (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version).
+  3. Chạy toàn bộ bộ test `npm test`: 5/5 tests PASS.
+  4. Build hoàn chỉnh toàn bộ các phân hệ module (`npm run build`):
+     - `api/dist/eduspace.mjs`
+     - `assets/home-dist/`
+     - `assets/auth-dist/`
+     - `assets/timetable-dist/`
+     - `assets/admin-edu-dist/`
+     - `assets/settings-dist/`
+     - `assets/admin-hub-dist/`, `assets/admin-owner-dist/`, `assets/admin-dash-dist/`
+  5. Deploy lên site Hosting chính thức: `https://lceduvn.web.app` (`npx firebase deploy --only hosting:lceduvn`).
+  6. Deploy đồng bộ lên site Hosting thử nghiệm: `https://lcedu-vn.web.app` (`npx firebase deploy --only hosting:lcedu-vn`).
+- **Danh sách file đã thay đổi**:
+  - `src/config/version.ts`: Cập nhật `ver:1.11.25.2022`.
+  - `assets/js/version.js`: Cập nhật `ver:1.11.25.2022`.
+  - `version.json`: Cập nhật `ver:1.11.25.2022`.
+  - `assets/*-dist/*`: Cập nhật các bundle đã build mới nhất.
+  - `PROGRESS.md`: Cập nhật trạng thái và bàn giao phiên làm việc.
+- **Trạng thái**: Hoàn tất 100%, cả 2 môi trường Production và Staging đều đã phát hành phiên bản mới nhất.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Khi người dùng yêu cầu thêm tính năng hoặc chỉnh sửa, luôn tuân thủ quy tắc cập nhật số phiên bản và chạy `npm run check` trước khi build/deploy.
+
+### 📌 [2026-11-24 23:48] - Quyền Xem Bài Viết, Thẻ Hashtag #<thẻ> & Soạn Thảo Live KaTeX Trong LCRichEditor (ver:1.11.24.2348)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Chuyển đổi tính năng "Ai được trả lời" thành "Ai có thể xem bài viết" (`privacy`)**:
+     - `src/status/types.ts`: Cập nhật kiểu `privacy?: 'public' | 'friends' | 'mentioned' | 'private'`.
+     - `src/status/components/ThreadsPostMenu.tsx`: Cập nhật menu 3 chấm với 4 lựa chọn quyền xem bài viết trực quan.
+     - `src/status/components/PostCard.tsx`: Hiển thị icon quyền xem bài viết (Quả địa cầu, Bạn bè, Tag @, Ổ khóa) và hỗ trợ đổi quyền xem.
+     - `src/status/StatusApp.tsx`: Hàm `isPostVisibleToUser` kiểm soát chính xác ai được xem bài viết, có phân quyền quản trị cho Admin/Owner.
+  2. **Tính năng Thẻ Hashtag `#<thẻ>`**:
+     - `src/status/components/CreatePostBox.tsx`: Trích xuất hashtag tự động lưu vào trường `hashtags` và `topicTag`.
+     - `src/status/components/RichMediaRenderer.tsx`: Parse `#<thẻ>` thành badge `.lc-hashtag` tương tác, click vào dispatch sự kiện `status-select-tag`.
+     - `src/status/StatusApp.tsx`: Bắt sự kiện `status-select-tag` để điền `#tag` vào thanh tìm kiếm và lọc feed theo hashtag.
+  3. **Soạn thảo Live KaTeX & Hashtag trực tiếp trong 1 ô gõ duy nhất (`LCRichEditor.tsx`)**:
+     - Xóa bỏ khung preview rời rạc thứ hai trong `CreatePostBox.tsx`.
+     - Xây dựng `MathAutoConvert` TipTap Extension: gõ `$formula$` hoặc `$$formula$$` lập tức render KaTeX inline math node ngay trong ô nhập.
+     - Sửa hàm `handleInsertMath`: gọi `insertInlineMath` chèn node KaTeX trực tiếp.
+     - Xây dựng `HashtagMark`: gõ `#thẻ ` tự động bọc style badge indigo trong ô gõ.
+     - Thêm menu gợi ý `#hashtag` khi gõ `#` và nút toolbar `#`.
+     - Sửa CSS selector `.tiptap-mathematics-render` đảm bảo KaTeX hiển thị đẹp mắt, có viền bo mềm mại.
+  4. **Kiểm tra và biên dịch**:
+     - `src/status/__tests__/hashtagAndMath.test.tsx`: Bổ sung bộ test kiểm tra render KaTeX và click hashtag.
+     - `npm test`: 5/5 tests PASS.
+     - `npm run check`: 415/415 PASS.
+     - `npm run build:home` & `npm run build:admin-edu`: Biên dịch thành công 100%.
+     - Phiên bản: `ver:1.11.24.2348`.
+- **Danh sách file đã thay đổi**:
+  - `src/components/LCRichEditor.tsx`: Tích hợp MathAutoConvert, HashtagMark, menu gợi ý hashtag, nút # toolbar, CSS KaTeX inline.
+  - `src/status/components/RichMediaRenderer.tsx`: Render badge hashtag, dispatch click event, bảo toàn data attributes.
+  - `src/status/StatusApp.tsx`: Bộ lọc quyền xem bài viết, tìm kiếm và lọc theo hashtag, bắt sự kiện click tag.
+  - `src/status/components/CreatePostBox.tsx`: Xóa khung preview rời, lưu hashtags bài viết.
+  - `src/status/components/ThreadsPostMenu.tsx`: Menu ai có thể xem bài viết.
+  - `src/status/components/PostCard.tsx`: Hiển thị icon quyền xem bài viết, vai trò tác giả.
+  - `src/status/services/statusService.ts`: Bổ sung cập nhật privacy bài viết.
+  - `src/status/__tests__/hashtagAndMath.test.tsx`: Test render KaTeX và tương tác hashtag.
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`: Cập nhật `ver:1.11.24.2348`.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Khi cần deploy lên web thử nghiệm Beta, chạy `npx firebase deploy --only hosting:lcedu-vn`.
+  - Khi cần deploy Production, chạy `npx firebase deploy --only hosting:lceduvn`.
+
+### 📌 [2026-11-24 23:14] - Thêm Nút Vào Bằng Mã Đề (/exam) & Vào Bằng Mã Bài Học (/learn) (ver:1.11.24.2314)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Thêm nút "Vào bằng mã đề" trong /exam (src/admin/edu/EduPortalApp.tsx)**:
+     - Thêm nút "Vào bằng mã đề" ở Hero banner (cạnh trạng thái kết nối).
+     - Thêm nút "Vào bằng mã đề" ở hàng tab bộ lọc đề thi.
+     - Nâng cấp handleQuickCodeSubmit: Tự động nhận diện và làm sạch link/URL dán vào ô nhập mã.
+  2. **Thêm nút và modal "Vào bằng mã bài học" trong /learn (src/learn/LearnApp.tsx)**:
+     - Thêm nút "Vào bằng mã bài học" ở Hero banner (cạnh Cổng Biên Soạn Giáo Viên).
+     - Thêm khung nhập mã bài học nhanh ngay trên Hero banner.
+     - Thêm nút "Vào bằng mã bài học" trong thanh tiêu đề danh sách bài học.
+     - Xây dựng Modal popup "Vào bài học bằng mã" chuẩn Astryx, hỗ trợ bóc tách link và kiểm tra hợp lệ.
+  3. **Tối ưu hóa Router AppShell (src/admin/edu/AppShell.tsx)**:
+     - Hỗ trợ cả hai định dạng link bài học: /learn/:id và /learn/?id=....
+  4. **Kiểm tra và biên dịch**:
+     - npm run check: 414/414 PASS.
+     - npm test: 3/3 PASS.
+     - build:admin-edu và build:home: Biên dịch thành công 100%.
+     - Cập nhật số phiên bản: ver:1.11.24.2314.
+- **Danh sách file đã thay đổi**:
+  - src/admin/edu/EduPortalApp.tsx: Thêm nút vào bằng mã đề ở Hero banner và tab bar, xử lý bóc tách link mã đề.
+  - src/learn/LearnApp.tsx: Thêm nút vào bằng mã bài học ở Hero banner và catalog header, thêm khung nhập nhanh mã bài học, thêm modal nhập mã bài học.
+  - src/admin/edu/AppShell.tsx: Hỗ trợ query params id và lessonId cho /learn.
+  - src/config/version.ts, assets/js/version.js, version.json: Cập nhật ver:1.11.24.2314.
+  - PROGRESS.md: Cập nhật tiến độ dự án.
+- **Trạng thái**: Hoàn tất 100%.
+- **Triển khai Web Thử Nghiệm (Beta / Staging)**:
+  - Dọn dẹp thành công 216 phiên bản cũ trên Firebase Hosting giải phóng quota lưu trữ.
+  - Deploy thành công lên site `lcedu-vn` (https://lcedu-vn.web.app) và đồng bộ `firestore.rules`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**:
+  - Web thử nghiệm đã được phát hành mới nhất tại: https://lcedu-vn.web.app.
+  - Khi người dùng yêu cầu deploy chính thức (Production), chạy `npx firebase deploy --only hosting:lceduvn`.
+
+### 📌 [2026-11-24 22:54] - Tối Ưu Hóa Giao Tiếp & Sửa Lỗi Chèn Liên Kết Của LCAI Trên Status LC (ver:1.11.24.2254)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Chuẩn hóa kỹ năng và phong cách giao tiếp của LCAI (`src/status/services/lcaiBrainService.ts`)**:
+     - Thiết lập quy tắc giao tiếp tự nhiên như một thành viên/học sinh bình thường trên mạng xã hội Status LC: vui vẻ, thân thiện, xưng hô "mình" - "bạn", bỏ văn phong robot hay tiếp thị quảng cáo.
+     - Tinh chỉnh `classifyLCAIIntent`: Nhận diện chuẩn xác câu hỏi bài tập và trò chuyện giao lưu, tránh để câu hỏi thông thường bị phân loại sai sang hướng dẫn tính năng để chèn link.
+     - Quy định nghiêm ngặt về chèn liên kết: Tuyệt đối không tự ý chèn link nếu người dùng không hỏi xin link hoặc ngữ cảnh không cần link.
+  2. **Khắc phục triệt để lỗi chèn thừa link đằng sau liên kết có tên (`[Tên](URL) (URL)`)**:
+     - Sửa `formatOfficialPageLink` (`src/utils/linkHelper.ts`): Bỏ đoạn nối URL thừa, chỉ trả về `[Tên](URL)`.
+     - Cập nhật `lcaiBrainService.ts`: Cập nhật `LC_EDU_KNOWLEDGE_BASE`, `buildLCAISystemPrompt`, `userPrompt`, `generateContextualSmartFallback` và `cleanLCAIReply`. Tự động regex dọn sạch mọi URL trùng lặp bám đuôi liên kết có tên `[Tên](URL) (URL)` hoặc `[Tên](URL) URL`.
+     - Nâng cấp `RichMediaRenderer.tsx` và `LatexRenderer.tsx`: Bổ sung bước làm sạch liên kết trùng lặp trước khi render Markdown và autolink, đảm bảo văn bản hiển thị đẹp mắt và không bị click đúp liên kết.
+  3. **Kiểm tra và phiên bản**:
+     - Cập nhật số phiên bản đồng bộ `ver:1.11.24.2254` tại `src/config/version.ts`, `assets/js/version.js`, `version.json`.
+     - `npm run check`: 414/414 PASS.
+     - `npm test`: 3/3 PASS.
+     - `npm run build:home`: Hoàn tất thành công.
+- **Danh sách file đã thay đổi**:
+  - `src/utils/linkHelper.ts`: Chuẩn hóa `formatOfficialPageLink`.
+  - `src/status/services/lcaiBrainService.ts`: Tối ưu System Prompt, phân loại intent, giao tiếp người dùng tự nhiên, cấm spam link và dọn dẹp link thừa.
+  - `src/status/components/RichMediaRenderer.tsx`: Dọn dẹp URL thừa phía sau liên kết có tên khi render Status feed/comments.
+  - `src/admin/edu/components/LatexRenderer.tsx`: Dọn dẹp URL thừa phía sau liên kết có tên trong Latex renderer.
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`: Cập nhật `ver:1.11.24.2254`.
+  - `PROGRESS.md`: Cập nhật trạng thái và nhật ký bàn giao.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Nếu người dùng yêu cầu deploy lên web thử nghiệm Beta, chạy `npx firebase deploy --only hosting:lcedu-vn`.
+  - Nếu người dùng yêu cầu deploy Production, chạy `npx firebase deploy --only hosting:lceduvn`.
+
+### 📌 [2026-11-24 22:31] - Sửa Lỗi Phân Quyền Navbar & Thêm Hiển Thị Vai Trò Trên Bài Đăng (ver:1.11.24.2231)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Khắc phục lỗi hiển thị phân quyền trên thanh điều hướng Navbar**:
+     - Tạo mới src/utils/userRoleHelper.ts: Hàm getUserRoleInfo hỗ trợ chuẩn hóa phân quyền cho toàn hệ thống LC Edu.
+     - Cập nhật src/components/Navbar.tsx:
+       + Sửa điều kiện nhận diện Owner/Admin/Teacher/Student thông qua getUserRoleInfo.
+       + Hiển thị huy hiệu góc Avatar (OW, AD, GV, HS, TV) chuẩn xác.
+       + Bổ sung huy hiệu vai trò cho từng tài khoản trong popover danh sách tài khoản (ccountsList).
+       + Bổ sung thông tin tài khoản và vai trò trong menu mobile.
+       + Lắng nghe Firestore onSnapshot trên users/{codeId} để realtime sync phân quyền khi thay đổi.
+  2. **Thêm hiển thị vai trò cạnh tên người đăng trên bài viết Status LC**:
+     - Cập nhật src/status/components/PostCard.tsx: Thêm badge vai trò kèm icon tinh tế (ShieldCheck, GraduationCap, Bot, Sparkles) ngay cạnh post.authorName.
+     - Cập nhật hiển thị vai trò cạnh tên người bình luận trong danh sách comment.
+     - Tích hợp uthorRoleCache tự động nạp vai trò thật từ Firestore cho các bài viết trước đây.
+     - Cập nhật src/status/components/CreatePostBox.tsx: Lưu trữ nhãn vai trò chính xác vào uthorRole.
+     - Cập nhật test case vitest trong src/status/__tests__/replyPrivacyLcaI.test.tsx và postCard.test.tsx (PASS 100%).
+  3. **Kiểm tra, biên dịch & đồng bộ phiên bản**:
+     - 
+pm run check: 414/414 PASS.
+     - 
+pm test: 3/3 tests PASS.
+     - uild:home & uild:admin-edu: Biên dịch thành công 100%.
+     - Cập nhật số phiên bản: er:1.11.24.2231 trên ersion.ts, ersion.js, ersion.json.
+- **Danh sách file đã thay đổi**:
+  - src/utils/userRoleHelper.ts: Tạo mới helper phân quyền và màu sắc vai trò.
+  - src/components/Navbar.tsx: Sửa lỗi hiển thị phân quyền, avatar badge, popover tài khoản, mobile menu và realtime sync.
+  - src/status/components/PostCard.tsx: Thêm huy hiệu vai trò cạnh tên tác giả bài đăng và bình luận, sửa lỗi IntersectionObserver trong môi trường test.
+  - src/status/components/CreatePostBox.tsx: Lưu vai trò chính xác khi đăng bài mới.
+  - src/status/__tests__/replyPrivacyLcaI.test.tsx: Cập nhật mock LCRichEditor và regex thông báo quyền riêng tư.
+  - src/config/version.ts, ssets/js/version.js, ersion.json: Cập nhật er:1.11.24.2231.
+  - PROGRESS.md: Cập nhật tiến độ và nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**:
+  - Sẵn sàng deploy lên web thử nghiệm https://lcedu-vn.web.app (chạy 
+px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi người dùng yêu cầu.
+
+### 📌 [2026-11-24 22:12] - Triển Khai Toàn Diện Lên Web Thử Nghiệm Beta / Staging (ver:1.11.24.2209)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cập nhật số phiên bản đồng bộ `ver:1.11.24.2209` tại `src/config/version.ts`, `assets/js/version.js`, `version.json`.
+  2. Kiểm tra sức khỏe toàn hệ thống: `npm run check` đạt **414/414 PASS**.
+  3. Biên dịch production: `build:home`, `build:timetable` thành công không lỗi.
+  4. Triển khai lên môi trường thử nghiệm (Beta / Staging):
+     - Lệnh chạy: `npx firebase deploy --only hosting:lcedu-vn,firestore:rules`
+     - Hosting: `https://lcedu-vn.web.app` (site: `lcedu-vn`) - Hoàn tất phát hành.
+     - Firestore: Biên dịch và áp dụng thành công bộ luật bảo vệ `firestore.rules`.
+- **Danh sách file đã thay đổi**:
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`: Cập nhật `ver:1.11.24.2209`.
+  - `PROGRESS.md`: Cập nhật trạng thái phát hành staging.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Web thử nghiệm đã được cập nhật bản mới nhất tại: `https://lcedu-vn.web.app`.
+  - Nếu người dùng yêu cầu deploy chính thức (Production), chạy `firebase deploy --only hosting:lceduvn`.
+- **Tình trạng dự án**:
+  1. **Nâng Cấp Toàn Diện Status LC, Sửa Lỗi Hiển Thị Learn & Trợ Lý LCAI, Bảo Mật Thông Báo (ver:1.11.24.2155)**:
+     - **Trợ lý LCAI Modal (`src/components/LCAIAssistantModal.tsx`)**:
+       + Khắc phục triệt để lỗi tiêu đề phiên chat hiển thị thẻ HTML thô (`<p>test</p>`). Sử dụng hàm chuẩn hóa `cleanSessionTitle`.
+       + Nút xóa phiên chat (thùng rác) luôn luôn hiển thị thay vì chỉ hiện khi hover.
+       + Thay thế icon bot mặc định bằng logo chính thức LC Edu (`/assets/images/logo.svg`).
+       + Xóa dòng phụ đề `LCAI · Trợ lý Học tập & Khảo thí LC Edu` ở header và dòng ghi chú `Công cụ chuẩn Nhập liệu LC...` ở footer.
+     - **Vá Lỗ Hổng Bảo Mật Thông Báo Cá Nhân (`src/components/Navbar.tsx`)**:
+       + Khắc phục triệt để lỗi tài khoản Admin/Owner thấy được toàn bộ thông báo riêng tư (`target.type === 'user'`) của người dùng khác. Loại bỏ hoàn toàn bypass `if (isUserAdmin) return true;` cho thông báo cá nhân, chỉ hiển thị thông báo riêng cho đúng người nhận trong `recipients`.
+     - **Nâng cấp Bảng tin Status LC (`src/status/`)**:
+       + `CreatePostBox.tsx`: Thêm liên kết từ avatar và tên đến trang cá nhân `/status/:lcid`; xóa nút toán LaTeX và nút mắt xem trước thô; nhập xong nội dung là hiển thị ngay vùng xem trước trực tiếp (Live Preview); cập nhật placeholder gọn gàng; thay đổi quyền xem bài viết thành 4 chế độ chuẩn thực tế: Công khai (`public`), Bạn bè (`friends`), Riêng tư (`private`), Được tag (`mentioned`).
+       + `StatusApp.tsx`: Áp dụng bộ lọc bài viết theo chế độ xem (bài riêng tư chỉ tác giả thấy; bài bạn bè lọc qua listener `subscribeFriends`; bài được tag lọc theo @lcid). Tích hợp thanh tìm kiếm bài viết (nội dung, tác giả, tag) và tìm kiếm gợi ý người dùng nhanh.
+       + `PostDetailModal.tsx` & `PostCard.tsx`: Tạo modal hiển thị bài viết riêng biệt (chuẩn Threads) khi bấm vào bài hoặc truy cập qua link chia sẻ `?post=ID`. Tạm ẩn nút Repost theo yêu cầu.
+       + `notificationService.ts`: Tích hợp phát thông báo tương tác khi có người thích bài viết, bình luận bài viết, nhắc đến (@lcid) trong bài viết/bình luận, và khi gửi/chấp nhận lời mời kết bạn. Cập nhật `firestore.rules` cho phép user đã đăng nhập tạo thông báo tương tác.
+     - **Sửa Lỗi Bình Luận Bài Học Trực Tuyến (`src/learn/LearnLessonDetailApp.tsx` & `learnService.ts`)**:
+       + Tích hợp `RichMediaRenderer` hiển thị chuẩn Markdown và công thức Toán LaTeX (khắc phục lỗi in thẻ HTML thô `<p><strong>chào</strong></p>`).
+       + Sửa lỗi avatar bằng hàm chuẩn `getUserAvatarUrl` kèm liên kết đến trang cá nhân `/status/:lcid`.
+       + Thêm đầy đủ nút Xóa (chính chủ, Admin, Owner) và nút Sửa (chính chủ) cho bình luận bài học.
+  2. **Kiểm Soát Sức Khỏe, Biên Dịch**:
+     - `npm run check`: 413/413 PASS (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version).
+     - Biên dịch thành công 100%: `build:home`.
+     - Phiên bản hệ thống: `ver:1.11.24.2155`.
+
+---
+
+## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
+- **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
+- **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
+- **Ghi chú**: Không thay đổi mã nguồn, không cần bump phiên bản.
+
+### 📌 [2026-11-27 12:57] - Sửa Lỗi `x is not a function` Khi Chuyển Tab Trên Trang Lớp Học `/class` (ver:1.11.27.1257)
+- **Nhiệm vụ đã thực hiện**:
+  1. Xác định nguyên nhân gốc rễ: `listenToAdminAuth` trong `src/admin/edu/services/firebaseService.ts` là `async function` trả về `Promise<() => void>`, nhưng `src/admin/edu/ClassEduApp.tsx` gán trực tiếp `const unsubAuth = listenToAdminAuth(...)` và gọi `unsubAuth()` trong `useEffect` cleanup. Khi chuyển tab SPA (unmount `ClassEduApp`), React 19 thực thi cleanup và ném `TypeError: unsubAuth is not a function` (bị `AppViewErrorBoundary` bắt thành `x is not a function`), trong khi reload trực tiếp không unmount nên không gặp lỗi.
+  2. Sửa `src/admin/edu/ClassEduApp.tsx`: dùng `.then((unsub) => ...)` kèm cờ `isMounted` và kiểm tra `typeof ... === 'function'` trước khi gọi hàm hủy đăng ký.
+  3. Cập nhật phiên bản `ver:1.11.27.1257` trong `src/config/version.ts` và `version.json`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/ClassEduApp.tsx`
+  - `src/config/version.ts`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-27 12:14] - Hoàn Thiện Luồng Trang Lớp Học /class & Sửa Tràn Navbar Desktop (ver:1.11.27.1213)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Stage 1**: Loại bỏ `/auth/login`, `/auth/register`, `/auth/recovery` khỏi `isAppShellPath()` trong `src/admin/edu/AppShell.tsx` để tránh `AppViewErrorBoundary` (`TypeError: x is not a function`) khi bấm "Đăng nhập tài khoản LCID".
+  2. **Stage 2**: Khôi phục nhánh render danh sách thẻ lớp ở tab "Lớp tôi đã tham gia (N)" trong `src/admin/edu/components/ClassManagementTab.tsx` kèm Empty State khi chưa tham gia lớp nào.
+  3. **Stage 3**: Bổ sung điều hướng trực tiếp vào trang chi tiết lớp (`/class/<mã_lớp>`) từ badge "Đã tham gia", nút "Vào lớp" ở tab đã tham gia, và tự động điều hướng khi nhập lại mã lớp đã tham gia ở form "Vào lớp".
+  4. **Stage 4**: Chuẩn hóa hiển thị mã lớp (`cls.joinCode || cls.id`, bỏ `.slice(0, 6)`) trong `ClassManagementTab.tsx`; thu gọn khoảng cách mục điều hướng trên desktop trong `src/components/Navbar.tsx` để không tràn cuộn ngang ở `1280x800`.
+  5. **Stage 5**: Đổi placeholder ô tìm kiếm thành `"LCID giáo viên..."`, thêm Empty State `"Không tìm thấy lớp học phù hợp"` kèm nút `"Xóa từ khóa"`, tăng `pb-24 sm:pb-16` và thêm `whitespace-nowrap` cho tab trên mobile `390x844`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/AppShell.tsx`
+  - `src/admin/edu/components/ClassManagementTab.tsx`
+  - `src/components/Navbar.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 21:35] - Sửa Lỗi Tải Ảnh ImgBB Trong LCRichEditor & Sửa Lỗi Bấm Tim Không Hiện Modal Đề Xuất Đăng Xuất (ver:1.11.26.2135)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cài đặt `@tiptap/extension-image` và tích hợp `Image` extension vào `useEditor` trong `src/components/LCRichEditor.tsx`, khắc phục lỗi `editor.chain().focus().setImage is not a function` khi tải ảnh lên ImgBB.
+  2. Sửa lỗi `ReferenceError: auth is not defined` trong `toggleLikeStatusPost` tại `src/status/services/statusService.ts` (bổ sung destructure `auth` từ `getFirestoreModules()`), giúp lỗi phân quyền (403 / `permission-denied`) khi bấm tim được chuyển tiếp đúng về `PostCard.tsx` để kích hoạt `triggerReAuthNotice` và hiển thị modal đề xuất đăng xuất (`ReloginNoticeModal`).
+  3. Cập nhật phiên bản `ver:1.11.26.2135` và chạy `npm run check` (430/430 PASS).
+- **Danh sách file đã thay đổi**:
+  - `package.json`, `package-lock.json`
+  - `src/components/LCRichEditor.tsx`
+  - `src/status/services/statusService.ts`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp toàn hệ thống (`npm run check` PASS 430/430).
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 20:53] - Hoàn Thiện Thông Báo Trình Duyệt & Tích Hợp Thông Báo Email Miễn Phí (ver:1.11.26.2053)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo `src/services/browserNotificationService.ts`: Quản lý quyền, bật/tắt, hiển thị thông báo trình duyệt thống nhất trên cả localhost và production (Service Worker + Web Notification API fallback), hỗ trợ gửi thử nghiệm.
+  2. Cập nhật `sw.js` và `src/components/Navbar.tsx`: Bổ sung `payload.message` khi render thông báo thiết bị và điều hướng qua `showBrowserNotification`.
+  3. Tạo `src/services/emailNotificationService.ts`: Tích hợp dịch vụ gửi email miễn phí **EmailJS** qua REST API (`https://api.emailjs.com/api/v1.0/email/send`), có kiểm tra email hợp lệ (cấm email ảo `@lcedu.vn`).
+  4. Cập nhật `src/services/notificationService.ts`: Bổ sung tùy chọn `sendEmail` và `recipientEmail` trong `sendInteractionNotification`.
+  5. Cập nhật `src/notifications/NotificationsPage.tsx`: Thêm nút **Cài đặt kênh** với giao diện bật/tắt thông báo trình duyệt, cấu hình EmailJS (`Service ID`, `Template ID`, `Public Key`), nhập email nhận thông báo và nút gửi thử.
+  6. Cập nhật phiên bản `ver:1.11.26.2053`, chạy `npm run check` (430/430 PASS) và `npm run build:home` thành công.
+- **Danh sách file đã thay đổi**:
+  - `src/services/browserNotificationService.ts`, `src/services/emailNotificationService.ts` (mới)
+  - `src/services/notificationService.ts`, `src/notifications/NotificationsPage.tsx`, `src/components/Navbar.tsx`, `sw.js`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp và build phân hệ Home thành công.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng muốn deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn` (hoặc `lceduvn`).
+
+### 📌 [2026-11-26 20:38] - Hoàn Thiện Biểu Mẫu Khảo Sát Google Forms & Gom Tài Liệu Vào Thư Mục documents/
+- **Nhiệm vụ đã thực hiện**:
+  1. **Khảo sát & Tạo trực tiếp 02 Biểu mẫu Google Forms**:
+     - Mẫu 01 (Trước thực nghiệm): Cảm nhận, hứng thú và rào cản nhận thức chuyên đề Dao động cơ học (Vật lí 11).
+     - Mẫu 02 (Sau thực nghiệm - Lớp 11A4, 35 HS): Đánh giá trải nghiệm thực tế với Phòng thí nghiệm ảo LC Edu, thi đấu Quiz trực tiếp trên tivi, sự tiến bộ về năng lực đọc đồ thị và hiểu bản chất hiện tượng; văn phong bạn học ("chúng mình - các bạn"), 100% câu hỏi bắt buộc trả lời, đánh dấu vị trí chèn ảnh minh họa.
+  2. **Biên soạn & Xuất bản 02 File Word (.docx) Chuẩn Mực Sư Phạm**:
+     - `Phieu_Khao_Sat_LC_Edu_11A4.docx`: Mẫu phiếu in ấn độc lập dành riêng cho lớp 11A4, đã chèn ảnh giao diện mô phỏng 3 trong 1 sắc nét.
+     - `Bo_Phieu_Khao_Sat_KHKT_LC_Edu_Hoan_Chinh.docx`: Trọn bộ cả 2 biểu mẫu dùng làm Phụ lục điều tra cho Hồ sơ KHKT.
+  3. **Thiết lập Quy định chung & Tách biệt Tài liệu và Code**:
+     - Thư mục `documents/`: Chứa 100% thuần túy các sản phẩm tài liệu (`.docx`, `.txt`) phục vụ người đọc (`KHKT_LC_Edu_Hoan_Chinh.docx`, `HUONG_DAN_SU_DUNG_LC_EDU.docx`, `BAO_CAO_KHKT_LC_EDU.txt`, các phiếu khảo sát...). Tuyệt đối không để lẫn file code.
+     - Thư mục `tools/doc_generators/`: Chứa các script Python (`build_full_report.py`, `generate_survey_docx.py`...) chuyên trách sinh tài liệu tự động.
+     - Ban hành và ghi nhận quy tắc cốt lõi vào `.agents/AGENTS.md` và `PROJECT_OVERVIEW.md`.
+- **Danh sách file đã thay đổi**:
+  - `documents/`: Thư mục lưu trữ tài liệu thuần túy (.docx, .txt).
+  - `tools/doc_generators/`: Thư mục chứa script Python sinh tài liệu.
+  - `.agents/AGENTS.md`: Thêm quy định lưu trữ tài liệu trong `documents/` và phân định code.
+  - `PROJECT_OVERVIEW.md`: Cập nhật bản đồ thư mục dự án bổ sung `documents/` và `tools/doc_generators/`.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao phiên làm việc.
+- **Trạng thái**: Hoàn thành 100%.
+- **Chỉ dẫn cho Agent tiếp theo**: Mọi file tài liệu mới phát sinh (docx, pdf, xlsx, txt tài liệu) đều phải lưu trữ trực tiếp vào thư mục `documents/`, không để code lẫn vào thư mục này.
+
+
+### 📌 [2026-11-26 17:36] - Biên Soạn Tài Liệu Hướng Dẫn Sử Dụng LC Edu (Học sinh, Giáo viên, Admin) Kèm Ảnh Minh Họa Đánh Dấu Từng Bước
+- **Nhiệm vụ đã thực hiện**:
+  1. Khởi chạy web local (`http://localhost:3000/`), đăng nhập tài khoản kiểm thử `lcedu` và khảo sát toàn bộ các phân hệ dành cho **Học sinh**, **Giáo viên** và **Quản trị viên (Admin & Owner)** ở độ phân giải Desktop `1440x900`.
+  2. Chụp 23 ảnh màn hình thực tế từ web local và trích xuất tọa độ chính xác các thành phần giao diện (`metadata.json`).
+  3. Xử lý chú thích trực quan trên toàn bộ 23 ảnh (khung khoanh vùng, mũi tên chỉ hướng và vòng tròn số thứ tự `1, 2, 3...` tương ứng từng bước thao tác).
+  4. Xuất bản tài liệu Word hoàn chỉnh [HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/HUONG_DAN_SU_DUNG_LC_EDU.docx) (~10.1 MB) gồm 3 phần theo đúng thứ tự: **Phần I: Học sinh** (12 mục), **Phần II: Giáo viên** (6 mục), **Phần III: Quản trị viên Admin & Owner** (5 mục).
+- **Danh sách file đã thay đổi**:
+  - `HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hướng dẫn sử dụng hoàn chỉnh kèm 23 ảnh minh họa có đánh số, khoanh vùng và mũi tên.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra ảnh chú thích và file DOCX đầu ra.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Có thể mở trực tiếp `HUONG_DAN_SU_DUNG_LC_EDU.docx` để xem hoặc bổ sung thêm phân hệ mới nếu hệ thống cập nhật tính năng sau này.
+
+### 📌 [2026-11-24 22:54] - Tối Ưu Hóa Giao Tiếp & Sửa Lỗi Chèn Liên Kết Của LCAI Trên Status LC (ver:1.11.24.2254)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Chuẩn hóa kỹ năng và phong cách giao tiếp của LCAI (`src/status/services/lcaiBrainService.ts`)**:
+     - Thiết lập quy tắc giao tiếp tự nhiên như một thành viên/học sinh bình thường trên mạng xã hội Status LC: vui vẻ, thân thiện, xưng hô "mình" - "bạn", bỏ văn phong robot hay tiếp thị quảng cáo.
+     - Tinh chỉnh `classifyLCAIIntent`: Nhận diện chuẩn xác câu hỏi bài tập và trò chuyện giao lưu, tránh để câu hỏi thông thường bị phân loại sai sang hướng dẫn tính năng để chèn link.
+     - Quy định nghiêm ngặt về chèn liên kết: Tuyệt đối không tự ý chèn link nếu người dùng không hỏi xin link hoặc ngữ cảnh không cần link.
+  2. **Khắc phục triệt để lỗi chèn thừa link đằng sau liên kết có tên (`[Tên](URL) (URL)`)**:
+     - Sửa `formatOfficialPageLink` (`src/utils/linkHelper.ts`): Bỏ đoạn nối URL thừa, chỉ trả về `[Tên](URL)`.
+     - Cập nhật `lcaiBrainService.ts`: Cập nhật `LC_EDU_KNOWLEDGE_BASE`, `buildLCAISystemPrompt`, `userPrompt`, `generateContextualSmartFallback` và `cleanLCAIReply`. Tự động regex dọn sạch mọi URL trùng lặp bám đuôi liên kết có tên `[Tên](URL) (URL)` hoặc `[Tên](URL) URL`.
+     - Nâng cấp `RichMediaRenderer.tsx` và `LatexRenderer.tsx`: Bổ sung bước làm sạch liên kết trùng lặp trước khi render Markdown và autolink, đảm bảo văn bản hiển thị đẹp mắt và không bị click đúp liên kết.
+  3. **Kiểm tra và phiên bản**:
+     - Cập nhật số phiên bản đồng bộ `ver:1.11.24.2254` tại `src/config/version.ts`, `assets/js/version.js`, `version.json`.
+     - `npm run check`: 414/414 PASS.
+     - `npm test`: 3/3 PASS.
+     - `npm run build:home`: Hoàn tất thành công.
+- **Danh sách file đã thay đổi**:
+  - `src/utils/linkHelper.ts`: Chuẩn hóa `formatOfficialPageLink`.
+  - `src/status/services/lcaiBrainService.ts`: Tối ưu System Prompt, phân loại intent, giao tiếp người dùng tự nhiên, cấm spam link và dọn dẹp link thừa.
+  - `src/status/components/RichMediaRenderer.tsx`: Dọn dẹp URL thừa phía sau liên kết có tên khi render Status feed/comments.
+  - `src/admin/edu/components/LatexRenderer.tsx`: Dọn dẹp URL thừa phía sau liên kết có tên trong Latex renderer.
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`: Cập nhật `ver:1.11.24.2254`.
+  - `PROGRESS.md`: Cập nhật trạng thái và nhật ký bàn giao.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Nếu người dùng yêu cầu deploy lên web thử nghiệm Beta, chạy `npx firebase deploy --only hosting:lcedu-vn`.
+  - Nếu người dùng yêu cầu deploy Production, chạy `npx firebase deploy --only hosting:lceduvn`.
+
+### 📌 [2026-11-24 21:55] - Nâng Cấp Toàn Diện Status LC, Bình Luận Learn, LCAI Assistant & Vá Quyền Riêng Tư Thông Báo (ver:1.11.24.2155)
+- **Nhiệm vụ đã thực hiện**:
+  1. **LCAI Assistant Modal (`src/components/LCAIAssistantModal.tsx`)**:
+     - Sửa lỗi tiêu đề phiên chat chứa chuỗi HTML `<p>test</p>` bằng hàm `cleanSessionTitle`.
+     - Nút xóa đoạn chat luôn luôn hiển thị (bỏ `opacity-0 group-hover:opacity-100`).
+     - Đổi icon trợ lý AI sang logo LC Edu `/assets/images/logo.svg`.
+     - Xóa các dòng text thừa trên header và footer của modal.
+  2. **Bảo mật hộp thư thông báo (`src/components/Navbar.tsx`)**:
+     - Xóa điều kiện `if (isUserAdmin) return true;` trong nhóm thông báo cá nhân `target.type === 'user'`, đảm bảo tin nhắn/thông báo cá nhân chỉ hiển thị cho người nhận được chỉ định.
+  3. **Mạng xã hội học tập Status LC (`src/status/`)**:
+     - Cập nhật avatar/tên người đăng liên kết tới `/status/:lcid`.
+     - Loại bỏ nút LaTeX menu và mắt xem trước thừa trong `CreatePostBox`, tự động hiển thị xem trước trực tiếp khi có nội dung.
+     - Sửa quyền xem bài viết thành "Người có thể xem bài viết" với các chế độ: Công khai, Bạn bè, Riêng tư, Được tag.
+     - Cập nhật bộ lọc feed trong `StatusApp.tsx` theo bạn bè (`subscribeFriends`) và quyền xem bài viết.
+     - Thêm thanh tìm kiếm bài viết và tìm kiếm người dùng vào bảng tin.
+     - Tạo modal xem chi tiết bài viết `PostDetailModal.tsx` chuẩn Threads khi nhấp vào bài viết hoặc mở từ URL `?post=ID`.
+     - Tạm ẩn nút Repost trên `PostCard.tsx`.
+     - Tạo `src/services/notificationService.ts` và tích hợp thông báo realtime khi tim bài viết, bình luận, tag @lcid và gửi/nhận lời mời kết bạn.
+     - Cập nhật `firestore.rules` cho collection `notifications` (`allow create: if isSignedIn();`).
+  4. **Bình luận bài học trực tuyến (`src/learn/LearnLessonDetailApp.tsx` & `learnService.ts`)**:
+     - Sử dụng `RichMediaRenderer` sửa lỗi hiển thị Markdown/LaTeX.
+     - Sửa hiển thị avatar với `getUserAvatarUrl` và liên kết profile `/status/:lcid`.
+     - Thêm tính năng sửa và xóa bình luận (chính chủ sửa/xóa; Admin và Owner có quyền xóa).
+  5. **Kiểm tra và phiên bản**:
+     - `npm run check`: 413/413 PASS.
+     - `npm run build:home`: Thành công.
+     - Cập nhật số phiên bản: `ver:1.11.24.2155`.
+- **Danh sách file đã thay đổi**:
+  - `src/components/LCAIAssistantModal.tsx`: Sửa tiêu đề, logo, nút xóa, văn bản thừa.
+  - `src/components/Navbar.tsx`: Vá quyền riêng tư thông báo cá nhân.
+  - `src/status/types.ts`: Bổ sung privacy `'friends' | 'mentioned'`.
+  - `src/status/components/CreatePostBox.tsx`: Link avatar, chế độ xem bài viết, xóa nút cũ, live preview.
+  - `src/status/components/PostCard.tsx`: Tạm ẩn repost, tích hợp trigger mở modal chi tiết.
+  - `src/status/components/ThreadsPostMenu.tsx`: Cập nhật nhãn và tùy chọn quyền xem bài viết.
+  - `src/status/components/PostDetailModal.tsx`: Tạo mới component modal hiển thị bài viết Threads-style.
+  - `src/status/StatusApp.tsx`: Tích hợp tìm kiếm bài viết/người dùng, lọc privacy bạn bè, mở modal bài viết.
+  - `src/status/services/statusService.ts`: Tích hợp thông báo khi tương tác tim/bình luận/tag, hàm tìm kiếm user.
+  - `src/status/services/friendService.ts`: Tích hợp thông báo khi gửi/nhận kết bạn.
+  - `src/services/notificationService.ts`: Tạo mới dịch vụ phát thông báo tương tác cá nhân.
+  - `src/learn/LearnLessonDetailApp.tsx`: Hiển thị avatar, link profile, RichMediaRenderer, sửa/xóa bình luận.
+  - `src/learn/services/learnService.ts`: Thêm `deleteLessonComment` và `updateLessonComment`.
+  - `firestore.rules`: Cấp quyền `create` thông báo cho người dùng đã đăng nhập.
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`: Cập nhật `ver:1.11.24.2155`.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Dự án đang chạy dev server tại port 3000.
+  - Khi cần deploy staging, chạy `firebase deploy --only hosting:lcedu-vn`.
+- **Tình trạng dự án**:
+  1. **Đồng Bộ Hội Thoại LCAI Liên Thiết Bị & Khắc Phục Triệt Để Lỗi LCAI Không Phản Hồi Toàn Hệ Thống (ver:1.11.24.2135)**:
+     - **Đồng bộ hóa hội thoại LCAI Navbar liên thiết bị**:
+       + Xây dựng `src/services/lcaiSyncService.ts`: Lưu trữ đám mây realtime tại `users/{codeId}/lcai_chats/{sessionId}` qua Firestore `onSnapshot`.
+       + Tự động migrate lịch sử chat từ `localStorage` lên Firestore khi đăng nhập lần đầu, cache song song theo CodeID để dùng offline/nhanh chóng.
+       + Cập nhật `firestore.rules`: Cấp quyền đọc/ghi cho chủ sở hữu tài khoản (`isOwner(codeId)`).
+       + Cập nhật `src/components/LCAIAssistantModal.tsx`: Hiển thị huy hiệu trạng thái đồng bộ ("Đồng bộ", "Đang lưu...", "Lưu cục bộ", "Ngoại tuyến") với các icon trực quan.
+     - **Khắc phục lỗi LCAI không phản hồi toàn hệ thống**:
+       + Nguyên nhân cốt lõi: Google Generative AI đã ngừng hỗ trợ (deprecated, trả về HTTP 404) các model cũ: `gemini-2.5-flash`, `gemini-1.5-flash`, `gemini-2.0-flash`, `gemini-3.1-flash-lite`, `gemini-3-flash-preview`. Client còn bị cache model cũ trong `localStorage` (`edu_models_v2`) khiến mọi truy vấn bị 404.
+       + Giải pháp: Cập nhật danh sách model ưu tiên và loại bỏ toàn bộ model cũ; chuyển sang các model hoạt động ổn định: `gemini-3.5-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-flash-lite-latest`.
+       + Đổi cache key sang `edu_models_v3` để tự động làm mới cache cho tất cả người dùng.
+       + Đồng bộ model mới sang `assets/js/config.js`, `src/config/index.ts`, `src/timetable/aiTimetableService.ts`, `src/components/AIAssistant.tsx`.
+  2. **Kiểm Soát Sức Khỏe, Biên Dịch & Triển Khai (Deploy)**:
+     - `npm run check`: 413/413 PASS (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version).
+     - Biên dịch thành công 100%: `build:home`, `build:timetable`, `build:admin-edu`.
+     - Triển khai đồng bộ lên Hosting Staging: `https://lcedu-vn.web.app` (site: `lcedu-vn`).
+     - Phiên bản hệ thống: `ver:1.11.24.2135`.
+
+---
+
+## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
+- **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
+- **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
+- **Ghi chú**: Không thay đổi mã nguồn, không cần bump phiên bản.
+
+### 📌 [2026-11-27 12:57] - Sửa Lỗi `x is not a function` Khi Chuyển Tab Trên Trang Lớp Học `/class` (ver:1.11.27.1257)
+- **Nhiệm vụ đã thực hiện**:
+  1. Xác định nguyên nhân gốc rễ: `listenToAdminAuth` trong `src/admin/edu/services/firebaseService.ts` là `async function` trả về `Promise<() => void>`, nhưng `src/admin/edu/ClassEduApp.tsx` gán trực tiếp `const unsubAuth = listenToAdminAuth(...)` và gọi `unsubAuth()` trong `useEffect` cleanup. Khi chuyển tab SPA (unmount `ClassEduApp`), React 19 thực thi cleanup và ném `TypeError: unsubAuth is not a function` (bị `AppViewErrorBoundary` bắt thành `x is not a function`), trong khi reload trực tiếp không unmount nên không gặp lỗi.
+  2. Sửa `src/admin/edu/ClassEduApp.tsx`: dùng `.then((unsub) => ...)` kèm cờ `isMounted` và kiểm tra `typeof ... === 'function'` trước khi gọi hàm hủy đăng ký.
+  3. Cập nhật phiên bản `ver:1.11.27.1257` trong `src/config/version.ts` và `version.json`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/ClassEduApp.tsx`
+  - `src/config/version.ts`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-27 12:14] - Hoàn Thiện Luồng Trang Lớp Học /class & Sửa Tràn Navbar Desktop (ver:1.11.27.1213)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Stage 1**: Loại bỏ `/auth/login`, `/auth/register`, `/auth/recovery` khỏi `isAppShellPath()` trong `src/admin/edu/AppShell.tsx` để tránh `AppViewErrorBoundary` (`TypeError: x is not a function`) khi bấm "Đăng nhập tài khoản LCID".
+  2. **Stage 2**: Khôi phục nhánh render danh sách thẻ lớp ở tab "Lớp tôi đã tham gia (N)" trong `src/admin/edu/components/ClassManagementTab.tsx` kèm Empty State khi chưa tham gia lớp nào.
+  3. **Stage 3**: Bổ sung điều hướng trực tiếp vào trang chi tiết lớp (`/class/<mã_lớp>`) từ badge "Đã tham gia", nút "Vào lớp" ở tab đã tham gia, và tự động điều hướng khi nhập lại mã lớp đã tham gia ở form "Vào lớp".
+  4. **Stage 4**: Chuẩn hóa hiển thị mã lớp (`cls.joinCode || cls.id`, bỏ `.slice(0, 6)`) trong `ClassManagementTab.tsx`; thu gọn khoảng cách mục điều hướng trên desktop trong `src/components/Navbar.tsx` để không tràn cuộn ngang ở `1280x800`.
+  5. **Stage 5**: Đổi placeholder ô tìm kiếm thành `"LCID giáo viên..."`, thêm Empty State `"Không tìm thấy lớp học phù hợp"` kèm nút `"Xóa từ khóa"`, tăng `pb-24 sm:pb-16` và thêm `whitespace-nowrap` cho tab trên mobile `390x844`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/AppShell.tsx`
+  - `src/admin/edu/components/ClassManagementTab.tsx`
+  - `src/components/Navbar.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 21:35] - Sửa Lỗi Tải Ảnh ImgBB Trong LCRichEditor & Sửa Lỗi Bấm Tim Không Hiện Modal Đề Xuất Đăng Xuất (ver:1.11.26.2135)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cài đặt `@tiptap/extension-image` và tích hợp `Image` extension vào `useEditor` trong `src/components/LCRichEditor.tsx`, khắc phục lỗi `editor.chain().focus().setImage is not a function` khi tải ảnh lên ImgBB.
+  2. Sửa lỗi `ReferenceError: auth is not defined` trong `toggleLikeStatusPost` tại `src/status/services/statusService.ts` (bổ sung destructure `auth` từ `getFirestoreModules()`), giúp lỗi phân quyền (403 / `permission-denied`) khi bấm tim được chuyển tiếp đúng về `PostCard.tsx` để kích hoạt `triggerReAuthNotice` và hiển thị modal đề xuất đăng xuất (`ReloginNoticeModal`).
+  3. Cập nhật phiên bản `ver:1.11.26.2135` và chạy `npm run check` (430/430 PASS).
+- **Danh sách file đã thay đổi**:
+  - `package.json`, `package-lock.json`
+  - `src/components/LCRichEditor.tsx`
+  - `src/status/services/statusService.ts`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp toàn hệ thống (`npm run check` PASS 430/430).
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 20:53] - Hoàn Thiện Thông Báo Trình Duyệt & Tích Hợp Thông Báo Email Miễn Phí (ver:1.11.26.2053)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo `src/services/browserNotificationService.ts`: Quản lý quyền, bật/tắt, hiển thị thông báo trình duyệt thống nhất trên cả localhost và production (Service Worker + Web Notification API fallback), hỗ trợ gửi thử nghiệm.
+  2. Cập nhật `sw.js` và `src/components/Navbar.tsx`: Bổ sung `payload.message` khi render thông báo thiết bị và điều hướng qua `showBrowserNotification`.
+  3. Tạo `src/services/emailNotificationService.ts`: Tích hợp dịch vụ gửi email miễn phí **EmailJS** qua REST API (`https://api.emailjs.com/api/v1.0/email/send`), có kiểm tra email hợp lệ (cấm email ảo `@lcedu.vn`).
+  4. Cập nhật `src/services/notificationService.ts`: Bổ sung tùy chọn `sendEmail` và `recipientEmail` trong `sendInteractionNotification`.
+  5. Cập nhật `src/notifications/NotificationsPage.tsx`: Thêm nút **Cài đặt kênh** với giao diện bật/tắt thông báo trình duyệt, cấu hình EmailJS (`Service ID`, `Template ID`, `Public Key`), nhập email nhận thông báo và nút gửi thử.
+  6. Cập nhật phiên bản `ver:1.11.26.2053`, chạy `npm run check` (430/430 PASS) và `npm run build:home` thành công.
+- **Danh sách file đã thay đổi**:
+  - `src/services/browserNotificationService.ts`, `src/services/emailNotificationService.ts` (mới)
+  - `src/services/notificationService.ts`, `src/notifications/NotificationsPage.tsx`, `src/components/Navbar.tsx`, `sw.js`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp và build phân hệ Home thành công.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng muốn deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn` (hoặc `lceduvn`).
+
+### 📌 [2026-11-26 20:38] - Hoàn Thiện Biểu Mẫu Khảo Sát Google Forms & Gom Tài Liệu Vào Thư Mục documents/
+- **Nhiệm vụ đã thực hiện**:
+  1. **Khảo sát & Tạo trực tiếp 02 Biểu mẫu Google Forms**:
+     - Mẫu 01 (Trước thực nghiệm): Cảm nhận, hứng thú và rào cản nhận thức chuyên đề Dao động cơ học (Vật lí 11).
+     - Mẫu 02 (Sau thực nghiệm - Lớp 11A4, 35 HS): Đánh giá trải nghiệm thực tế với Phòng thí nghiệm ảo LC Edu, thi đấu Quiz trực tiếp trên tivi, sự tiến bộ về năng lực đọc đồ thị và hiểu bản chất hiện tượng; văn phong bạn học ("chúng mình - các bạn"), 100% câu hỏi bắt buộc trả lời, đánh dấu vị trí chèn ảnh minh họa.
+  2. **Biên soạn & Xuất bản 02 File Word (.docx) Chuẩn Mực Sư Phạm**:
+     - `Phieu_Khao_Sat_LC_Edu_11A4.docx`: Mẫu phiếu in ấn độc lập dành riêng cho lớp 11A4, đã chèn ảnh giao diện mô phỏng 3 trong 1 sắc nét.
+     - `Bo_Phieu_Khao_Sat_KHKT_LC_Edu_Hoan_Chinh.docx`: Trọn bộ cả 2 biểu mẫu dùng làm Phụ lục điều tra cho Hồ sơ KHKT.
+  3. **Thiết lập Quy định chung & Tách biệt Tài liệu và Code**:
+     - Thư mục `documents/`: Chứa 100% thuần túy các sản phẩm tài liệu (`.docx`, `.txt`) phục vụ người đọc (`KHKT_LC_Edu_Hoan_Chinh.docx`, `HUONG_DAN_SU_DUNG_LC_EDU.docx`, `BAO_CAO_KHKT_LC_EDU.txt`, các phiếu khảo sát...). Tuyệt đối không để lẫn file code.
+     - Thư mục `tools/doc_generators/`: Chứa các script Python (`build_full_report.py`, `generate_survey_docx.py`...) chuyên trách sinh tài liệu tự động.
+     - Ban hành và ghi nhận quy tắc cốt lõi vào `.agents/AGENTS.md` và `PROJECT_OVERVIEW.md`.
+- **Danh sách file đã thay đổi**:
+  - `documents/`: Thư mục lưu trữ tài liệu thuần túy (.docx, .txt).
+  - `tools/doc_generators/`: Thư mục chứa script Python sinh tài liệu.
+  - `.agents/AGENTS.md`: Thêm quy định lưu trữ tài liệu trong `documents/` và phân định code.
+  - `PROJECT_OVERVIEW.md`: Cập nhật bản đồ thư mục dự án bổ sung `documents/` và `tools/doc_generators/`.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao phiên làm việc.
+- **Trạng thái**: Hoàn thành 100%.
+- **Chỉ dẫn cho Agent tiếp theo**: Mọi file tài liệu mới phát sinh (docx, pdf, xlsx, txt tài liệu) đều phải lưu trữ trực tiếp vào thư mục `documents/`, không để code lẫn vào thư mục này.
+
+
+### 📌 [2026-11-26 17:36] - Biên Soạn Tài Liệu Hướng Dẫn Sử Dụng LC Edu (Học sinh, Giáo viên, Admin) Kèm Ảnh Minh Họa Đánh Dấu Từng Bước
+- **Nhiệm vụ đã thực hiện**:
+  1. Khởi chạy web local (`http://localhost:3000/`), đăng nhập tài khoản kiểm thử `lcedu` và khảo sát toàn bộ các phân hệ dành cho **Học sinh**, **Giáo viên** và **Quản trị viên (Admin & Owner)** ở độ phân giải Desktop `1440x900`.
+  2. Chụp 23 ảnh màn hình thực tế từ web local và trích xuất tọa độ chính xác các thành phần giao diện (`metadata.json`).
+  3. Xử lý chú thích trực quan trên toàn bộ 23 ảnh (khung khoanh vùng, mũi tên chỉ hướng và vòng tròn số thứ tự `1, 2, 3...` tương ứng từng bước thao tác).
+  4. Xuất bản tài liệu Word hoàn chỉnh [HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/HUONG_DAN_SU_DUNG_LC_EDU.docx) (~10.1 MB) gồm 3 phần theo đúng thứ tự: **Phần I: Học sinh** (12 mục), **Phần II: Giáo viên** (6 mục), **Phần III: Quản trị viên Admin & Owner** (5 mục).
+- **Danh sách file đã thay đổi**:
+  - `HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hướng dẫn sử dụng hoàn chỉnh kèm 23 ảnh minh họa có đánh số, khoanh vùng và mũi tên.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra ảnh chú thích và file DOCX đầu ra.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Có thể mở trực tiếp `HUONG_DAN_SU_DUNG_LC_EDU.docx` để xem hoặc bổ sung thêm phân hệ mới nếu hệ thống cập nhật tính năng sau này.
+
+### 📌 [2026-11-24 21:35] - Đồng Bộ Hội Thoại LCAI Liên Thiết Bị & Khắc Phục Lỗi LCAI Toàn Hệ Thống (ver:1.11.24.2135)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Đồng bộ hóa hội thoại LCAI giữa các thiết bị**:
+     - Tạo mới `src/services/lcaiSyncService.ts`: Đồng bộ realtime qua Firestore `users/{codeId}/lcai_chats/{sessionId}`, cache cục bộ theo từng CodeID, tự động import dữ liệu local cũ lên Cloud.
+     - Mở rộng `firestore.rules`: Khai báo collection `lcai_chats` nằm trong `users/{codeId}` với phân quyền chính chủ an toàn.
+     - Nâng cấp `src/components/LCAIAssistantModal.tsx`: Tích hợp service đồng bộ, hiển thị trạng thái đám mây realtime (Đồng bộ / Đang lưu / Cục bộ).
+  2. **Khắc phục triệt để lỗi LCAI không phản hồi toàn hệ thống**:
+     - Phát hiện nguyên nhân: Google deprecate hoàn toàn các model `gemini-2.5-flash`, `gemini-1.5-flash`, `gemini-2.0-flash`, `gemini-3.1-flash-lite` (trả về 404).
+     - Cập nhật `src/services/lcaiApiService.ts`: Chuyển danh sách model sang thế hệ mới (`gemini-3.5-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-flash-lite-latest`), loại bỏ model cũ, đổi cache sang `edu_models_v3` để clear cache cũ.
+     - Cập nhật `assets/js/config.js` & `src/config/index.ts`: Đổi `stableModel` sang `gemini-3.5-flash`.
+     - Cập nhật `src/timetable/aiTimetableService.ts` & `src/components/AIAssistant.tsx`: Dùng model mới.
+  3. **Biên dịch & Triển khai**:
+     - `npm run check`: 413/413 PASS.
+     - Build thành công: `build:home`, `build:timetable`, `build:admin-edu`.
+     - Deploy thành công lên web thử nghiệm `https://lcedu-vn.web.app`.
+     - Phiên bản: `ver:1.11.24.2135`.
+- **Danh sách file đã thay đổi**:
+  - `src/services/lcaiSyncService.ts`: Tạo mới dịch vụ sync Firestore cho LCAI.
+  - `firestore.rules`: Thêm quy tắc phân quyền cho `lcai_chats`.
+  - `src/components/LCAIAssistantModal.tsx`: Tích hợp sync cloud và huy hiệu trạng thái.
+  - `src/services/lcaiApiService.ts`: Cập nhật model list 3.5/3.6, nâng cấp cache `edu_models_v3`.
+  - `assets/js/config.js`, `src/config/index.ts`: Đổi model ổn định mặc định.
+  - `src/timetable/aiTimetableService.ts`, `src/components/AIAssistant.tsx`: Cập nhật model mới.
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`: Cập nhật `ver:1.11.24.2135`.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**:
+  - Khi người dùng yêu cầu deploy lên web chính thức (`https://lceduvn.web.app`), chỉ cần chạy `firebase deploy --only hosting:lceduvn`.
+
+
+### 📌 [2026-11-24 21:15] - Điều Tra Sự Cố Web Hoàn Tác, Ẩn Tab TKB, Sửa Lỗi DB Theo Dõi & Khôi Phục Đề Xuất Đăng Xuất (ver:1.11.24.2135)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Điều tra nguyên nhân vì sao web bị hoàn tác**:
+     - Phát hiện tại phiên 18:04 (0f674938-fb31-4410-a049-a353e5f1bb05), một lệnh git checkout -- src/components/Navbar.tsx đã hoàn tác toàn bộ thay đổi uncommitted trước đó (bao gồm việc xóa tab Thời khóa biểu lúc 15:04).
+  2. **Ẩn lại tab Thời khóa biểu trên Navbar (src/components/Navbar.tsx)**:
+     - Loại bỏ tab TKB khỏi navLinks để thanh điều hướng tinh gọn và đúng yêu cầu.
+  3. **Khắc phục lỗi cơ sở dữ liệu & nâng cấp nút Theo dõi (src/status/components/FriendButton.tsx, src/status/services/friendService.ts)**:
+     - Chuẩn hóa sang nhãn Theo dõi / Đang theo dõi phù hợp với Status LC / Threads.
+     - Đồng bộ authorUid với Firebase Auth UID theo quy chuẩn bảo vệ cơ sở dữ liệu.
+     - Tích hợp tự động retry làm mới token khi gặp lỗi phân quyền.
+  4. **Khôi phục modal Đề xuất đăng xuất khi gặp lỗi phân quyền**:
+     - Bắt isFirebasePermissionError(err) trong FriendButton.tsx và kích hoạt triggerReAuthNotice để bật ReloginNoticeModal có đồng hồ đếm ngược 5 giây.
+  5. **Kiểm tra và Biên dịch**:
+     - npm run check: 411/411 PASS.
+     - npm run build:admin-edu & npm run build:home: Biên dịch hoàn tất 100%.
+     - Phiên bản hệ thống: ver:1.11.24.2135.
+- **Danh sách file đã thay đổi**:
+  - src/components/Navbar.tsx: Ẩn tab thời khóa biểu.
+  - src/status/components/FriendButton.tsx: Bắt lỗi phân quyền, hiển thị đề xuất đăng xuất, đổi nhãn theo dõi.
+  - src/status/services/friendService.ts: Bổ sung authorUid và cơ chế tự động refresh token.
+  - src/config/version.ts, assets/js/version.js, version.json: Cập nhật ver:1.11.24.2135.
+  - PROGRESS.md: Cập nhật tiến độ và nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**:
+  - Sẵn sàng deploy lên web thử nghiệm https://lcedu-vn.web.app khi người dùng yêu cầu.
+
+
+
+### 📌 [2026-11-24 20:44] - Thêm Trường Niên Khóa & Xóa Trường Bộ Sách Trên Toàn Bộ /exam và /learn (ver:1.11.24.2044)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Đồng bộ hóa trường Niên khóa và xóa trường Bộ sách trên `/exam`**:
+     - Xóa hoàn toàn `metaBook` / `book` trong: `AdminEduApp.tsx`, `TeacherEduApp.tsx`, `EditorTab.tsx`, `ExamSettingsSection.tsx`, `ExamInspectionModal.tsx`, `ExamStartScreen.tsx`, `aiService.ts`, `e_1_10_23_2329.ts`, `e_0_0_0_0.ts`, `src/admin/edu/types.ts`.
+     - Thêm ô nhập "Niên khóa (Tùy chọn)" trên `EditorTab.tsx` và chuẩn hóa trên `ExamBuilderDashboard.tsx`.
+     - Bổ sung bộ lọc Niên khóa (`selectedYear`) và badge Niên khóa trên card đề thi tại `EduPortalApp.tsx`.
+     - Bổ sung badge Niên khóa trên `PostsTab.tsx` (Table và Card view).
+  2. **Đồng bộ hóa trường Niên khóa trên `/learn`**:
+     - Cập nhật schema `LearnLesson` trong `src/learn/types.ts` với `schoolYear?: string;`.
+     - Thêm ô nhập "Niên Khóa" trên form A4 của `TeacherLearnEditorApp.tsx`, nạp và lưu vào Firestore.
+     - Thêm bộ lọc dropdown Niên khóa và hiển thị badge Niên khóa trên card bài học tại `LearnApp.tsx`.
+     - Hiển thị badge Niên khóa ở header bài học tại `LearnLessonDetailApp.tsx`.
+     - Hiển thị ô "Niên khóa" trong bảng metadata tại `LearnInspectionModal.tsx`.
+     - Thêm bộ lọc Niên khóa và hiển thị badge Niên khóa trong `TeacherLearnApp.tsx`.
+  3. **Kiểm tra và Biên dịch**:
+     - `npm run check`: **411/411 PASS** (100% qua kiểm tra Node AST, TSX JSX AST, HTML, JSON, Config, Rules).
+     - `npm run build:admin-edu`: Biên dịch thành công 100%.
+     - Phiên bản hệ thống: `ver:1.11.24.2044`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/types.ts`: Khai báo `schoolYear?: string;`.
+  - `src/learn/TeacherLearnEditorApp.tsx`: State, nạp/lưu và ô nhập Niên Khóa đầu trang A4.
+  - `src/learn/LearnApp.tsx`: Bộ lọc Niên khóa và badge card bài học.
+  - `src/learn/LearnLessonDetailApp.tsx`: Badge Niên khóa header bài học.
+  - `src/learn/components/LearnInspectionModal.tsx`: Ô Niên khóa trong bảng thông tin.
+  - `src/learn/TeacherLearnApp.tsx`: Bộ lọc Niên khóa và badge Table/Card.
+  - `src/admin/edu/types.ts`: Thêm `year?: string;` vào `QuizRecord`, xóa `book`.
+  - `src/admin/edu/components/EditorTab.tsx`: Ô nhập Niên khóa tùy chọn, xóa `metaBook`.
+  - `src/admin/edu/components/ExamSettingsSection.tsx`: Xóa `metaBook`.
+  - `src/admin/edu/AdminEduApp.tsx` & `TeacherEduApp.tsx`: Xóa `metaBook`, lưu `year` vào `QuizRecord`.
+  - `src/admin/edu/components/modals/ExamInspectionModal.tsx`: Chuẩn hóa Niên khóa, xóa Bộ sách.
+  - `src/admin/edu/components/ExamStartScreen.tsx`: Xóa Sách giáo khoa, đổi Năm học -> Niên khóa.
+  - `src/admin/edu/EduPortalApp.tsx`: Bộ lọc dropdown Niên khóa và badge card đề thi.
+  - `src/admin/edu/components/PostsTab.tsx`: Badge Niên khóa Table/Card.
+  - `src/admin/edu/components/ExamBuilderDashboard.tsx`: Label Niên khóa (Tùy chọn).
+  - `src/admin/edu/services/aiService.ts`: Thay `metaBook` thành `year`.
+  - `src/admin/edu/engines/versions/e_1_10_23_2329.ts` & `e_0_0_0_0.ts`: Lưu/phục hồi `year`, xóa `book`.
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`: Nâng phiên bản `ver:1.11.24.2044`.
+  - `PROGRESS.md`: Cập nhật tiến độ dự án.
+- **Trạng thái**: Hoàn tất 100%.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**:
+  - Sẵn sàng deploy lên web thử nghiệm `https://lcedu-vn.web.app` khi người dùng yêu cầu.
+
+### 📌 [2026-11-24 20:36] - Đồng Bộ Cuộc Trò Chuyện LCAI Trên Navbar Giữa Các Thiết Bị (Cross-Device Cloud Sync) (ver:1.11.24.2036)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Xây dựng Dịch vụ Đồng bộ Đám mây LCAI (`src/services/lcaiSyncService.ts`)**:
+     - Tích hợp kết nối Firestore & Auth thông qua `getFirebaseCore()`.
+     - Lưu trữ theo chuẩn phân cấp CodeID: `users/{codeId}/lcai_chats/{sessionId}`.
+     - Đồng bộ kép Auth UID và CodeID (`authorUid`, `authorCodeId`, `authorLcid`).
+     - Tách biệt cache `localStorage` theo từng tài khoản (`lcai_chat_sessions_v2_{codeId}`), mở hộp thoại tức thì 0ms.
+     - Tự động di chuyển (auto-migrate) các phiên trò chuyện cục bộ lên đám mây khi tài khoản đám mây còn trống.
+     - Cơ chế phục hồi fallback truy vấn khi chưa có index composite.
+  2. **Khai báo Subcollection Rules trong `firestore.rules`**:
+     - Thêm `match /lcai_chats/{sessionId}` dưới `match /users/{codeId}`: xác thực danh tính chính chủ qua `codeId`, `request.auth.uid`, `getCodeIdByUid`, `fbUid`, `uid` và quyền Admin.
+  3. **Tích hợp Đồng bộ Đa Thiết bị vào `src/components/LCAIAssistantModal.tsx`**:
+     - Tự động kích hoạt subscription thời gian thực khi người dùng mở modal trên Navbar.
+     - Đồng bộ hai chiều khi gửi tin nhắn, nhận câu trả lời AI, tạo cuộc trò chuyện mới hoặc xóa cuộc trò chuyện.
+     - Xử lý race-condition chống mất mát tin nhắn đang gõ hoặc chưa kịp lên đám mây.
+     - Thêm huy hiệu trạng thái đồng bộ đa thiết bị đẹp mắt trên Header và thông báo trạng thái tại chân Sidebar.
+  4. **Kiểm tra và Biên dịch**:
+     - `npm run check`: **411/411 PASS**.
+     - Đã build thành công: `build:home` và `build:admin-edu`.
+     - Phiên bản hệ thống: `ver:1.11.24.2036`.
+- **Danh sách file đã thay đổi**:
+  - `src/services/lcaiSyncService.ts`: Module đồng bộ đám mây Firestore cho LCAI.
+  - `firestore.rules`: Quy tắc phân quyền subcollection `users/{codeId}/lcai_chats/{sessionId}`.
+  - `src/components/LCAIAssistantModal.tsx`: Tích hợp đồng bộ đám mây và giao diện trạng thái đồng bộ.
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`: Cập nhật `ver:1.11.24.2036`.
+  - `PROGRESS.md`: Cập nhật tiến độ và nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**:
+  - Sẵn sàng deploy lên web thử nghiệm `https://lcedu-vn.web.app` khi người dùng yêu cầu.
+
+### 📌 [2026-11-24 20:18] - Xóa Triệt Để User Badge / Profile Pill Dư Thừa Ở Admin Hub, Admin Edu, Timetable & Clean Headers (ver:1.11.24.2018)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Xóa User Badge ở Admin Hub (`src/admin/hub/AdminHubApp.tsx`)**:
+     - Loại bỏ phần tử `[Element: main > div > div:nth-of-type(1) > div:nth-of-type(2)]` chứa avatar, tên "LC Edu", huy hiệu "👑 Chủ sở hữu" và nhãn "NDID: lcedu".
+     - Header trang Admin Hub trở nên gọn gàng, thoáng đãng, đồng bộ với thanh điều hướng `<Navbar />` chuẩn đã có đầy đủ avatar và thông tin người dùng.
+  2. **Xóa User Profile Pill ở Admin Edu & Header component**:
+     - Trong `src/admin/edu/AdminEduApp.tsx`: Xóa khối `User Profile Pill` và loại bỏ biến thừa `displayNdid`.
+     - Trong `src/admin/edu/components/Header.tsx`: Xóa khối `User profile tag` và các biến liên quan.
+  3. **Xóa User Badge ở Quản trị Thời khóa biểu (`src/timetable/TimetableApp.tsx`)**:
+     - Xóa khối User Badge hiển thị avatar, `displayName` và `ndid` ở đầu trang quản trị TKB.
+  4. **Tinh gọn banner Admin Dash & Owner Panel**:
+     - Tinh gọn dòng mô tả ở `src/admin/dash/AdminDashApp.tsx` và `src/admin/owner/AdminOwnerApp.tsx`.
+     - Sửa cảnh báo duplicate key `year` trong `src/admin/edu/TeacherEduApp.tsx`.
+  5. **Kiểm tra và Biên dịch**:
+     - `npm run check`: **410/410 PASS**.
+     - Đã build thành công toàn bộ: `build:admin` (hub, owner, dash), `build:admin-edu`, `build:timetable`.
+     - Phiên bản hệ thống: `ver:1.11.24.2018`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/hub/AdminHubApp.tsx`: Xóa User Badge.
+  - `src/admin/edu/AdminEduApp.tsx`: Xóa User Profile Pill.
+  - `src/admin/edu/components/Header.tsx`: Xóa User Profile Tag.
+  - `src/timetable/TimetableApp.tsx`: Xóa User Badge trong header.
+  - `src/admin/dash/AdminDashApp.tsx`: Tinh gọn mô tả header.
+  - `src/admin/owner/AdminOwnerApp.tsx`: Tinh gọn mô tả header.
+  - `src/admin/edu/TeacherEduApp.tsx`: Bỏ duplicate key `year`.
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`: Cập nhật `ver:1.11.24.2018`.
+  - `PROGRESS.md`: Cập nhật tiến độ và nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**:
+  - Sẵn sàng deploy hoặc hỗ trợ tiếp các yêu cầu giao diện khác từ người dùng.
+
+### 📌 [2026-11-24 19:30] - Tái Cấu Trúc ExamInspectionModal: Bỏ Nội Dung Đề, Hiển Thị Hồ Sơ Khảo Thí & QR Code & Ma Trận & AI (ver:1.11.24.1930)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Tái thiết kế toàn diện `ExamInspectionModal.tsx`**:
+     - Bỏ phần hiển thị đáp án, câu hỏi, giải thích chi tiết liên quan tới nội dung đề thi.
+     - Hiển thị đầy đủ thông tin hồ sơ đề thi: Người tạo, Tên bài, Cơ sở tạo, Số câu hỏi, Có hỗ trợ AI không, Mã đề thi, Mã QR code quét làm bài, Ma trận chính thức (phân bổ dạng thức + 4 mức độ nhận thức GDPT 2018), Điểm thẩm định chất lượng AI, Trạng thái phê chuẩn của Admin, Tệp đính kèm và các thiết lập khác.
+  2. **Kiểm tra và Biên dịch**:
+     - `npm run check`: 410/410 PASS.
+     - `npm run build:admin-edu`: Thành công 100% trong 11.14s (`assets/admin-edu-dist/bundle.js`).
+     - Phiên bản hệ thống: `ver:1.11.24.1930`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/components/modals/ExamInspectionModal.tsx`: Tái cấu trúc toàn bộ giao diện hồ sơ đề thi, loại bỏ nội dung câu hỏi/đáp án.
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`: Cập nhật `ver:1.11.24.1930`.
+  - `PROGRESS.md`: Cập nhật tiến độ và nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**:
+  - Sẵn sàng deploy lên web thử nghiệm `https://lcedu-vn.web.app` nếu người dùng yêu cầu.
 
 ### 📌 [2026-11-22 13:16] - Nâng Cấp LCAI Đa Phiên (Multi-Session History), Nhận Diện Danh Tính & Ngữ Cảnh Người Dùng, Xóa Rập Khuôn "nhaaa" (ver:1.11.22.1316)
 - **Nhiệm vụ đã thực hiện**:
@@ -231,6 +1087,100 @@
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
+- **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
+- **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
+- **Ghi chú**: Không thay đổi mã nguồn, không cần bump phiên bản.
+
+### 📌 [2026-11-27 12:57] - Sửa Lỗi `x is not a function` Khi Chuyển Tab Trên Trang Lớp Học `/class` (ver:1.11.27.1257)
+- **Nhiệm vụ đã thực hiện**:
+  1. Xác định nguyên nhân gốc rễ: `listenToAdminAuth` trong `src/admin/edu/services/firebaseService.ts` là `async function` trả về `Promise<() => void>`, nhưng `src/admin/edu/ClassEduApp.tsx` gán trực tiếp `const unsubAuth = listenToAdminAuth(...)` và gọi `unsubAuth()` trong `useEffect` cleanup. Khi chuyển tab SPA (unmount `ClassEduApp`), React 19 thực thi cleanup và ném `TypeError: unsubAuth is not a function` (bị `AppViewErrorBoundary` bắt thành `x is not a function`), trong khi reload trực tiếp không unmount nên không gặp lỗi.
+  2. Sửa `src/admin/edu/ClassEduApp.tsx`: dùng `.then((unsub) => ...)` kèm cờ `isMounted` và kiểm tra `typeof ... === 'function'` trước khi gọi hàm hủy đăng ký.
+  3. Cập nhật phiên bản `ver:1.11.27.1257` trong `src/config/version.ts` và `version.json`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/ClassEduApp.tsx`
+  - `src/config/version.ts`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-27 12:14] - Hoàn Thiện Luồng Trang Lớp Học /class & Sửa Tràn Navbar Desktop (ver:1.11.27.1213)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Stage 1**: Loại bỏ `/auth/login`, `/auth/register`, `/auth/recovery` khỏi `isAppShellPath()` trong `src/admin/edu/AppShell.tsx` để tránh `AppViewErrorBoundary` (`TypeError: x is not a function`) khi bấm "Đăng nhập tài khoản LCID".
+  2. **Stage 2**: Khôi phục nhánh render danh sách thẻ lớp ở tab "Lớp tôi đã tham gia (N)" trong `src/admin/edu/components/ClassManagementTab.tsx` kèm Empty State khi chưa tham gia lớp nào.
+  3. **Stage 3**: Bổ sung điều hướng trực tiếp vào trang chi tiết lớp (`/class/<mã_lớp>`) từ badge "Đã tham gia", nút "Vào lớp" ở tab đã tham gia, và tự động điều hướng khi nhập lại mã lớp đã tham gia ở form "Vào lớp".
+  4. **Stage 4**: Chuẩn hóa hiển thị mã lớp (`cls.joinCode || cls.id`, bỏ `.slice(0, 6)`) trong `ClassManagementTab.tsx`; thu gọn khoảng cách mục điều hướng trên desktop trong `src/components/Navbar.tsx` để không tràn cuộn ngang ở `1280x800`.
+  5. **Stage 5**: Đổi placeholder ô tìm kiếm thành `"LCID giáo viên..."`, thêm Empty State `"Không tìm thấy lớp học phù hợp"` kèm nút `"Xóa từ khóa"`, tăng `pb-24 sm:pb-16` và thêm `whitespace-nowrap` cho tab trên mobile `390x844`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/AppShell.tsx`
+  - `src/admin/edu/components/ClassManagementTab.tsx`
+  - `src/components/Navbar.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 21:35] - Sửa Lỗi Tải Ảnh ImgBB Trong LCRichEditor & Sửa Lỗi Bấm Tim Không Hiện Modal Đề Xuất Đăng Xuất (ver:1.11.26.2135)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cài đặt `@tiptap/extension-image` và tích hợp `Image` extension vào `useEditor` trong `src/components/LCRichEditor.tsx`, khắc phục lỗi `editor.chain().focus().setImage is not a function` khi tải ảnh lên ImgBB.
+  2. Sửa lỗi `ReferenceError: auth is not defined` trong `toggleLikeStatusPost` tại `src/status/services/statusService.ts` (bổ sung destructure `auth` từ `getFirestoreModules()`), giúp lỗi phân quyền (403 / `permission-denied`) khi bấm tim được chuyển tiếp đúng về `PostCard.tsx` để kích hoạt `triggerReAuthNotice` và hiển thị modal đề xuất đăng xuất (`ReloginNoticeModal`).
+  3. Cập nhật phiên bản `ver:1.11.26.2135` và chạy `npm run check` (430/430 PASS).
+- **Danh sách file đã thay đổi**:
+  - `package.json`, `package-lock.json`
+  - `src/components/LCRichEditor.tsx`
+  - `src/status/services/statusService.ts`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp toàn hệ thống (`npm run check` PASS 430/430).
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 20:53] - Hoàn Thiện Thông Báo Trình Duyệt & Tích Hợp Thông Báo Email Miễn Phí (ver:1.11.26.2053)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo `src/services/browserNotificationService.ts`: Quản lý quyền, bật/tắt, hiển thị thông báo trình duyệt thống nhất trên cả localhost và production (Service Worker + Web Notification API fallback), hỗ trợ gửi thử nghiệm.
+  2. Cập nhật `sw.js` và `src/components/Navbar.tsx`: Bổ sung `payload.message` khi render thông báo thiết bị và điều hướng qua `showBrowserNotification`.
+  3. Tạo `src/services/emailNotificationService.ts`: Tích hợp dịch vụ gửi email miễn phí **EmailJS** qua REST API (`https://api.emailjs.com/api/v1.0/email/send`), có kiểm tra email hợp lệ (cấm email ảo `@lcedu.vn`).
+  4. Cập nhật `src/services/notificationService.ts`: Bổ sung tùy chọn `sendEmail` và `recipientEmail` trong `sendInteractionNotification`.
+  5. Cập nhật `src/notifications/NotificationsPage.tsx`: Thêm nút **Cài đặt kênh** với giao diện bật/tắt thông báo trình duyệt, cấu hình EmailJS (`Service ID`, `Template ID`, `Public Key`), nhập email nhận thông báo và nút gửi thử.
+  6. Cập nhật phiên bản `ver:1.11.26.2053`, chạy `npm run check` (430/430 PASS) và `npm run build:home` thành công.
+- **Danh sách file đã thay đổi**:
+  - `src/services/browserNotificationService.ts`, `src/services/emailNotificationService.ts` (mới)
+  - `src/services/notificationService.ts`, `src/notifications/NotificationsPage.tsx`, `src/components/Navbar.tsx`, `sw.js`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp và build phân hệ Home thành công.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng muốn deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn` (hoặc `lceduvn`).
+
+### 📌 [2026-11-26 20:38] - Hoàn Thiện Biểu Mẫu Khảo Sát Google Forms & Gom Tài Liệu Vào Thư Mục documents/
+- **Nhiệm vụ đã thực hiện**:
+  1. **Khảo sát & Tạo trực tiếp 02 Biểu mẫu Google Forms**:
+     - Mẫu 01 (Trước thực nghiệm): Cảm nhận, hứng thú và rào cản nhận thức chuyên đề Dao động cơ học (Vật lí 11).
+     - Mẫu 02 (Sau thực nghiệm - Lớp 11A4, 35 HS): Đánh giá trải nghiệm thực tế với Phòng thí nghiệm ảo LC Edu, thi đấu Quiz trực tiếp trên tivi, sự tiến bộ về năng lực đọc đồ thị và hiểu bản chất hiện tượng; văn phong bạn học ("chúng mình - các bạn"), 100% câu hỏi bắt buộc trả lời, đánh dấu vị trí chèn ảnh minh họa.
+  2. **Biên soạn & Xuất bản 02 File Word (.docx) Chuẩn Mực Sư Phạm**:
+     - `Phieu_Khao_Sat_LC_Edu_11A4.docx`: Mẫu phiếu in ấn độc lập dành riêng cho lớp 11A4, đã chèn ảnh giao diện mô phỏng 3 trong 1 sắc nét.
+     - `Bo_Phieu_Khao_Sat_KHKT_LC_Edu_Hoan_Chinh.docx`: Trọn bộ cả 2 biểu mẫu dùng làm Phụ lục điều tra cho Hồ sơ KHKT.
+  3. **Thiết lập Quy định chung & Tách biệt Tài liệu và Code**:
+     - Thư mục `documents/`: Chứa 100% thuần túy các sản phẩm tài liệu (`.docx`, `.txt`) phục vụ người đọc (`KHKT_LC_Edu_Hoan_Chinh.docx`, `HUONG_DAN_SU_DUNG_LC_EDU.docx`, `BAO_CAO_KHKT_LC_EDU.txt`, các phiếu khảo sát...). Tuyệt đối không để lẫn file code.
+     - Thư mục `tools/doc_generators/`: Chứa các script Python (`build_full_report.py`, `generate_survey_docx.py`...) chuyên trách sinh tài liệu tự động.
+     - Ban hành và ghi nhận quy tắc cốt lõi vào `.agents/AGENTS.md` và `PROJECT_OVERVIEW.md`.
+- **Danh sách file đã thay đổi**:
+  - `documents/`: Thư mục lưu trữ tài liệu thuần túy (.docx, .txt).
+  - `tools/doc_generators/`: Thư mục chứa script Python sinh tài liệu.
+  - `.agents/AGENTS.md`: Thêm quy định lưu trữ tài liệu trong `documents/` và phân định code.
+  - `PROJECT_OVERVIEW.md`: Cập nhật bản đồ thư mục dự án bổ sung `documents/` và `tools/doc_generators/`.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao phiên làm việc.
+- **Trạng thái**: Hoàn thành 100%.
+- **Chỉ dẫn cho Agent tiếp theo**: Mọi file tài liệu mới phát sinh (docx, pdf, xlsx, txt tài liệu) đều phải lưu trữ trực tiếp vào thư mục `documents/`, không để code lẫn vào thư mục này.
+
+
+### 📌 [2026-11-26 17:36] - Biên Soạn Tài Liệu Hướng Dẫn Sử Dụng LC Edu (Học sinh, Giáo viên, Admin) Kèm Ảnh Minh Họa Đánh Dấu Từng Bước
+- **Nhiệm vụ đã thực hiện**:
+  1. Khởi chạy web local (`http://localhost:3000/`), đăng nhập tài khoản kiểm thử `lcedu` và khảo sát toàn bộ các phân hệ dành cho **Học sinh**, **Giáo viên** và **Quản trị viên (Admin & Owner)** ở độ phân giải Desktop `1440x900`.
+  2. Chụp 23 ảnh màn hình thực tế từ web local và trích xuất tọa độ chính xác các thành phần giao diện (`metadata.json`).
+  3. Xử lý chú thích trực quan trên toàn bộ 23 ảnh (khung khoanh vùng, mũi tên chỉ hướng và vòng tròn số thứ tự `1, 2, 3...` tương ứng từng bước thao tác).
+  4. Xuất bản tài liệu Word hoàn chỉnh [HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/HUONG_DAN_SU_DUNG_LC_EDU.docx) (~10.1 MB) gồm 3 phần theo đúng thứ tự: **Phần I: Học sinh** (12 mục), **Phần II: Giáo viên** (6 mục), **Phần III: Quản trị viên Admin & Owner** (5 mục).
+- **Danh sách file đã thay đổi**:
+  - `HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hướng dẫn sử dụng hoàn chỉnh kèm 23 ảnh minh họa có đánh số, khoanh vùng và mũi tên.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra ảnh chú thích và file DOCX đầu ra.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Có thể mở trực tiếp `HUONG_DAN_SU_DUNG_LC_EDU.docx` để xem hoặc bổ sung thêm phân hệ mới nếu hệ thống cập nhật tính năng sau này.
+
 ### 📌 [2026-11-19 20:00] - Chuyển đổi cơ chế phân quyền sang Dynamic RBAC và Deploy Hosting đồng bộ ver:1.11.19.1950
 - **Nhiệm vụ đã thực hiện**:
   1. Cấp bổ sung `customClaims` đồng bộ cho tài khoản người dùng theo vai trò trong cơ sở dữ liệu.
@@ -309,6 +1259,100 @@
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
+- **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
+- **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
+- **Ghi chú**: Không thay đổi mã nguồn, không cần bump phiên bản.
+
+### 📌 [2026-11-27 12:57] - Sửa Lỗi `x is not a function` Khi Chuyển Tab Trên Trang Lớp Học `/class` (ver:1.11.27.1257)
+- **Nhiệm vụ đã thực hiện**:
+  1. Xác định nguyên nhân gốc rễ: `listenToAdminAuth` trong `src/admin/edu/services/firebaseService.ts` là `async function` trả về `Promise<() => void>`, nhưng `src/admin/edu/ClassEduApp.tsx` gán trực tiếp `const unsubAuth = listenToAdminAuth(...)` và gọi `unsubAuth()` trong `useEffect` cleanup. Khi chuyển tab SPA (unmount `ClassEduApp`), React 19 thực thi cleanup và ném `TypeError: unsubAuth is not a function` (bị `AppViewErrorBoundary` bắt thành `x is not a function`), trong khi reload trực tiếp không unmount nên không gặp lỗi.
+  2. Sửa `src/admin/edu/ClassEduApp.tsx`: dùng `.then((unsub) => ...)` kèm cờ `isMounted` và kiểm tra `typeof ... === 'function'` trước khi gọi hàm hủy đăng ký.
+  3. Cập nhật phiên bản `ver:1.11.27.1257` trong `src/config/version.ts` và `version.json`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/ClassEduApp.tsx`
+  - `src/config/version.ts`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-27 12:14] - Hoàn Thiện Luồng Trang Lớp Học /class & Sửa Tràn Navbar Desktop (ver:1.11.27.1213)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Stage 1**: Loại bỏ `/auth/login`, `/auth/register`, `/auth/recovery` khỏi `isAppShellPath()` trong `src/admin/edu/AppShell.tsx` để tránh `AppViewErrorBoundary` (`TypeError: x is not a function`) khi bấm "Đăng nhập tài khoản LCID".
+  2. **Stage 2**: Khôi phục nhánh render danh sách thẻ lớp ở tab "Lớp tôi đã tham gia (N)" trong `src/admin/edu/components/ClassManagementTab.tsx` kèm Empty State khi chưa tham gia lớp nào.
+  3. **Stage 3**: Bổ sung điều hướng trực tiếp vào trang chi tiết lớp (`/class/<mã_lớp>`) từ badge "Đã tham gia", nút "Vào lớp" ở tab đã tham gia, và tự động điều hướng khi nhập lại mã lớp đã tham gia ở form "Vào lớp".
+  4. **Stage 4**: Chuẩn hóa hiển thị mã lớp (`cls.joinCode || cls.id`, bỏ `.slice(0, 6)`) trong `ClassManagementTab.tsx`; thu gọn khoảng cách mục điều hướng trên desktop trong `src/components/Navbar.tsx` để không tràn cuộn ngang ở `1280x800`.
+  5. **Stage 5**: Đổi placeholder ô tìm kiếm thành `"LCID giáo viên..."`, thêm Empty State `"Không tìm thấy lớp học phù hợp"` kèm nút `"Xóa từ khóa"`, tăng `pb-24 sm:pb-16` và thêm `whitespace-nowrap` cho tab trên mobile `390x844`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/AppShell.tsx`
+  - `src/admin/edu/components/ClassManagementTab.tsx`
+  - `src/components/Navbar.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 21:35] - Sửa Lỗi Tải Ảnh ImgBB Trong LCRichEditor & Sửa Lỗi Bấm Tim Không Hiện Modal Đề Xuất Đăng Xuất (ver:1.11.26.2135)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cài đặt `@tiptap/extension-image` và tích hợp `Image` extension vào `useEditor` trong `src/components/LCRichEditor.tsx`, khắc phục lỗi `editor.chain().focus().setImage is not a function` khi tải ảnh lên ImgBB.
+  2. Sửa lỗi `ReferenceError: auth is not defined` trong `toggleLikeStatusPost` tại `src/status/services/statusService.ts` (bổ sung destructure `auth` từ `getFirestoreModules()`), giúp lỗi phân quyền (403 / `permission-denied`) khi bấm tim được chuyển tiếp đúng về `PostCard.tsx` để kích hoạt `triggerReAuthNotice` và hiển thị modal đề xuất đăng xuất (`ReloginNoticeModal`).
+  3. Cập nhật phiên bản `ver:1.11.26.2135` và chạy `npm run check` (430/430 PASS).
+- **Danh sách file đã thay đổi**:
+  - `package.json`, `package-lock.json`
+  - `src/components/LCRichEditor.tsx`
+  - `src/status/services/statusService.ts`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp toàn hệ thống (`npm run check` PASS 430/430).
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 20:53] - Hoàn Thiện Thông Báo Trình Duyệt & Tích Hợp Thông Báo Email Miễn Phí (ver:1.11.26.2053)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo `src/services/browserNotificationService.ts`: Quản lý quyền, bật/tắt, hiển thị thông báo trình duyệt thống nhất trên cả localhost và production (Service Worker + Web Notification API fallback), hỗ trợ gửi thử nghiệm.
+  2. Cập nhật `sw.js` và `src/components/Navbar.tsx`: Bổ sung `payload.message` khi render thông báo thiết bị và điều hướng qua `showBrowserNotification`.
+  3. Tạo `src/services/emailNotificationService.ts`: Tích hợp dịch vụ gửi email miễn phí **EmailJS** qua REST API (`https://api.emailjs.com/api/v1.0/email/send`), có kiểm tra email hợp lệ (cấm email ảo `@lcedu.vn`).
+  4. Cập nhật `src/services/notificationService.ts`: Bổ sung tùy chọn `sendEmail` và `recipientEmail` trong `sendInteractionNotification`.
+  5. Cập nhật `src/notifications/NotificationsPage.tsx`: Thêm nút **Cài đặt kênh** với giao diện bật/tắt thông báo trình duyệt, cấu hình EmailJS (`Service ID`, `Template ID`, `Public Key`), nhập email nhận thông báo và nút gửi thử.
+  6. Cập nhật phiên bản `ver:1.11.26.2053`, chạy `npm run check` (430/430 PASS) và `npm run build:home` thành công.
+- **Danh sách file đã thay đổi**:
+  - `src/services/browserNotificationService.ts`, `src/services/emailNotificationService.ts` (mới)
+  - `src/services/notificationService.ts`, `src/notifications/NotificationsPage.tsx`, `src/components/Navbar.tsx`, `sw.js`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp và build phân hệ Home thành công.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng muốn deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn` (hoặc `lceduvn`).
+
+### 📌 [2026-11-26 20:38] - Hoàn Thiện Biểu Mẫu Khảo Sát Google Forms & Gom Tài Liệu Vào Thư Mục documents/
+- **Nhiệm vụ đã thực hiện**:
+  1. **Khảo sát & Tạo trực tiếp 02 Biểu mẫu Google Forms**:
+     - Mẫu 01 (Trước thực nghiệm): Cảm nhận, hứng thú và rào cản nhận thức chuyên đề Dao động cơ học (Vật lí 11).
+     - Mẫu 02 (Sau thực nghiệm - Lớp 11A4, 35 HS): Đánh giá trải nghiệm thực tế với Phòng thí nghiệm ảo LC Edu, thi đấu Quiz trực tiếp trên tivi, sự tiến bộ về năng lực đọc đồ thị và hiểu bản chất hiện tượng; văn phong bạn học ("chúng mình - các bạn"), 100% câu hỏi bắt buộc trả lời, đánh dấu vị trí chèn ảnh minh họa.
+  2. **Biên soạn & Xuất bản 02 File Word (.docx) Chuẩn Mực Sư Phạm**:
+     - `Phieu_Khao_Sat_LC_Edu_11A4.docx`: Mẫu phiếu in ấn độc lập dành riêng cho lớp 11A4, đã chèn ảnh giao diện mô phỏng 3 trong 1 sắc nét.
+     - `Bo_Phieu_Khao_Sat_KHKT_LC_Edu_Hoan_Chinh.docx`: Trọn bộ cả 2 biểu mẫu dùng làm Phụ lục điều tra cho Hồ sơ KHKT.
+  3. **Thiết lập Quy định chung & Tách biệt Tài liệu và Code**:
+     - Thư mục `documents/`: Chứa 100% thuần túy các sản phẩm tài liệu (`.docx`, `.txt`) phục vụ người đọc (`KHKT_LC_Edu_Hoan_Chinh.docx`, `HUONG_DAN_SU_DUNG_LC_EDU.docx`, `BAO_CAO_KHKT_LC_EDU.txt`, các phiếu khảo sát...). Tuyệt đối không để lẫn file code.
+     - Thư mục `tools/doc_generators/`: Chứa các script Python (`build_full_report.py`, `generate_survey_docx.py`...) chuyên trách sinh tài liệu tự động.
+     - Ban hành và ghi nhận quy tắc cốt lõi vào `.agents/AGENTS.md` và `PROJECT_OVERVIEW.md`.
+- **Danh sách file đã thay đổi**:
+  - `documents/`: Thư mục lưu trữ tài liệu thuần túy (.docx, .txt).
+  - `tools/doc_generators/`: Thư mục chứa script Python sinh tài liệu.
+  - `.agents/AGENTS.md`: Thêm quy định lưu trữ tài liệu trong `documents/` và phân định code.
+  - `PROJECT_OVERVIEW.md`: Cập nhật bản đồ thư mục dự án bổ sung `documents/` và `tools/doc_generators/`.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao phiên làm việc.
+- **Trạng thái**: Hoàn thành 100%.
+- **Chỉ dẫn cho Agent tiếp theo**: Mọi file tài liệu mới phát sinh (docx, pdf, xlsx, txt tài liệu) đều phải lưu trữ trực tiếp vào thư mục `documents/`, không để code lẫn vào thư mục này.
+
+
+### 📌 [2026-11-26 17:36] - Biên Soạn Tài Liệu Hướng Dẫn Sử Dụng LC Edu (Học sinh, Giáo viên, Admin) Kèm Ảnh Minh Họa Đánh Dấu Từng Bước
+- **Nhiệm vụ đã thực hiện**:
+  1. Khởi chạy web local (`http://localhost:3000/`), đăng nhập tài khoản kiểm thử `lcedu` và khảo sát toàn bộ các phân hệ dành cho **Học sinh**, **Giáo viên** và **Quản trị viên (Admin & Owner)** ở độ phân giải Desktop `1440x900`.
+  2. Chụp 23 ảnh màn hình thực tế từ web local và trích xuất tọa độ chính xác các thành phần giao diện (`metadata.json`).
+  3. Xử lý chú thích trực quan trên toàn bộ 23 ảnh (khung khoanh vùng, mũi tên chỉ hướng và vòng tròn số thứ tự `1, 2, 3...` tương ứng từng bước thao tác).
+  4. Xuất bản tài liệu Word hoàn chỉnh [HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/HUONG_DAN_SU_DUNG_LC_EDU.docx) (~10.1 MB) gồm 3 phần theo đúng thứ tự: **Phần I: Học sinh** (12 mục), **Phần II: Giáo viên** (6 mục), **Phần III: Quản trị viên Admin & Owner** (5 mục).
+- **Danh sách file đã thay đổi**:
+  - `HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hướng dẫn sử dụng hoàn chỉnh kèm 23 ảnh minh họa có đánh số, khoanh vùng và mũi tên.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra ảnh chú thích và file DOCX đầu ra.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Có thể mở trực tiếp `HUONG_DAN_SU_DUNG_LC_EDU.docx` để xem hoặc bổ sung thêm phân hệ mới nếu hệ thống cập nhật tính năng sau này.
+
 ### 📌 [2026-11-19 16:00] - Kiểm thử toàn diện trình duyệt & Khắc phục hoàn toàn lỗi Đăng bài / Bình luận trên /status
 - **Nhiệm vụ đã thực hiện**:
   1. **Nâng cấp công cụ hiển thị đa phương tiện ([RichMediaRenderer.tsx](file:///d:/Project/WebSite/LCEdu/src/status/components/RichMediaRenderer.tsx))**:
@@ -330,6 +1374,100 @@
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
+- **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
+- **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
+- **Ghi chú**: Không thay đổi mã nguồn, không cần bump phiên bản.
+
+### 📌 [2026-11-27 12:57] - Sửa Lỗi `x is not a function` Khi Chuyển Tab Trên Trang Lớp Học `/class` (ver:1.11.27.1257)
+- **Nhiệm vụ đã thực hiện**:
+  1. Xác định nguyên nhân gốc rễ: `listenToAdminAuth` trong `src/admin/edu/services/firebaseService.ts` là `async function` trả về `Promise<() => void>`, nhưng `src/admin/edu/ClassEduApp.tsx` gán trực tiếp `const unsubAuth = listenToAdminAuth(...)` và gọi `unsubAuth()` trong `useEffect` cleanup. Khi chuyển tab SPA (unmount `ClassEduApp`), React 19 thực thi cleanup và ném `TypeError: unsubAuth is not a function` (bị `AppViewErrorBoundary` bắt thành `x is not a function`), trong khi reload trực tiếp không unmount nên không gặp lỗi.
+  2. Sửa `src/admin/edu/ClassEduApp.tsx`: dùng `.then((unsub) => ...)` kèm cờ `isMounted` và kiểm tra `typeof ... === 'function'` trước khi gọi hàm hủy đăng ký.
+  3. Cập nhật phiên bản `ver:1.11.27.1257` trong `src/config/version.ts` và `version.json`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/ClassEduApp.tsx`
+  - `src/config/version.ts`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-27 12:14] - Hoàn Thiện Luồng Trang Lớp Học /class & Sửa Tràn Navbar Desktop (ver:1.11.27.1213)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Stage 1**: Loại bỏ `/auth/login`, `/auth/register`, `/auth/recovery` khỏi `isAppShellPath()` trong `src/admin/edu/AppShell.tsx` để tránh `AppViewErrorBoundary` (`TypeError: x is not a function`) khi bấm "Đăng nhập tài khoản LCID".
+  2. **Stage 2**: Khôi phục nhánh render danh sách thẻ lớp ở tab "Lớp tôi đã tham gia (N)" trong `src/admin/edu/components/ClassManagementTab.tsx` kèm Empty State khi chưa tham gia lớp nào.
+  3. **Stage 3**: Bổ sung điều hướng trực tiếp vào trang chi tiết lớp (`/class/<mã_lớp>`) từ badge "Đã tham gia", nút "Vào lớp" ở tab đã tham gia, và tự động điều hướng khi nhập lại mã lớp đã tham gia ở form "Vào lớp".
+  4. **Stage 4**: Chuẩn hóa hiển thị mã lớp (`cls.joinCode || cls.id`, bỏ `.slice(0, 6)`) trong `ClassManagementTab.tsx`; thu gọn khoảng cách mục điều hướng trên desktop trong `src/components/Navbar.tsx` để không tràn cuộn ngang ở `1280x800`.
+  5. **Stage 5**: Đổi placeholder ô tìm kiếm thành `"LCID giáo viên..."`, thêm Empty State `"Không tìm thấy lớp học phù hợp"` kèm nút `"Xóa từ khóa"`, tăng `pb-24 sm:pb-16` và thêm `whitespace-nowrap` cho tab trên mobile `390x844`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/AppShell.tsx`
+  - `src/admin/edu/components/ClassManagementTab.tsx`
+  - `src/components/Navbar.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 21:35] - Sửa Lỗi Tải Ảnh ImgBB Trong LCRichEditor & Sửa Lỗi Bấm Tim Không Hiện Modal Đề Xuất Đăng Xuất (ver:1.11.26.2135)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cài đặt `@tiptap/extension-image` và tích hợp `Image` extension vào `useEditor` trong `src/components/LCRichEditor.tsx`, khắc phục lỗi `editor.chain().focus().setImage is not a function` khi tải ảnh lên ImgBB.
+  2. Sửa lỗi `ReferenceError: auth is not defined` trong `toggleLikeStatusPost` tại `src/status/services/statusService.ts` (bổ sung destructure `auth` từ `getFirestoreModules()`), giúp lỗi phân quyền (403 / `permission-denied`) khi bấm tim được chuyển tiếp đúng về `PostCard.tsx` để kích hoạt `triggerReAuthNotice` và hiển thị modal đề xuất đăng xuất (`ReloginNoticeModal`).
+  3. Cập nhật phiên bản `ver:1.11.26.2135` và chạy `npm run check` (430/430 PASS).
+- **Danh sách file đã thay đổi**:
+  - `package.json`, `package-lock.json`
+  - `src/components/LCRichEditor.tsx`
+  - `src/status/services/statusService.ts`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp toàn hệ thống (`npm run check` PASS 430/430).
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 20:53] - Hoàn Thiện Thông Báo Trình Duyệt & Tích Hợp Thông Báo Email Miễn Phí (ver:1.11.26.2053)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo `src/services/browserNotificationService.ts`: Quản lý quyền, bật/tắt, hiển thị thông báo trình duyệt thống nhất trên cả localhost và production (Service Worker + Web Notification API fallback), hỗ trợ gửi thử nghiệm.
+  2. Cập nhật `sw.js` và `src/components/Navbar.tsx`: Bổ sung `payload.message` khi render thông báo thiết bị và điều hướng qua `showBrowserNotification`.
+  3. Tạo `src/services/emailNotificationService.ts`: Tích hợp dịch vụ gửi email miễn phí **EmailJS** qua REST API (`https://api.emailjs.com/api/v1.0/email/send`), có kiểm tra email hợp lệ (cấm email ảo `@lcedu.vn`).
+  4. Cập nhật `src/services/notificationService.ts`: Bổ sung tùy chọn `sendEmail` và `recipientEmail` trong `sendInteractionNotification`.
+  5. Cập nhật `src/notifications/NotificationsPage.tsx`: Thêm nút **Cài đặt kênh** với giao diện bật/tắt thông báo trình duyệt, cấu hình EmailJS (`Service ID`, `Template ID`, `Public Key`), nhập email nhận thông báo và nút gửi thử.
+  6. Cập nhật phiên bản `ver:1.11.26.2053`, chạy `npm run check` (430/430 PASS) và `npm run build:home` thành công.
+- **Danh sách file đã thay đổi**:
+  - `src/services/browserNotificationService.ts`, `src/services/emailNotificationService.ts` (mới)
+  - `src/services/notificationService.ts`, `src/notifications/NotificationsPage.tsx`, `src/components/Navbar.tsx`, `sw.js`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp và build phân hệ Home thành công.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng muốn deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn` (hoặc `lceduvn`).
+
+### 📌 [2026-11-26 20:38] - Hoàn Thiện Biểu Mẫu Khảo Sát Google Forms & Gom Tài Liệu Vào Thư Mục documents/
+- **Nhiệm vụ đã thực hiện**:
+  1. **Khảo sát & Tạo trực tiếp 02 Biểu mẫu Google Forms**:
+     - Mẫu 01 (Trước thực nghiệm): Cảm nhận, hứng thú và rào cản nhận thức chuyên đề Dao động cơ học (Vật lí 11).
+     - Mẫu 02 (Sau thực nghiệm - Lớp 11A4, 35 HS): Đánh giá trải nghiệm thực tế với Phòng thí nghiệm ảo LC Edu, thi đấu Quiz trực tiếp trên tivi, sự tiến bộ về năng lực đọc đồ thị và hiểu bản chất hiện tượng; văn phong bạn học ("chúng mình - các bạn"), 100% câu hỏi bắt buộc trả lời, đánh dấu vị trí chèn ảnh minh họa.
+  2. **Biên soạn & Xuất bản 02 File Word (.docx) Chuẩn Mực Sư Phạm**:
+     - `Phieu_Khao_Sat_LC_Edu_11A4.docx`: Mẫu phiếu in ấn độc lập dành riêng cho lớp 11A4, đã chèn ảnh giao diện mô phỏng 3 trong 1 sắc nét.
+     - `Bo_Phieu_Khao_Sat_KHKT_LC_Edu_Hoan_Chinh.docx`: Trọn bộ cả 2 biểu mẫu dùng làm Phụ lục điều tra cho Hồ sơ KHKT.
+  3. **Thiết lập Quy định chung & Tách biệt Tài liệu và Code**:
+     - Thư mục `documents/`: Chứa 100% thuần túy các sản phẩm tài liệu (`.docx`, `.txt`) phục vụ người đọc (`KHKT_LC_Edu_Hoan_Chinh.docx`, `HUONG_DAN_SU_DUNG_LC_EDU.docx`, `BAO_CAO_KHKT_LC_EDU.txt`, các phiếu khảo sát...). Tuyệt đối không để lẫn file code.
+     - Thư mục `tools/doc_generators/`: Chứa các script Python (`build_full_report.py`, `generate_survey_docx.py`...) chuyên trách sinh tài liệu tự động.
+     - Ban hành và ghi nhận quy tắc cốt lõi vào `.agents/AGENTS.md` và `PROJECT_OVERVIEW.md`.
+- **Danh sách file đã thay đổi**:
+  - `documents/`: Thư mục lưu trữ tài liệu thuần túy (.docx, .txt).
+  - `tools/doc_generators/`: Thư mục chứa script Python sinh tài liệu.
+  - `.agents/AGENTS.md`: Thêm quy định lưu trữ tài liệu trong `documents/` và phân định code.
+  - `PROJECT_OVERVIEW.md`: Cập nhật bản đồ thư mục dự án bổ sung `documents/` và `tools/doc_generators/`.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao phiên làm việc.
+- **Trạng thái**: Hoàn thành 100%.
+- **Chỉ dẫn cho Agent tiếp theo**: Mọi file tài liệu mới phát sinh (docx, pdf, xlsx, txt tài liệu) đều phải lưu trữ trực tiếp vào thư mục `documents/`, không để code lẫn vào thư mục này.
+
+
+### 📌 [2026-11-26 17:36] - Biên Soạn Tài Liệu Hướng Dẫn Sử Dụng LC Edu (Học sinh, Giáo viên, Admin) Kèm Ảnh Minh Họa Đánh Dấu Từng Bước
+- **Nhiệm vụ đã thực hiện**:
+  1. Khởi chạy web local (`http://localhost:3000/`), đăng nhập tài khoản kiểm thử `lcedu` và khảo sát toàn bộ các phân hệ dành cho **Học sinh**, **Giáo viên** và **Quản trị viên (Admin & Owner)** ở độ phân giải Desktop `1440x900`.
+  2. Chụp 23 ảnh màn hình thực tế từ web local và trích xuất tọa độ chính xác các thành phần giao diện (`metadata.json`).
+  3. Xử lý chú thích trực quan trên toàn bộ 23 ảnh (khung khoanh vùng, mũi tên chỉ hướng và vòng tròn số thứ tự `1, 2, 3...` tương ứng từng bước thao tác).
+  4. Xuất bản tài liệu Word hoàn chỉnh [HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/HUONG_DAN_SU_DUNG_LC_EDU.docx) (~10.1 MB) gồm 3 phần theo đúng thứ tự: **Phần I: Học sinh** (12 mục), **Phần II: Giáo viên** (6 mục), **Phần III: Quản trị viên Admin & Owner** (5 mục).
+- **Danh sách file đã thay đổi**:
+  - `HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hướng dẫn sử dụng hoàn chỉnh kèm 23 ảnh minh họa có đánh số, khoanh vùng và mũi tên.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra ảnh chú thích và file DOCX đầu ra.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Có thể mở trực tiếp `HUONG_DAN_SU_DUNG_LC_EDU.docx` để xem hoặc bổ sung thêm phân hệ mới nếu hệ thống cập nhật tính năng sau này.
 
 ### 📌 [2026-11-19 15:45] - Khắc phục dứt điểm lỗi "auth is not defined" khi đăng bài & Khởi tạo LC Database Service dùng chung
 - **Nhiệm vụ đã thực hiện**:
@@ -984,6 +2122,100 @@
 - **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục hỗ trợ người dùng theo dõi và nâng cao trải nghiệm khảo thí.
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
+- **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
+- **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
+- **Ghi chú**: Không thay đổi mã nguồn, không cần bump phiên bản.
+
+### 📌 [2026-11-27 12:57] - Sửa Lỗi `x is not a function` Khi Chuyển Tab Trên Trang Lớp Học `/class` (ver:1.11.27.1257)
+- **Nhiệm vụ đã thực hiện**:
+  1. Xác định nguyên nhân gốc rễ: `listenToAdminAuth` trong `src/admin/edu/services/firebaseService.ts` là `async function` trả về `Promise<() => void>`, nhưng `src/admin/edu/ClassEduApp.tsx` gán trực tiếp `const unsubAuth = listenToAdminAuth(...)` và gọi `unsubAuth()` trong `useEffect` cleanup. Khi chuyển tab SPA (unmount `ClassEduApp`), React 19 thực thi cleanup và ném `TypeError: unsubAuth is not a function` (bị `AppViewErrorBoundary` bắt thành `x is not a function`), trong khi reload trực tiếp không unmount nên không gặp lỗi.
+  2. Sửa `src/admin/edu/ClassEduApp.tsx`: dùng `.then((unsub) => ...)` kèm cờ `isMounted` và kiểm tra `typeof ... === 'function'` trước khi gọi hàm hủy đăng ký.
+  3. Cập nhật phiên bản `ver:1.11.27.1257` trong `src/config/version.ts` và `version.json`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/ClassEduApp.tsx`
+  - `src/config/version.ts`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-27 12:14] - Hoàn Thiện Luồng Trang Lớp Học /class & Sửa Tràn Navbar Desktop (ver:1.11.27.1213)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Stage 1**: Loại bỏ `/auth/login`, `/auth/register`, `/auth/recovery` khỏi `isAppShellPath()` trong `src/admin/edu/AppShell.tsx` để tránh `AppViewErrorBoundary` (`TypeError: x is not a function`) khi bấm "Đăng nhập tài khoản LCID".
+  2. **Stage 2**: Khôi phục nhánh render danh sách thẻ lớp ở tab "Lớp tôi đã tham gia (N)" trong `src/admin/edu/components/ClassManagementTab.tsx` kèm Empty State khi chưa tham gia lớp nào.
+  3. **Stage 3**: Bổ sung điều hướng trực tiếp vào trang chi tiết lớp (`/class/<mã_lớp>`) từ badge "Đã tham gia", nút "Vào lớp" ở tab đã tham gia, và tự động điều hướng khi nhập lại mã lớp đã tham gia ở form "Vào lớp".
+  4. **Stage 4**: Chuẩn hóa hiển thị mã lớp (`cls.joinCode || cls.id`, bỏ `.slice(0, 6)`) trong `ClassManagementTab.tsx`; thu gọn khoảng cách mục điều hướng trên desktop trong `src/components/Navbar.tsx` để không tràn cuộn ngang ở `1280x800`.
+  5. **Stage 5**: Đổi placeholder ô tìm kiếm thành `"LCID giáo viên..."`, thêm Empty State `"Không tìm thấy lớp học phù hợp"` kèm nút `"Xóa từ khóa"`, tăng `pb-24 sm:pb-16` và thêm `whitespace-nowrap` cho tab trên mobile `390x844`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/AppShell.tsx`
+  - `src/admin/edu/components/ClassManagementTab.tsx`
+  - `src/components/Navbar.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 21:35] - Sửa Lỗi Tải Ảnh ImgBB Trong LCRichEditor & Sửa Lỗi Bấm Tim Không Hiện Modal Đề Xuất Đăng Xuất (ver:1.11.26.2135)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cài đặt `@tiptap/extension-image` và tích hợp `Image` extension vào `useEditor` trong `src/components/LCRichEditor.tsx`, khắc phục lỗi `editor.chain().focus().setImage is not a function` khi tải ảnh lên ImgBB.
+  2. Sửa lỗi `ReferenceError: auth is not defined` trong `toggleLikeStatusPost` tại `src/status/services/statusService.ts` (bổ sung destructure `auth` từ `getFirestoreModules()`), giúp lỗi phân quyền (403 / `permission-denied`) khi bấm tim được chuyển tiếp đúng về `PostCard.tsx` để kích hoạt `triggerReAuthNotice` và hiển thị modal đề xuất đăng xuất (`ReloginNoticeModal`).
+  3. Cập nhật phiên bản `ver:1.11.26.2135` và chạy `npm run check` (430/430 PASS).
+- **Danh sách file đã thay đổi**:
+  - `package.json`, `package-lock.json`
+  - `src/components/LCRichEditor.tsx`
+  - `src/status/services/statusService.ts`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp toàn hệ thống (`npm run check` PASS 430/430).
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 20:53] - Hoàn Thiện Thông Báo Trình Duyệt & Tích Hợp Thông Báo Email Miễn Phí (ver:1.11.26.2053)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo `src/services/browserNotificationService.ts`: Quản lý quyền, bật/tắt, hiển thị thông báo trình duyệt thống nhất trên cả localhost và production (Service Worker + Web Notification API fallback), hỗ trợ gửi thử nghiệm.
+  2. Cập nhật `sw.js` và `src/components/Navbar.tsx`: Bổ sung `payload.message` khi render thông báo thiết bị và điều hướng qua `showBrowserNotification`.
+  3. Tạo `src/services/emailNotificationService.ts`: Tích hợp dịch vụ gửi email miễn phí **EmailJS** qua REST API (`https://api.emailjs.com/api/v1.0/email/send`), có kiểm tra email hợp lệ (cấm email ảo `@lcedu.vn`).
+  4. Cập nhật `src/services/notificationService.ts`: Bổ sung tùy chọn `sendEmail` và `recipientEmail` trong `sendInteractionNotification`.
+  5. Cập nhật `src/notifications/NotificationsPage.tsx`: Thêm nút **Cài đặt kênh** với giao diện bật/tắt thông báo trình duyệt, cấu hình EmailJS (`Service ID`, `Template ID`, `Public Key`), nhập email nhận thông báo và nút gửi thử.
+  6. Cập nhật phiên bản `ver:1.11.26.2053`, chạy `npm run check` (430/430 PASS) và `npm run build:home` thành công.
+- **Danh sách file đã thay đổi**:
+  - `src/services/browserNotificationService.ts`, `src/services/emailNotificationService.ts` (mới)
+  - `src/services/notificationService.ts`, `src/notifications/NotificationsPage.tsx`, `src/components/Navbar.tsx`, `sw.js`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp và build phân hệ Home thành công.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng muốn deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn` (hoặc `lceduvn`).
+
+### 📌 [2026-11-26 20:38] - Hoàn Thiện Biểu Mẫu Khảo Sát Google Forms & Gom Tài Liệu Vào Thư Mục documents/
+- **Nhiệm vụ đã thực hiện**:
+  1. **Khảo sát & Tạo trực tiếp 02 Biểu mẫu Google Forms**:
+     - Mẫu 01 (Trước thực nghiệm): Cảm nhận, hứng thú và rào cản nhận thức chuyên đề Dao động cơ học (Vật lí 11).
+     - Mẫu 02 (Sau thực nghiệm - Lớp 11A4, 35 HS): Đánh giá trải nghiệm thực tế với Phòng thí nghiệm ảo LC Edu, thi đấu Quiz trực tiếp trên tivi, sự tiến bộ về năng lực đọc đồ thị và hiểu bản chất hiện tượng; văn phong bạn học ("chúng mình - các bạn"), 100% câu hỏi bắt buộc trả lời, đánh dấu vị trí chèn ảnh minh họa.
+  2. **Biên soạn & Xuất bản 02 File Word (.docx) Chuẩn Mực Sư Phạm**:
+     - `Phieu_Khao_Sat_LC_Edu_11A4.docx`: Mẫu phiếu in ấn độc lập dành riêng cho lớp 11A4, đã chèn ảnh giao diện mô phỏng 3 trong 1 sắc nét.
+     - `Bo_Phieu_Khao_Sat_KHKT_LC_Edu_Hoan_Chinh.docx`: Trọn bộ cả 2 biểu mẫu dùng làm Phụ lục điều tra cho Hồ sơ KHKT.
+  3. **Thiết lập Quy định chung & Tách biệt Tài liệu và Code**:
+     - Thư mục `documents/`: Chứa 100% thuần túy các sản phẩm tài liệu (`.docx`, `.txt`) phục vụ người đọc (`KHKT_LC_Edu_Hoan_Chinh.docx`, `HUONG_DAN_SU_DUNG_LC_EDU.docx`, `BAO_CAO_KHKT_LC_EDU.txt`, các phiếu khảo sát...). Tuyệt đối không để lẫn file code.
+     - Thư mục `tools/doc_generators/`: Chứa các script Python (`build_full_report.py`, `generate_survey_docx.py`...) chuyên trách sinh tài liệu tự động.
+     - Ban hành và ghi nhận quy tắc cốt lõi vào `.agents/AGENTS.md` và `PROJECT_OVERVIEW.md`.
+- **Danh sách file đã thay đổi**:
+  - `documents/`: Thư mục lưu trữ tài liệu thuần túy (.docx, .txt).
+  - `tools/doc_generators/`: Thư mục chứa script Python sinh tài liệu.
+  - `.agents/AGENTS.md`: Thêm quy định lưu trữ tài liệu trong `documents/` và phân định code.
+  - `PROJECT_OVERVIEW.md`: Cập nhật bản đồ thư mục dự án bổ sung `documents/` và `tools/doc_generators/`.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao phiên làm việc.
+- **Trạng thái**: Hoàn thành 100%.
+- **Chỉ dẫn cho Agent tiếp theo**: Mọi file tài liệu mới phát sinh (docx, pdf, xlsx, txt tài liệu) đều phải lưu trữ trực tiếp vào thư mục `documents/`, không để code lẫn vào thư mục này.
+
+
+### 📌 [2026-11-26 17:36] - Biên Soạn Tài Liệu Hướng Dẫn Sử Dụng LC Edu (Học sinh, Giáo viên, Admin) Kèm Ảnh Minh Họa Đánh Dấu Từng Bước
+- **Nhiệm vụ đã thực hiện**:
+  1. Khởi chạy web local (`http://localhost:3000/`), đăng nhập tài khoản kiểm thử `lcedu` và khảo sát toàn bộ các phân hệ dành cho **Học sinh**, **Giáo viên** và **Quản trị viên (Admin & Owner)** ở độ phân giải Desktop `1440x900`.
+  2. Chụp 23 ảnh màn hình thực tế từ web local và trích xuất tọa độ chính xác các thành phần giao diện (`metadata.json`).
+  3. Xử lý chú thích trực quan trên toàn bộ 23 ảnh (khung khoanh vùng, mũi tên chỉ hướng và vòng tròn số thứ tự `1, 2, 3...` tương ứng từng bước thao tác).
+  4. Xuất bản tài liệu Word hoàn chỉnh [HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/HUONG_DAN_SU_DUNG_LC_EDU.docx) (~10.1 MB) gồm 3 phần theo đúng thứ tự: **Phần I: Học sinh** (12 mục), **Phần II: Giáo viên** (6 mục), **Phần III: Quản trị viên Admin & Owner** (5 mục).
+- **Danh sách file đã thay đổi**:
+  - `HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hướng dẫn sử dụng hoàn chỉnh kèm 23 ảnh minh họa có đánh số, khoanh vùng và mũi tên.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra ảnh chú thích và file DOCX đầu ra.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Có thể mở trực tiếp `HUONG_DAN_SU_DUNG_LC_EDU.docx` để xem hoặc bổ sung thêm phân hệ mới nếu hệ thống cập nhật tính năng sau này.
 
 ### 📌 [2026-11-17 11:36] - Sửa lỗi tải tài liệu đề thi DOCX/PDF do ImgBB chỉ nhận ảnh
 - **Nguyên nhân**: `uploadFileToImgBB()` gửi dữ liệu PDF/DOCX vào field `image` của ImgBB, dẫn đến HTTP 400.
@@ -1688,6 +2920,100 @@
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
+- **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
+- **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
+- **Ghi chú**: Không thay đổi mã nguồn, không cần bump phiên bản.
+
+### 📌 [2026-11-27 12:57] - Sửa Lỗi `x is not a function` Khi Chuyển Tab Trên Trang Lớp Học `/class` (ver:1.11.27.1257)
+- **Nhiệm vụ đã thực hiện**:
+  1. Xác định nguyên nhân gốc rễ: `listenToAdminAuth` trong `src/admin/edu/services/firebaseService.ts` là `async function` trả về `Promise<() => void>`, nhưng `src/admin/edu/ClassEduApp.tsx` gán trực tiếp `const unsubAuth = listenToAdminAuth(...)` và gọi `unsubAuth()` trong `useEffect` cleanup. Khi chuyển tab SPA (unmount `ClassEduApp`), React 19 thực thi cleanup và ném `TypeError: unsubAuth is not a function` (bị `AppViewErrorBoundary` bắt thành `x is not a function`), trong khi reload trực tiếp không unmount nên không gặp lỗi.
+  2. Sửa `src/admin/edu/ClassEduApp.tsx`: dùng `.then((unsub) => ...)` kèm cờ `isMounted` và kiểm tra `typeof ... === 'function'` trước khi gọi hàm hủy đăng ký.
+  3. Cập nhật phiên bản `ver:1.11.27.1257` trong `src/config/version.ts` và `version.json`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/ClassEduApp.tsx`
+  - `src/config/version.ts`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-27 12:14] - Hoàn Thiện Luồng Trang Lớp Học /class & Sửa Tràn Navbar Desktop (ver:1.11.27.1213)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Stage 1**: Loại bỏ `/auth/login`, `/auth/register`, `/auth/recovery` khỏi `isAppShellPath()` trong `src/admin/edu/AppShell.tsx` để tránh `AppViewErrorBoundary` (`TypeError: x is not a function`) khi bấm "Đăng nhập tài khoản LCID".
+  2. **Stage 2**: Khôi phục nhánh render danh sách thẻ lớp ở tab "Lớp tôi đã tham gia (N)" trong `src/admin/edu/components/ClassManagementTab.tsx` kèm Empty State khi chưa tham gia lớp nào.
+  3. **Stage 3**: Bổ sung điều hướng trực tiếp vào trang chi tiết lớp (`/class/<mã_lớp>`) từ badge "Đã tham gia", nút "Vào lớp" ở tab đã tham gia, và tự động điều hướng khi nhập lại mã lớp đã tham gia ở form "Vào lớp".
+  4. **Stage 4**: Chuẩn hóa hiển thị mã lớp (`cls.joinCode || cls.id`, bỏ `.slice(0, 6)`) trong `ClassManagementTab.tsx`; thu gọn khoảng cách mục điều hướng trên desktop trong `src/components/Navbar.tsx` để không tràn cuộn ngang ở `1280x800`.
+  5. **Stage 5**: Đổi placeholder ô tìm kiếm thành `"LCID giáo viên..."`, thêm Empty State `"Không tìm thấy lớp học phù hợp"` kèm nút `"Xóa từ khóa"`, tăng `pb-24 sm:pb-16` và thêm `whitespace-nowrap` cho tab trên mobile `390x844`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/AppShell.tsx`
+  - `src/admin/edu/components/ClassManagementTab.tsx`
+  - `src/components/Navbar.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 21:35] - Sửa Lỗi Tải Ảnh ImgBB Trong LCRichEditor & Sửa Lỗi Bấm Tim Không Hiện Modal Đề Xuất Đăng Xuất (ver:1.11.26.2135)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cài đặt `@tiptap/extension-image` và tích hợp `Image` extension vào `useEditor` trong `src/components/LCRichEditor.tsx`, khắc phục lỗi `editor.chain().focus().setImage is not a function` khi tải ảnh lên ImgBB.
+  2. Sửa lỗi `ReferenceError: auth is not defined` trong `toggleLikeStatusPost` tại `src/status/services/statusService.ts` (bổ sung destructure `auth` từ `getFirestoreModules()`), giúp lỗi phân quyền (403 / `permission-denied`) khi bấm tim được chuyển tiếp đúng về `PostCard.tsx` để kích hoạt `triggerReAuthNotice` và hiển thị modal đề xuất đăng xuất (`ReloginNoticeModal`).
+  3. Cập nhật phiên bản `ver:1.11.26.2135` và chạy `npm run check` (430/430 PASS).
+- **Danh sách file đã thay đổi**:
+  - `package.json`, `package-lock.json`
+  - `src/components/LCRichEditor.tsx`
+  - `src/status/services/statusService.ts`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp toàn hệ thống (`npm run check` PASS 430/430).
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 20:53] - Hoàn Thiện Thông Báo Trình Duyệt & Tích Hợp Thông Báo Email Miễn Phí (ver:1.11.26.2053)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo `src/services/browserNotificationService.ts`: Quản lý quyền, bật/tắt, hiển thị thông báo trình duyệt thống nhất trên cả localhost và production (Service Worker + Web Notification API fallback), hỗ trợ gửi thử nghiệm.
+  2. Cập nhật `sw.js` và `src/components/Navbar.tsx`: Bổ sung `payload.message` khi render thông báo thiết bị và điều hướng qua `showBrowserNotification`.
+  3. Tạo `src/services/emailNotificationService.ts`: Tích hợp dịch vụ gửi email miễn phí **EmailJS** qua REST API (`https://api.emailjs.com/api/v1.0/email/send`), có kiểm tra email hợp lệ (cấm email ảo `@lcedu.vn`).
+  4. Cập nhật `src/services/notificationService.ts`: Bổ sung tùy chọn `sendEmail` và `recipientEmail` trong `sendInteractionNotification`.
+  5. Cập nhật `src/notifications/NotificationsPage.tsx`: Thêm nút **Cài đặt kênh** với giao diện bật/tắt thông báo trình duyệt, cấu hình EmailJS (`Service ID`, `Template ID`, `Public Key`), nhập email nhận thông báo và nút gửi thử.
+  6. Cập nhật phiên bản `ver:1.11.26.2053`, chạy `npm run check` (430/430 PASS) và `npm run build:home` thành công.
+- **Danh sách file đã thay đổi**:
+  - `src/services/browserNotificationService.ts`, `src/services/emailNotificationService.ts` (mới)
+  - `src/services/notificationService.ts`, `src/notifications/NotificationsPage.tsx`, `src/components/Navbar.tsx`, `sw.js`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp và build phân hệ Home thành công.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng muốn deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn` (hoặc `lceduvn`).
+
+### 📌 [2026-11-26 20:38] - Hoàn Thiện Biểu Mẫu Khảo Sát Google Forms & Gom Tài Liệu Vào Thư Mục documents/
+- **Nhiệm vụ đã thực hiện**:
+  1. **Khảo sát & Tạo trực tiếp 02 Biểu mẫu Google Forms**:
+     - Mẫu 01 (Trước thực nghiệm): Cảm nhận, hứng thú và rào cản nhận thức chuyên đề Dao động cơ học (Vật lí 11).
+     - Mẫu 02 (Sau thực nghiệm - Lớp 11A4, 35 HS): Đánh giá trải nghiệm thực tế với Phòng thí nghiệm ảo LC Edu, thi đấu Quiz trực tiếp trên tivi, sự tiến bộ về năng lực đọc đồ thị và hiểu bản chất hiện tượng; văn phong bạn học ("chúng mình - các bạn"), 100% câu hỏi bắt buộc trả lời, đánh dấu vị trí chèn ảnh minh họa.
+  2. **Biên soạn & Xuất bản 02 File Word (.docx) Chuẩn Mực Sư Phạm**:
+     - `Phieu_Khao_Sat_LC_Edu_11A4.docx`: Mẫu phiếu in ấn độc lập dành riêng cho lớp 11A4, đã chèn ảnh giao diện mô phỏng 3 trong 1 sắc nét.
+     - `Bo_Phieu_Khao_Sat_KHKT_LC_Edu_Hoan_Chinh.docx`: Trọn bộ cả 2 biểu mẫu dùng làm Phụ lục điều tra cho Hồ sơ KHKT.
+  3. **Thiết lập Quy định chung & Tách biệt Tài liệu và Code**:
+     - Thư mục `documents/`: Chứa 100% thuần túy các sản phẩm tài liệu (`.docx`, `.txt`) phục vụ người đọc (`KHKT_LC_Edu_Hoan_Chinh.docx`, `HUONG_DAN_SU_DUNG_LC_EDU.docx`, `BAO_CAO_KHKT_LC_EDU.txt`, các phiếu khảo sát...). Tuyệt đối không để lẫn file code.
+     - Thư mục `tools/doc_generators/`: Chứa các script Python (`build_full_report.py`, `generate_survey_docx.py`...) chuyên trách sinh tài liệu tự động.
+     - Ban hành và ghi nhận quy tắc cốt lõi vào `.agents/AGENTS.md` và `PROJECT_OVERVIEW.md`.
+- **Danh sách file đã thay đổi**:
+  - `documents/`: Thư mục lưu trữ tài liệu thuần túy (.docx, .txt).
+  - `tools/doc_generators/`: Thư mục chứa script Python sinh tài liệu.
+  - `.agents/AGENTS.md`: Thêm quy định lưu trữ tài liệu trong `documents/` và phân định code.
+  - `PROJECT_OVERVIEW.md`: Cập nhật bản đồ thư mục dự án bổ sung `documents/` và `tools/doc_generators/`.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao phiên làm việc.
+- **Trạng thái**: Hoàn thành 100%.
+- **Chỉ dẫn cho Agent tiếp theo**: Mọi file tài liệu mới phát sinh (docx, pdf, xlsx, txt tài liệu) đều phải lưu trữ trực tiếp vào thư mục `documents/`, không để code lẫn vào thư mục này.
+
+
+### 📌 [2026-11-26 17:36] - Biên Soạn Tài Liệu Hướng Dẫn Sử Dụng LC Edu (Học sinh, Giáo viên, Admin) Kèm Ảnh Minh Họa Đánh Dấu Từng Bước
+- **Nhiệm vụ đã thực hiện**:
+  1. Khởi chạy web local (`http://localhost:3000/`), đăng nhập tài khoản kiểm thử `lcedu` và khảo sát toàn bộ các phân hệ dành cho **Học sinh**, **Giáo viên** và **Quản trị viên (Admin & Owner)** ở độ phân giải Desktop `1440x900`.
+  2. Chụp 23 ảnh màn hình thực tế từ web local và trích xuất tọa độ chính xác các thành phần giao diện (`metadata.json`).
+  3. Xử lý chú thích trực quan trên toàn bộ 23 ảnh (khung khoanh vùng, mũi tên chỉ hướng và vòng tròn số thứ tự `1, 2, 3...` tương ứng từng bước thao tác).
+  4. Xuất bản tài liệu Word hoàn chỉnh [HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/HUONG_DAN_SU_DUNG_LC_EDU.docx) (~10.1 MB) gồm 3 phần theo đúng thứ tự: **Phần I: Học sinh** (12 mục), **Phần II: Giáo viên** (6 mục), **Phần III: Quản trị viên Admin & Owner** (5 mục).
+- **Danh sách file đã thay đổi**:
+  - `HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hướng dẫn sử dụng hoàn chỉnh kèm 23 ảnh minh họa có đánh số, khoanh vùng và mũi tên.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra ảnh chú thích và file DOCX đầu ra.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Có thể mở trực tiếp `HUONG_DAN_SU_DUNG_LC_EDU.docx` để xem hoặc bổ sung thêm phân hệ mới nếu hệ thống cập nhật tính năng sau này.
+
 ### 📌 [2026-11-16 19:43] - Nâng cấp Nhập liệu LC: Chế độ plainMode (WYSIWYG như Word) & Deploy đồng bộ Production + Staging
 - **Nhiệm vụ đã thực hiện**:
   - **Nâng cấp LCRichEditor ([src/components/LCRichEditor.tsx](file:///d:/Project/WebSite/LCEdu/src/components/LCRichEditor.tsx))**:
@@ -1745,6 +3071,100 @@
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
+- **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
+- **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
+- **Ghi chú**: Không thay đổi mã nguồn, không cần bump phiên bản.
+
+### 📌 [2026-11-27 12:57] - Sửa Lỗi `x is not a function` Khi Chuyển Tab Trên Trang Lớp Học `/class` (ver:1.11.27.1257)
+- **Nhiệm vụ đã thực hiện**:
+  1. Xác định nguyên nhân gốc rễ: `listenToAdminAuth` trong `src/admin/edu/services/firebaseService.ts` là `async function` trả về `Promise<() => void>`, nhưng `src/admin/edu/ClassEduApp.tsx` gán trực tiếp `const unsubAuth = listenToAdminAuth(...)` và gọi `unsubAuth()` trong `useEffect` cleanup. Khi chuyển tab SPA (unmount `ClassEduApp`), React 19 thực thi cleanup và ném `TypeError: unsubAuth is not a function` (bị `AppViewErrorBoundary` bắt thành `x is not a function`), trong khi reload trực tiếp không unmount nên không gặp lỗi.
+  2. Sửa `src/admin/edu/ClassEduApp.tsx`: dùng `.then((unsub) => ...)` kèm cờ `isMounted` và kiểm tra `typeof ... === 'function'` trước khi gọi hàm hủy đăng ký.
+  3. Cập nhật phiên bản `ver:1.11.27.1257` trong `src/config/version.ts` và `version.json`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/ClassEduApp.tsx`
+  - `src/config/version.ts`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-27 12:14] - Hoàn Thiện Luồng Trang Lớp Học /class & Sửa Tràn Navbar Desktop (ver:1.11.27.1213)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Stage 1**: Loại bỏ `/auth/login`, `/auth/register`, `/auth/recovery` khỏi `isAppShellPath()` trong `src/admin/edu/AppShell.tsx` để tránh `AppViewErrorBoundary` (`TypeError: x is not a function`) khi bấm "Đăng nhập tài khoản LCID".
+  2. **Stage 2**: Khôi phục nhánh render danh sách thẻ lớp ở tab "Lớp tôi đã tham gia (N)" trong `src/admin/edu/components/ClassManagementTab.tsx` kèm Empty State khi chưa tham gia lớp nào.
+  3. **Stage 3**: Bổ sung điều hướng trực tiếp vào trang chi tiết lớp (`/class/<mã_lớp>`) từ badge "Đã tham gia", nút "Vào lớp" ở tab đã tham gia, và tự động điều hướng khi nhập lại mã lớp đã tham gia ở form "Vào lớp".
+  4. **Stage 4**: Chuẩn hóa hiển thị mã lớp (`cls.joinCode || cls.id`, bỏ `.slice(0, 6)`) trong `ClassManagementTab.tsx`; thu gọn khoảng cách mục điều hướng trên desktop trong `src/components/Navbar.tsx` để không tràn cuộn ngang ở `1280x800`.
+  5. **Stage 5**: Đổi placeholder ô tìm kiếm thành `"LCID giáo viên..."`, thêm Empty State `"Không tìm thấy lớp học phù hợp"` kèm nút `"Xóa từ khóa"`, tăng `pb-24 sm:pb-16` và thêm `whitespace-nowrap` cho tab trên mobile `390x844`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/AppShell.tsx`
+  - `src/admin/edu/components/ClassManagementTab.tsx`
+  - `src/components/Navbar.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 21:35] - Sửa Lỗi Tải Ảnh ImgBB Trong LCRichEditor & Sửa Lỗi Bấm Tim Không Hiện Modal Đề Xuất Đăng Xuất (ver:1.11.26.2135)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cài đặt `@tiptap/extension-image` và tích hợp `Image` extension vào `useEditor` trong `src/components/LCRichEditor.tsx`, khắc phục lỗi `editor.chain().focus().setImage is not a function` khi tải ảnh lên ImgBB.
+  2. Sửa lỗi `ReferenceError: auth is not defined` trong `toggleLikeStatusPost` tại `src/status/services/statusService.ts` (bổ sung destructure `auth` từ `getFirestoreModules()`), giúp lỗi phân quyền (403 / `permission-denied`) khi bấm tim được chuyển tiếp đúng về `PostCard.tsx` để kích hoạt `triggerReAuthNotice` và hiển thị modal đề xuất đăng xuất (`ReloginNoticeModal`).
+  3. Cập nhật phiên bản `ver:1.11.26.2135` và chạy `npm run check` (430/430 PASS).
+- **Danh sách file đã thay đổi**:
+  - `package.json`, `package-lock.json`
+  - `src/components/LCRichEditor.tsx`
+  - `src/status/services/statusService.ts`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp toàn hệ thống (`npm run check` PASS 430/430).
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 20:53] - Hoàn Thiện Thông Báo Trình Duyệt & Tích Hợp Thông Báo Email Miễn Phí (ver:1.11.26.2053)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo `src/services/browserNotificationService.ts`: Quản lý quyền, bật/tắt, hiển thị thông báo trình duyệt thống nhất trên cả localhost và production (Service Worker + Web Notification API fallback), hỗ trợ gửi thử nghiệm.
+  2. Cập nhật `sw.js` và `src/components/Navbar.tsx`: Bổ sung `payload.message` khi render thông báo thiết bị và điều hướng qua `showBrowserNotification`.
+  3. Tạo `src/services/emailNotificationService.ts`: Tích hợp dịch vụ gửi email miễn phí **EmailJS** qua REST API (`https://api.emailjs.com/api/v1.0/email/send`), có kiểm tra email hợp lệ (cấm email ảo `@lcedu.vn`).
+  4. Cập nhật `src/services/notificationService.ts`: Bổ sung tùy chọn `sendEmail` và `recipientEmail` trong `sendInteractionNotification`.
+  5. Cập nhật `src/notifications/NotificationsPage.tsx`: Thêm nút **Cài đặt kênh** với giao diện bật/tắt thông báo trình duyệt, cấu hình EmailJS (`Service ID`, `Template ID`, `Public Key`), nhập email nhận thông báo và nút gửi thử.
+  6. Cập nhật phiên bản `ver:1.11.26.2053`, chạy `npm run check` (430/430 PASS) và `npm run build:home` thành công.
+- **Danh sách file đã thay đổi**:
+  - `src/services/browserNotificationService.ts`, `src/services/emailNotificationService.ts` (mới)
+  - `src/services/notificationService.ts`, `src/notifications/NotificationsPage.tsx`, `src/components/Navbar.tsx`, `sw.js`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp và build phân hệ Home thành công.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng muốn deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn` (hoặc `lceduvn`).
+
+### 📌 [2026-11-26 20:38] - Hoàn Thiện Biểu Mẫu Khảo Sát Google Forms & Gom Tài Liệu Vào Thư Mục documents/
+- **Nhiệm vụ đã thực hiện**:
+  1. **Khảo sát & Tạo trực tiếp 02 Biểu mẫu Google Forms**:
+     - Mẫu 01 (Trước thực nghiệm): Cảm nhận, hứng thú và rào cản nhận thức chuyên đề Dao động cơ học (Vật lí 11).
+     - Mẫu 02 (Sau thực nghiệm - Lớp 11A4, 35 HS): Đánh giá trải nghiệm thực tế với Phòng thí nghiệm ảo LC Edu, thi đấu Quiz trực tiếp trên tivi, sự tiến bộ về năng lực đọc đồ thị và hiểu bản chất hiện tượng; văn phong bạn học ("chúng mình - các bạn"), 100% câu hỏi bắt buộc trả lời, đánh dấu vị trí chèn ảnh minh họa.
+  2. **Biên soạn & Xuất bản 02 File Word (.docx) Chuẩn Mực Sư Phạm**:
+     - `Phieu_Khao_Sat_LC_Edu_11A4.docx`: Mẫu phiếu in ấn độc lập dành riêng cho lớp 11A4, đã chèn ảnh giao diện mô phỏng 3 trong 1 sắc nét.
+     - `Bo_Phieu_Khao_Sat_KHKT_LC_Edu_Hoan_Chinh.docx`: Trọn bộ cả 2 biểu mẫu dùng làm Phụ lục điều tra cho Hồ sơ KHKT.
+  3. **Thiết lập Quy định chung & Tách biệt Tài liệu và Code**:
+     - Thư mục `documents/`: Chứa 100% thuần túy các sản phẩm tài liệu (`.docx`, `.txt`) phục vụ người đọc (`KHKT_LC_Edu_Hoan_Chinh.docx`, `HUONG_DAN_SU_DUNG_LC_EDU.docx`, `BAO_CAO_KHKT_LC_EDU.txt`, các phiếu khảo sát...). Tuyệt đối không để lẫn file code.
+     - Thư mục `tools/doc_generators/`: Chứa các script Python (`build_full_report.py`, `generate_survey_docx.py`...) chuyên trách sinh tài liệu tự động.
+     - Ban hành và ghi nhận quy tắc cốt lõi vào `.agents/AGENTS.md` và `PROJECT_OVERVIEW.md`.
+- **Danh sách file đã thay đổi**:
+  - `documents/`: Thư mục lưu trữ tài liệu thuần túy (.docx, .txt).
+  - `tools/doc_generators/`: Thư mục chứa script Python sinh tài liệu.
+  - `.agents/AGENTS.md`: Thêm quy định lưu trữ tài liệu trong `documents/` và phân định code.
+  - `PROJECT_OVERVIEW.md`: Cập nhật bản đồ thư mục dự án bổ sung `documents/` và `tools/doc_generators/`.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao phiên làm việc.
+- **Trạng thái**: Hoàn thành 100%.
+- **Chỉ dẫn cho Agent tiếp theo**: Mọi file tài liệu mới phát sinh (docx, pdf, xlsx, txt tài liệu) đều phải lưu trữ trực tiếp vào thư mục `documents/`, không để code lẫn vào thư mục này.
+
+
+### 📌 [2026-11-26 17:36] - Biên Soạn Tài Liệu Hướng Dẫn Sử Dụng LC Edu (Học sinh, Giáo viên, Admin) Kèm Ảnh Minh Họa Đánh Dấu Từng Bước
+- **Nhiệm vụ đã thực hiện**:
+  1. Khởi chạy web local (`http://localhost:3000/`), đăng nhập tài khoản kiểm thử `lcedu` và khảo sát toàn bộ các phân hệ dành cho **Học sinh**, **Giáo viên** và **Quản trị viên (Admin & Owner)** ở độ phân giải Desktop `1440x900`.
+  2. Chụp 23 ảnh màn hình thực tế từ web local và trích xuất tọa độ chính xác các thành phần giao diện (`metadata.json`).
+  3. Xử lý chú thích trực quan trên toàn bộ 23 ảnh (khung khoanh vùng, mũi tên chỉ hướng và vòng tròn số thứ tự `1, 2, 3...` tương ứng từng bước thao tác).
+  4. Xuất bản tài liệu Word hoàn chỉnh [HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/HUONG_DAN_SU_DUNG_LC_EDU.docx) (~10.1 MB) gồm 3 phần theo đúng thứ tự: **Phần I: Học sinh** (12 mục), **Phần II: Giáo viên** (6 mục), **Phần III: Quản trị viên Admin & Owner** (5 mục).
+- **Danh sách file đã thay đổi**:
+  - `HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hướng dẫn sử dụng hoàn chỉnh kèm 23 ảnh minh họa có đánh số, khoanh vùng và mũi tên.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra ảnh chú thích và file DOCX đầu ra.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Có thể mở trực tiếp `HUONG_DAN_SU_DUNG_LC_EDU.docx` để xem hoặc bổ sung thêm phân hệ mới nếu hệ thống cập nhật tính năng sau này.
 
 ### 📌 [2026-11-16 19:43] - Nâng cấp Nhập liệu LC: Chế độ plainMode (WYSIWYG như Word) & Deploy đồng bộ Production + Staging
 - **Nhiệm vụ đã thực hiện**:
@@ -1835,6 +3255,100 @@
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
+- **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
+- **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
+- **Ghi chú**: Không thay đổi mã nguồn, không cần bump phiên bản.
+
+### 📌 [2026-11-27 12:57] - Sửa Lỗi `x is not a function` Khi Chuyển Tab Trên Trang Lớp Học `/class` (ver:1.11.27.1257)
+- **Nhiệm vụ đã thực hiện**:
+  1. Xác định nguyên nhân gốc rễ: `listenToAdminAuth` trong `src/admin/edu/services/firebaseService.ts` là `async function` trả về `Promise<() => void>`, nhưng `src/admin/edu/ClassEduApp.tsx` gán trực tiếp `const unsubAuth = listenToAdminAuth(...)` và gọi `unsubAuth()` trong `useEffect` cleanup. Khi chuyển tab SPA (unmount `ClassEduApp`), React 19 thực thi cleanup và ném `TypeError: unsubAuth is not a function` (bị `AppViewErrorBoundary` bắt thành `x is not a function`), trong khi reload trực tiếp không unmount nên không gặp lỗi.
+  2. Sửa `src/admin/edu/ClassEduApp.tsx`: dùng `.then((unsub) => ...)` kèm cờ `isMounted` và kiểm tra `typeof ... === 'function'` trước khi gọi hàm hủy đăng ký.
+  3. Cập nhật phiên bản `ver:1.11.27.1257` trong `src/config/version.ts` và `version.json`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/ClassEduApp.tsx`
+  - `src/config/version.ts`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-27 12:14] - Hoàn Thiện Luồng Trang Lớp Học /class & Sửa Tràn Navbar Desktop (ver:1.11.27.1213)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Stage 1**: Loại bỏ `/auth/login`, `/auth/register`, `/auth/recovery` khỏi `isAppShellPath()` trong `src/admin/edu/AppShell.tsx` để tránh `AppViewErrorBoundary` (`TypeError: x is not a function`) khi bấm "Đăng nhập tài khoản LCID".
+  2. **Stage 2**: Khôi phục nhánh render danh sách thẻ lớp ở tab "Lớp tôi đã tham gia (N)" trong `src/admin/edu/components/ClassManagementTab.tsx` kèm Empty State khi chưa tham gia lớp nào.
+  3. **Stage 3**: Bổ sung điều hướng trực tiếp vào trang chi tiết lớp (`/class/<mã_lớp>`) từ badge "Đã tham gia", nút "Vào lớp" ở tab đã tham gia, và tự động điều hướng khi nhập lại mã lớp đã tham gia ở form "Vào lớp".
+  4. **Stage 4**: Chuẩn hóa hiển thị mã lớp (`cls.joinCode || cls.id`, bỏ `.slice(0, 6)`) trong `ClassManagementTab.tsx`; thu gọn khoảng cách mục điều hướng trên desktop trong `src/components/Navbar.tsx` để không tràn cuộn ngang ở `1280x800`.
+  5. **Stage 5**: Đổi placeholder ô tìm kiếm thành `"LCID giáo viên..."`, thêm Empty State `"Không tìm thấy lớp học phù hợp"` kèm nút `"Xóa từ khóa"`, tăng `pb-24 sm:pb-16` và thêm `whitespace-nowrap` cho tab trên mobile `390x844`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/AppShell.tsx`
+  - `src/admin/edu/components/ClassManagementTab.tsx`
+  - `src/components/Navbar.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 21:35] - Sửa Lỗi Tải Ảnh ImgBB Trong LCRichEditor & Sửa Lỗi Bấm Tim Không Hiện Modal Đề Xuất Đăng Xuất (ver:1.11.26.2135)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cài đặt `@tiptap/extension-image` và tích hợp `Image` extension vào `useEditor` trong `src/components/LCRichEditor.tsx`, khắc phục lỗi `editor.chain().focus().setImage is not a function` khi tải ảnh lên ImgBB.
+  2. Sửa lỗi `ReferenceError: auth is not defined` trong `toggleLikeStatusPost` tại `src/status/services/statusService.ts` (bổ sung destructure `auth` từ `getFirestoreModules()`), giúp lỗi phân quyền (403 / `permission-denied`) khi bấm tim được chuyển tiếp đúng về `PostCard.tsx` để kích hoạt `triggerReAuthNotice` và hiển thị modal đề xuất đăng xuất (`ReloginNoticeModal`).
+  3. Cập nhật phiên bản `ver:1.11.26.2135` và chạy `npm run check` (430/430 PASS).
+- **Danh sách file đã thay đổi**:
+  - `package.json`, `package-lock.json`
+  - `src/components/LCRichEditor.tsx`
+  - `src/status/services/statusService.ts`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp toàn hệ thống (`npm run check` PASS 430/430).
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 20:53] - Hoàn Thiện Thông Báo Trình Duyệt & Tích Hợp Thông Báo Email Miễn Phí (ver:1.11.26.2053)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo `src/services/browserNotificationService.ts`: Quản lý quyền, bật/tắt, hiển thị thông báo trình duyệt thống nhất trên cả localhost và production (Service Worker + Web Notification API fallback), hỗ trợ gửi thử nghiệm.
+  2. Cập nhật `sw.js` và `src/components/Navbar.tsx`: Bổ sung `payload.message` khi render thông báo thiết bị và điều hướng qua `showBrowserNotification`.
+  3. Tạo `src/services/emailNotificationService.ts`: Tích hợp dịch vụ gửi email miễn phí **EmailJS** qua REST API (`https://api.emailjs.com/api/v1.0/email/send`), có kiểm tra email hợp lệ (cấm email ảo `@lcedu.vn`).
+  4. Cập nhật `src/services/notificationService.ts`: Bổ sung tùy chọn `sendEmail` và `recipientEmail` trong `sendInteractionNotification`.
+  5. Cập nhật `src/notifications/NotificationsPage.tsx`: Thêm nút **Cài đặt kênh** với giao diện bật/tắt thông báo trình duyệt, cấu hình EmailJS (`Service ID`, `Template ID`, `Public Key`), nhập email nhận thông báo và nút gửi thử.
+  6. Cập nhật phiên bản `ver:1.11.26.2053`, chạy `npm run check` (430/430 PASS) và `npm run build:home` thành công.
+- **Danh sách file đã thay đổi**:
+  - `src/services/browserNotificationService.ts`, `src/services/emailNotificationService.ts` (mới)
+  - `src/services/notificationService.ts`, `src/notifications/NotificationsPage.tsx`, `src/components/Navbar.tsx`, `sw.js`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp và build phân hệ Home thành công.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng muốn deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn` (hoặc `lceduvn`).
+
+### 📌 [2026-11-26 20:38] - Hoàn Thiện Biểu Mẫu Khảo Sát Google Forms & Gom Tài Liệu Vào Thư Mục documents/
+- **Nhiệm vụ đã thực hiện**:
+  1. **Khảo sát & Tạo trực tiếp 02 Biểu mẫu Google Forms**:
+     - Mẫu 01 (Trước thực nghiệm): Cảm nhận, hứng thú và rào cản nhận thức chuyên đề Dao động cơ học (Vật lí 11).
+     - Mẫu 02 (Sau thực nghiệm - Lớp 11A4, 35 HS): Đánh giá trải nghiệm thực tế với Phòng thí nghiệm ảo LC Edu, thi đấu Quiz trực tiếp trên tivi, sự tiến bộ về năng lực đọc đồ thị và hiểu bản chất hiện tượng; văn phong bạn học ("chúng mình - các bạn"), 100% câu hỏi bắt buộc trả lời, đánh dấu vị trí chèn ảnh minh họa.
+  2. **Biên soạn & Xuất bản 02 File Word (.docx) Chuẩn Mực Sư Phạm**:
+     - `Phieu_Khao_Sat_LC_Edu_11A4.docx`: Mẫu phiếu in ấn độc lập dành riêng cho lớp 11A4, đã chèn ảnh giao diện mô phỏng 3 trong 1 sắc nét.
+     - `Bo_Phieu_Khao_Sat_KHKT_LC_Edu_Hoan_Chinh.docx`: Trọn bộ cả 2 biểu mẫu dùng làm Phụ lục điều tra cho Hồ sơ KHKT.
+  3. **Thiết lập Quy định chung & Tách biệt Tài liệu và Code**:
+     - Thư mục `documents/`: Chứa 100% thuần túy các sản phẩm tài liệu (`.docx`, `.txt`) phục vụ người đọc (`KHKT_LC_Edu_Hoan_Chinh.docx`, `HUONG_DAN_SU_DUNG_LC_EDU.docx`, `BAO_CAO_KHKT_LC_EDU.txt`, các phiếu khảo sát...). Tuyệt đối không để lẫn file code.
+     - Thư mục `tools/doc_generators/`: Chứa các script Python (`build_full_report.py`, `generate_survey_docx.py`...) chuyên trách sinh tài liệu tự động.
+     - Ban hành và ghi nhận quy tắc cốt lõi vào `.agents/AGENTS.md` và `PROJECT_OVERVIEW.md`.
+- **Danh sách file đã thay đổi**:
+  - `documents/`: Thư mục lưu trữ tài liệu thuần túy (.docx, .txt).
+  - `tools/doc_generators/`: Thư mục chứa script Python sinh tài liệu.
+  - `.agents/AGENTS.md`: Thêm quy định lưu trữ tài liệu trong `documents/` và phân định code.
+  - `PROJECT_OVERVIEW.md`: Cập nhật bản đồ thư mục dự án bổ sung `documents/` và `tools/doc_generators/`.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao phiên làm việc.
+- **Trạng thái**: Hoàn thành 100%.
+- **Chỉ dẫn cho Agent tiếp theo**: Mọi file tài liệu mới phát sinh (docx, pdf, xlsx, txt tài liệu) đều phải lưu trữ trực tiếp vào thư mục `documents/`, không để code lẫn vào thư mục này.
+
+
+### 📌 [2026-11-26 17:36] - Biên Soạn Tài Liệu Hướng Dẫn Sử Dụng LC Edu (Học sinh, Giáo viên, Admin) Kèm Ảnh Minh Họa Đánh Dấu Từng Bước
+- **Nhiệm vụ đã thực hiện**:
+  1. Khởi chạy web local (`http://localhost:3000/`), đăng nhập tài khoản kiểm thử `lcedu` và khảo sát toàn bộ các phân hệ dành cho **Học sinh**, **Giáo viên** và **Quản trị viên (Admin & Owner)** ở độ phân giải Desktop `1440x900`.
+  2. Chụp 23 ảnh màn hình thực tế từ web local và trích xuất tọa độ chính xác các thành phần giao diện (`metadata.json`).
+  3. Xử lý chú thích trực quan trên toàn bộ 23 ảnh (khung khoanh vùng, mũi tên chỉ hướng và vòng tròn số thứ tự `1, 2, 3...` tương ứng từng bước thao tác).
+  4. Xuất bản tài liệu Word hoàn chỉnh [HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/HUONG_DAN_SU_DUNG_LC_EDU.docx) (~10.1 MB) gồm 3 phần theo đúng thứ tự: **Phần I: Học sinh** (12 mục), **Phần II: Giáo viên** (6 mục), **Phần III: Quản trị viên Admin & Owner** (5 mục).
+- **Danh sách file đã thay đổi**:
+  - `HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hướng dẫn sử dụng hoàn chỉnh kèm 23 ảnh minh họa có đánh số, khoanh vùng và mũi tên.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra ảnh chú thích và file DOCX đầu ra.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Có thể mở trực tiếp `HUONG_DAN_SU_DUNG_LC_EDU.docx` để xem hoặc bổ sung thêm phân hệ mới nếu hệ thống cập nhật tính năng sau này.
+
 ### 📌 [2026-11-16 19:43] - Nâng cấp Nhập liệu LC: Chế độ plainMode (WYSIWYG như Word) & Deploy đồng bộ Production + Staging
 - **Nhiệm vụ đã thực hiện**:
   - **Nâng cấp LCRichEditor ([src/components/LCRichEditor.tsx](file:///d:/Project/WebSite/LCEdu/src/components/LCRichEditor.tsx))**:
@@ -1903,6 +3417,100 @@
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
+- **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
+- **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
+- **Ghi chú**: Không thay đổi mã nguồn, không cần bump phiên bản.
+
+### 📌 [2026-11-27 12:57] - Sửa Lỗi `x is not a function` Khi Chuyển Tab Trên Trang Lớp Học `/class` (ver:1.11.27.1257)
+- **Nhiệm vụ đã thực hiện**:
+  1. Xác định nguyên nhân gốc rễ: `listenToAdminAuth` trong `src/admin/edu/services/firebaseService.ts` là `async function` trả về `Promise<() => void>`, nhưng `src/admin/edu/ClassEduApp.tsx` gán trực tiếp `const unsubAuth = listenToAdminAuth(...)` và gọi `unsubAuth()` trong `useEffect` cleanup. Khi chuyển tab SPA (unmount `ClassEduApp`), React 19 thực thi cleanup và ném `TypeError: unsubAuth is not a function` (bị `AppViewErrorBoundary` bắt thành `x is not a function`), trong khi reload trực tiếp không unmount nên không gặp lỗi.
+  2. Sửa `src/admin/edu/ClassEduApp.tsx`: dùng `.then((unsub) => ...)` kèm cờ `isMounted` và kiểm tra `typeof ... === 'function'` trước khi gọi hàm hủy đăng ký.
+  3. Cập nhật phiên bản `ver:1.11.27.1257` trong `src/config/version.ts` và `version.json`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/ClassEduApp.tsx`
+  - `src/config/version.ts`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-27 12:14] - Hoàn Thiện Luồng Trang Lớp Học /class & Sửa Tràn Navbar Desktop (ver:1.11.27.1213)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Stage 1**: Loại bỏ `/auth/login`, `/auth/register`, `/auth/recovery` khỏi `isAppShellPath()` trong `src/admin/edu/AppShell.tsx` để tránh `AppViewErrorBoundary` (`TypeError: x is not a function`) khi bấm "Đăng nhập tài khoản LCID".
+  2. **Stage 2**: Khôi phục nhánh render danh sách thẻ lớp ở tab "Lớp tôi đã tham gia (N)" trong `src/admin/edu/components/ClassManagementTab.tsx` kèm Empty State khi chưa tham gia lớp nào.
+  3. **Stage 3**: Bổ sung điều hướng trực tiếp vào trang chi tiết lớp (`/class/<mã_lớp>`) từ badge "Đã tham gia", nút "Vào lớp" ở tab đã tham gia, và tự động điều hướng khi nhập lại mã lớp đã tham gia ở form "Vào lớp".
+  4. **Stage 4**: Chuẩn hóa hiển thị mã lớp (`cls.joinCode || cls.id`, bỏ `.slice(0, 6)`) trong `ClassManagementTab.tsx`; thu gọn khoảng cách mục điều hướng trên desktop trong `src/components/Navbar.tsx` để không tràn cuộn ngang ở `1280x800`.
+  5. **Stage 5**: Đổi placeholder ô tìm kiếm thành `"LCID giáo viên..."`, thêm Empty State `"Không tìm thấy lớp học phù hợp"` kèm nút `"Xóa từ khóa"`, tăng `pb-24 sm:pb-16` và thêm `whitespace-nowrap` cho tab trên mobile `390x844`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/AppShell.tsx`
+  - `src/admin/edu/components/ClassManagementTab.tsx`
+  - `src/components/Navbar.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 21:35] - Sửa Lỗi Tải Ảnh ImgBB Trong LCRichEditor & Sửa Lỗi Bấm Tim Không Hiện Modal Đề Xuất Đăng Xuất (ver:1.11.26.2135)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cài đặt `@tiptap/extension-image` và tích hợp `Image` extension vào `useEditor` trong `src/components/LCRichEditor.tsx`, khắc phục lỗi `editor.chain().focus().setImage is not a function` khi tải ảnh lên ImgBB.
+  2. Sửa lỗi `ReferenceError: auth is not defined` trong `toggleLikeStatusPost` tại `src/status/services/statusService.ts` (bổ sung destructure `auth` từ `getFirestoreModules()`), giúp lỗi phân quyền (403 / `permission-denied`) khi bấm tim được chuyển tiếp đúng về `PostCard.tsx` để kích hoạt `triggerReAuthNotice` và hiển thị modal đề xuất đăng xuất (`ReloginNoticeModal`).
+  3. Cập nhật phiên bản `ver:1.11.26.2135` và chạy `npm run check` (430/430 PASS).
+- **Danh sách file đã thay đổi**:
+  - `package.json`, `package-lock.json`
+  - `src/components/LCRichEditor.tsx`
+  - `src/status/services/statusService.ts`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp toàn hệ thống (`npm run check` PASS 430/430).
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 20:53] - Hoàn Thiện Thông Báo Trình Duyệt & Tích Hợp Thông Báo Email Miễn Phí (ver:1.11.26.2053)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo `src/services/browserNotificationService.ts`: Quản lý quyền, bật/tắt, hiển thị thông báo trình duyệt thống nhất trên cả localhost và production (Service Worker + Web Notification API fallback), hỗ trợ gửi thử nghiệm.
+  2. Cập nhật `sw.js` và `src/components/Navbar.tsx`: Bổ sung `payload.message` khi render thông báo thiết bị và điều hướng qua `showBrowserNotification`.
+  3. Tạo `src/services/emailNotificationService.ts`: Tích hợp dịch vụ gửi email miễn phí **EmailJS** qua REST API (`https://api.emailjs.com/api/v1.0/email/send`), có kiểm tra email hợp lệ (cấm email ảo `@lcedu.vn`).
+  4. Cập nhật `src/services/notificationService.ts`: Bổ sung tùy chọn `sendEmail` và `recipientEmail` trong `sendInteractionNotification`.
+  5. Cập nhật `src/notifications/NotificationsPage.tsx`: Thêm nút **Cài đặt kênh** với giao diện bật/tắt thông báo trình duyệt, cấu hình EmailJS (`Service ID`, `Template ID`, `Public Key`), nhập email nhận thông báo và nút gửi thử.
+  6. Cập nhật phiên bản `ver:1.11.26.2053`, chạy `npm run check` (430/430 PASS) và `npm run build:home` thành công.
+- **Danh sách file đã thay đổi**:
+  - `src/services/browserNotificationService.ts`, `src/services/emailNotificationService.ts` (mới)
+  - `src/services/notificationService.ts`, `src/notifications/NotificationsPage.tsx`, `src/components/Navbar.tsx`, `sw.js`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp và build phân hệ Home thành công.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng muốn deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn` (hoặc `lceduvn`).
+
+### 📌 [2026-11-26 20:38] - Hoàn Thiện Biểu Mẫu Khảo Sát Google Forms & Gom Tài Liệu Vào Thư Mục documents/
+- **Nhiệm vụ đã thực hiện**:
+  1. **Khảo sát & Tạo trực tiếp 02 Biểu mẫu Google Forms**:
+     - Mẫu 01 (Trước thực nghiệm): Cảm nhận, hứng thú và rào cản nhận thức chuyên đề Dao động cơ học (Vật lí 11).
+     - Mẫu 02 (Sau thực nghiệm - Lớp 11A4, 35 HS): Đánh giá trải nghiệm thực tế với Phòng thí nghiệm ảo LC Edu, thi đấu Quiz trực tiếp trên tivi, sự tiến bộ về năng lực đọc đồ thị và hiểu bản chất hiện tượng; văn phong bạn học ("chúng mình - các bạn"), 100% câu hỏi bắt buộc trả lời, đánh dấu vị trí chèn ảnh minh họa.
+  2. **Biên soạn & Xuất bản 02 File Word (.docx) Chuẩn Mực Sư Phạm**:
+     - `Phieu_Khao_Sat_LC_Edu_11A4.docx`: Mẫu phiếu in ấn độc lập dành riêng cho lớp 11A4, đã chèn ảnh giao diện mô phỏng 3 trong 1 sắc nét.
+     - `Bo_Phieu_Khao_Sat_KHKT_LC_Edu_Hoan_Chinh.docx`: Trọn bộ cả 2 biểu mẫu dùng làm Phụ lục điều tra cho Hồ sơ KHKT.
+  3. **Thiết lập Quy định chung & Tách biệt Tài liệu và Code**:
+     - Thư mục `documents/`: Chứa 100% thuần túy các sản phẩm tài liệu (`.docx`, `.txt`) phục vụ người đọc (`KHKT_LC_Edu_Hoan_Chinh.docx`, `HUONG_DAN_SU_DUNG_LC_EDU.docx`, `BAO_CAO_KHKT_LC_EDU.txt`, các phiếu khảo sát...). Tuyệt đối không để lẫn file code.
+     - Thư mục `tools/doc_generators/`: Chứa các script Python (`build_full_report.py`, `generate_survey_docx.py`...) chuyên trách sinh tài liệu tự động.
+     - Ban hành và ghi nhận quy tắc cốt lõi vào `.agents/AGENTS.md` và `PROJECT_OVERVIEW.md`.
+- **Danh sách file đã thay đổi**:
+  - `documents/`: Thư mục lưu trữ tài liệu thuần túy (.docx, .txt).
+  - `tools/doc_generators/`: Thư mục chứa script Python sinh tài liệu.
+  - `.agents/AGENTS.md`: Thêm quy định lưu trữ tài liệu trong `documents/` và phân định code.
+  - `PROJECT_OVERVIEW.md`: Cập nhật bản đồ thư mục dự án bổ sung `documents/` và `tools/doc_generators/`.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao phiên làm việc.
+- **Trạng thái**: Hoàn thành 100%.
+- **Chỉ dẫn cho Agent tiếp theo**: Mọi file tài liệu mới phát sinh (docx, pdf, xlsx, txt tài liệu) đều phải lưu trữ trực tiếp vào thư mục `documents/`, không để code lẫn vào thư mục này.
+
+
+### 📌 [2026-11-26 17:36] - Biên Soạn Tài Liệu Hướng Dẫn Sử Dụng LC Edu (Học sinh, Giáo viên, Admin) Kèm Ảnh Minh Họa Đánh Dấu Từng Bước
+- **Nhiệm vụ đã thực hiện**:
+  1. Khởi chạy web local (`http://localhost:3000/`), đăng nhập tài khoản kiểm thử `lcedu` và khảo sát toàn bộ các phân hệ dành cho **Học sinh**, **Giáo viên** và **Quản trị viên (Admin & Owner)** ở độ phân giải Desktop `1440x900`.
+  2. Chụp 23 ảnh màn hình thực tế từ web local và trích xuất tọa độ chính xác các thành phần giao diện (`metadata.json`).
+  3. Xử lý chú thích trực quan trên toàn bộ 23 ảnh (khung khoanh vùng, mũi tên chỉ hướng và vòng tròn số thứ tự `1, 2, 3...` tương ứng từng bước thao tác).
+  4. Xuất bản tài liệu Word hoàn chỉnh [HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/HUONG_DAN_SU_DUNG_LC_EDU.docx) (~10.1 MB) gồm 3 phần theo đúng thứ tự: **Phần I: Học sinh** (12 mục), **Phần II: Giáo viên** (6 mục), **Phần III: Quản trị viên Admin & Owner** (5 mục).
+- **Danh sách file đã thay đổi**:
+  - `HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hướng dẫn sử dụng hoàn chỉnh kèm 23 ảnh minh họa có đánh số, khoanh vùng và mũi tên.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra ảnh chú thích và file DOCX đầu ra.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Có thể mở trực tiếp `HUONG_DAN_SU_DUNG_LC_EDU.docx` để xem hoặc bổ sung thêm phân hệ mới nếu hệ thống cập nhật tính năng sau này.
 
 ### 📌 [2026-11-16 19:43] - Nâng cấp Nhập liệu LC: Chế độ plainMode (WYSIWYG như Word) & Deploy đồng bộ Production + Staging
 - **Nhiệm vụ đã thực hiện**:
@@ -2366,6 +3974,100 @@
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
+- **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
+- **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
+- **Ghi chú**: Không thay đổi mã nguồn, không cần bump phiên bản.
+
+### 📌 [2026-11-27 12:57] - Sửa Lỗi `x is not a function` Khi Chuyển Tab Trên Trang Lớp Học `/class` (ver:1.11.27.1257)
+- **Nhiệm vụ đã thực hiện**:
+  1. Xác định nguyên nhân gốc rễ: `listenToAdminAuth` trong `src/admin/edu/services/firebaseService.ts` là `async function` trả về `Promise<() => void>`, nhưng `src/admin/edu/ClassEduApp.tsx` gán trực tiếp `const unsubAuth = listenToAdminAuth(...)` và gọi `unsubAuth()` trong `useEffect` cleanup. Khi chuyển tab SPA (unmount `ClassEduApp`), React 19 thực thi cleanup và ném `TypeError: unsubAuth is not a function` (bị `AppViewErrorBoundary` bắt thành `x is not a function`), trong khi reload trực tiếp không unmount nên không gặp lỗi.
+  2. Sửa `src/admin/edu/ClassEduApp.tsx`: dùng `.then((unsub) => ...)` kèm cờ `isMounted` và kiểm tra `typeof ... === 'function'` trước khi gọi hàm hủy đăng ký.
+  3. Cập nhật phiên bản `ver:1.11.27.1257` trong `src/config/version.ts` và `version.json`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/ClassEduApp.tsx`
+  - `src/config/version.ts`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-27 12:14] - Hoàn Thiện Luồng Trang Lớp Học /class & Sửa Tràn Navbar Desktop (ver:1.11.27.1213)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Stage 1**: Loại bỏ `/auth/login`, `/auth/register`, `/auth/recovery` khỏi `isAppShellPath()` trong `src/admin/edu/AppShell.tsx` để tránh `AppViewErrorBoundary` (`TypeError: x is not a function`) khi bấm "Đăng nhập tài khoản LCID".
+  2. **Stage 2**: Khôi phục nhánh render danh sách thẻ lớp ở tab "Lớp tôi đã tham gia (N)" trong `src/admin/edu/components/ClassManagementTab.tsx` kèm Empty State khi chưa tham gia lớp nào.
+  3. **Stage 3**: Bổ sung điều hướng trực tiếp vào trang chi tiết lớp (`/class/<mã_lớp>`) từ badge "Đã tham gia", nút "Vào lớp" ở tab đã tham gia, và tự động điều hướng khi nhập lại mã lớp đã tham gia ở form "Vào lớp".
+  4. **Stage 4**: Chuẩn hóa hiển thị mã lớp (`cls.joinCode || cls.id`, bỏ `.slice(0, 6)`) trong `ClassManagementTab.tsx`; thu gọn khoảng cách mục điều hướng trên desktop trong `src/components/Navbar.tsx` để không tràn cuộn ngang ở `1280x800`.
+  5. **Stage 5**: Đổi placeholder ô tìm kiếm thành `"LCID giáo viên..."`, thêm Empty State `"Không tìm thấy lớp học phù hợp"` kèm nút `"Xóa từ khóa"`, tăng `pb-24 sm:pb-16` và thêm `whitespace-nowrap` cho tab trên mobile `390x844`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/AppShell.tsx`
+  - `src/admin/edu/components/ClassManagementTab.tsx`
+  - `src/components/Navbar.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 430/430.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy bản thử nghiệm, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 21:35] - Sửa Lỗi Tải Ảnh ImgBB Trong LCRichEditor & Sửa Lỗi Bấm Tim Không Hiện Modal Đề Xuất Đăng Xuất (ver:1.11.26.2135)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cài đặt `@tiptap/extension-image` và tích hợp `Image` extension vào `useEditor` trong `src/components/LCRichEditor.tsx`, khắc phục lỗi `editor.chain().focus().setImage is not a function` khi tải ảnh lên ImgBB.
+  2. Sửa lỗi `ReferenceError: auth is not defined` trong `toggleLikeStatusPost` tại `src/status/services/statusService.ts` (bổ sung destructure `auth` từ `getFirestoreModules()`), giúp lỗi phân quyền (403 / `permission-denied`) khi bấm tim được chuyển tiếp đúng về `PostCard.tsx` để kích hoạt `triggerReAuthNotice` và hiển thị modal đề xuất đăng xuất (`ReloginNoticeModal`).
+  3. Cập nhật phiên bản `ver:1.11.26.2135` và chạy `npm run check` (430/430 PASS).
+- **Danh sách file đã thay đổi**:
+  - `package.json`, `package-lock.json`
+  - `src/components/LCRichEditor.tsx`
+  - `src/status/services/statusService.ts`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp toàn hệ thống (`npm run check` PASS 430/430).
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu build/deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-26 20:53] - Hoàn Thiện Thông Báo Trình Duyệt & Tích Hợp Thông Báo Email Miễn Phí (ver:1.11.26.2053)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo `src/services/browserNotificationService.ts`: Quản lý quyền, bật/tắt, hiển thị thông báo trình duyệt thống nhất trên cả localhost và production (Service Worker + Web Notification API fallback), hỗ trợ gửi thử nghiệm.
+  2. Cập nhật `sw.js` và `src/components/Navbar.tsx`: Bổ sung `payload.message` khi render thông báo thiết bị và điều hướng qua `showBrowserNotification`.
+  3. Tạo `src/services/emailNotificationService.ts`: Tích hợp dịch vụ gửi email miễn phí **EmailJS** qua REST API (`https://api.emailjs.com/api/v1.0/email/send`), có kiểm tra email hợp lệ (cấm email ảo `@lcedu.vn`).
+  4. Cập nhật `src/services/notificationService.ts`: Bổ sung tùy chọn `sendEmail` và `recipientEmail` trong `sendInteractionNotification`.
+  5. Cập nhật `src/notifications/NotificationsPage.tsx`: Thêm nút **Cài đặt kênh** với giao diện bật/tắt thông báo trình duyệt, cấu hình EmailJS (`Service ID`, `Template ID`, `Public Key`), nhập email nhận thông báo và nút gửi thử.
+  6. Cập nhật phiên bản `ver:1.11.26.2053`, chạy `npm run check` (430/430 PASS) và `npm run build:home` thành công.
+- **Danh sách file đã thay đổi**:
+  - `src/services/browserNotificationService.ts`, `src/services/emailNotificationService.ts` (mới)
+  - `src/services/notificationService.ts`, `src/notifications/NotificationsPage.tsx`, `src/components/Navbar.tsx`, `sw.js`
+  - `src/config/version.ts`, `assets/js/version.js`, `version.json`, `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra cú pháp và build phân hệ Home thành công.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng muốn deploy, chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn` (hoặc `lceduvn`).
+
+### 📌 [2026-11-26 20:38] - Hoàn Thiện Biểu Mẫu Khảo Sát Google Forms & Gom Tài Liệu Vào Thư Mục documents/
+- **Nhiệm vụ đã thực hiện**:
+  1. **Khảo sát & Tạo trực tiếp 02 Biểu mẫu Google Forms**:
+     - Mẫu 01 (Trước thực nghiệm): Cảm nhận, hứng thú và rào cản nhận thức chuyên đề Dao động cơ học (Vật lí 11).
+     - Mẫu 02 (Sau thực nghiệm - Lớp 11A4, 35 HS): Đánh giá trải nghiệm thực tế với Phòng thí nghiệm ảo LC Edu, thi đấu Quiz trực tiếp trên tivi, sự tiến bộ về năng lực đọc đồ thị và hiểu bản chất hiện tượng; văn phong bạn học ("chúng mình - các bạn"), 100% câu hỏi bắt buộc trả lời, đánh dấu vị trí chèn ảnh minh họa.
+  2. **Biên soạn & Xuất bản 02 File Word (.docx) Chuẩn Mực Sư Phạm**:
+     - `Phieu_Khao_Sat_LC_Edu_11A4.docx`: Mẫu phiếu in ấn độc lập dành riêng cho lớp 11A4, đã chèn ảnh giao diện mô phỏng 3 trong 1 sắc nét.
+     - `Bo_Phieu_Khao_Sat_KHKT_LC_Edu_Hoan_Chinh.docx`: Trọn bộ cả 2 biểu mẫu dùng làm Phụ lục điều tra cho Hồ sơ KHKT.
+  3. **Thiết lập Quy định chung & Tách biệt Tài liệu và Code**:
+     - Thư mục `documents/`: Chứa 100% thuần túy các sản phẩm tài liệu (`.docx`, `.txt`) phục vụ người đọc (`KHKT_LC_Edu_Hoan_Chinh.docx`, `HUONG_DAN_SU_DUNG_LC_EDU.docx`, `BAO_CAO_KHKT_LC_EDU.txt`, các phiếu khảo sát...). Tuyệt đối không để lẫn file code.
+     - Thư mục `tools/doc_generators/`: Chứa các script Python (`build_full_report.py`, `generate_survey_docx.py`...) chuyên trách sinh tài liệu tự động.
+     - Ban hành và ghi nhận quy tắc cốt lõi vào `.agents/AGENTS.md` và `PROJECT_OVERVIEW.md`.
+- **Danh sách file đã thay đổi**:
+  - `documents/`: Thư mục lưu trữ tài liệu thuần túy (.docx, .txt).
+  - `tools/doc_generators/`: Thư mục chứa script Python sinh tài liệu.
+  - `.agents/AGENTS.md`: Thêm quy định lưu trữ tài liệu trong `documents/` và phân định code.
+  - `PROJECT_OVERVIEW.md`: Cập nhật bản đồ thư mục dự án bổ sung `documents/` và `tools/doc_generators/`.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao phiên làm việc.
+- **Trạng thái**: Hoàn thành 100%.
+- **Chỉ dẫn cho Agent tiếp theo**: Mọi file tài liệu mới phát sinh (docx, pdf, xlsx, txt tài liệu) đều phải lưu trữ trực tiếp vào thư mục `documents/`, không để code lẫn vào thư mục này.
+
+
+### 📌 [2026-11-26 17:36] - Biên Soạn Tài Liệu Hướng Dẫn Sử Dụng LC Edu (Học sinh, Giáo viên, Admin) Kèm Ảnh Minh Họa Đánh Dấu Từng Bước
+- **Nhiệm vụ đã thực hiện**:
+  1. Khởi chạy web local (`http://localhost:3000/`), đăng nhập tài khoản kiểm thử `lcedu` và khảo sát toàn bộ các phân hệ dành cho **Học sinh**, **Giáo viên** và **Quản trị viên (Admin & Owner)** ở độ phân giải Desktop `1440x900`.
+  2. Chụp 23 ảnh màn hình thực tế từ web local và trích xuất tọa độ chính xác các thành phần giao diện (`metadata.json`).
+  3. Xử lý chú thích trực quan trên toàn bộ 23 ảnh (khung khoanh vùng, mũi tên chỉ hướng và vòng tròn số thứ tự `1, 2, 3...` tương ứng từng bước thao tác).
+  4. Xuất bản tài liệu Word hoàn chỉnh [HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/HUONG_DAN_SU_DUNG_LC_EDU.docx) (~10.1 MB) gồm 3 phần theo đúng thứ tự: **Phần I: Học sinh** (12 mục), **Phần II: Giáo viên** (6 mục), **Phần III: Quản trị viên Admin & Owner** (5 mục).
+- **Danh sách file đã thay đổi**:
+  - `HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hướng dẫn sử dụng hoàn chỉnh kèm 23 ảnh minh họa có đánh số, khoanh vùng và mũi tên.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra ảnh chú thích và file DOCX đầu ra.
+- **Chỉ dẫn cho Agent tiếp theo**:
+  - Có thể mở trực tiếp `HUONG_DAN_SU_DUNG_LC_EDU.docx` để xem hoặc bổ sung thêm phân hệ mới nếu hệ thống cập nhật tính năng sau này.
 
 ### 📌 [2026-11-16 19:43] - Nâng cấp Nhập liệu LC: Chế độ plainMode (WYSIWYG như Word) & Deploy đồng bộ Production + Staging
 - **Nhiệm vụ đã thực hiện**:

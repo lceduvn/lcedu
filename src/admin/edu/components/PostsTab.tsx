@@ -123,7 +123,8 @@ export const PostsTab: React.FC<PostsTabProps> = ({
       if (selectedSubject && s !== selectedSubject) return false;
 
       // Status filter
-      if (selectedStatus === 'published' && (item.isDraft || item.status === 'draft' || item.isHidden)) return false;
+      const isItemHidden = Boolean(item.isHidden || item.quizData?.isHidden);
+      if (selectedStatus === 'published' && (item.isDraft || item.status === 'draft' || isItemHidden)) return false;
       if (selectedStatus === 'draft' && !item.isDraft && item.status !== 'draft') return false;
       if (selectedStatus === 'verified' && !item.isVerified) return false;
       if (selectedStatus === 'hot' && !item.isHot) return false;
@@ -131,7 +132,7 @@ export const PostsTab: React.FC<PostsTabProps> = ({
         const isMine = canUserEditQuiz(user, item);
         if (!isMine) return false;
       }
-      if (selectedStatus === 'hidden' && !item.isHidden) return false;
+      if (selectedStatus === 'hidden' && !isItemHidden) return false;
 
       if (qLower) {
         const matches =
@@ -372,7 +373,7 @@ export const PostsTab: React.FC<PostsTabProps> = ({
             }`}
           >
             <EyeOff className="w-3.5 h-3.5" />
-            <span>Đã ẩn ({visibleQuizzes.filter((q) => q.isHidden).length})</span>
+            <span>Đã ẩn ({visibleQuizzes.filter((q) => q.isHidden || q.quizData?.isHidden).length})</span>
           </button>
         </div>
       </div>
@@ -448,6 +449,11 @@ export const PostsTab: React.FC<PostsTabProps> = ({
                               {quiz.subject}
                             </span>
                           )}
+                          {(quiz.year || qData.year) && (
+                            <span className="px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200/60 text-[10px] font-bold">
+                              {quiz.year || qData.year}
+                            </span>
+                          )}
                         </div>
                       </td>
 
@@ -496,33 +502,35 @@ export const PostsTab: React.FC<PostsTabProps> = ({
                                 <Clock className="w-3 h-3 text-[#d97706]" />
                                 <span>Bản nháp</span>
                               </span>
-                            ) : quiz.isHidden ? (
+                            ) : null}
+
+                            {(quiz.isHidden || qData.isHidden) ? (
                               <button
                                 type="button"
                                 onClick={() => (isAdmin || canEdit) && setHidingQuiz(quiz)}
                                 className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold transition-all cursor-pointer ${
-                                  quiz.hideLevel === 'strict'
+                                  (quiz.hideLevel || qData.hideLevel) === 'strict'
                                     ? 'bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100'
                                     : 'bg-[#e0e7ff] text-[#4338ca] border border-indigo-200 hover:bg-indigo-100'
                                 }`}
                                 title={`Đang tạm ẩn: ${
-                                  quiz.hideLevel === 'strict'
+                                  (quiz.hideLevel || qData.hideLevel) === 'strict'
                                     ? 'Cấp cao (Ẩn hoàn toàn khỏi Cổng khảo thí)'
                                     : 'Tiêu chuẩn (Chỉ ẩn với học sinh/khách)'
-                                }${quiz.allowTakeWhenHidden ? ' • Cho phép làm bài qua link/mã' : ''} - Bấm để chỉnh sửa`}
+                                }${(quiz.allowTakeWhenHidden ?? qData.allowTakeWhenHidden) ? ' • Cho phép làm bài qua link/mã' : ''} - Bấm để chỉnh sửa`}
                               >
                                 <EyeOff className="w-3 h-3 text-current" />
-                                <span>{quiz.hideLevel === 'strict' ? 'Ẩn triệt để' : 'Tạm ẩn'}</span>
-                                {quiz.allowTakeWhenHidden && (
+                                <span>{(quiz.hideLevel || qData.hideLevel) === 'strict' ? 'Ẩn triệt để' : 'Tạm ẩn'}</span>
+                                {(quiz.allowTakeWhenHidden ?? qData.allowTakeWhenHidden) && (
                                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" title="Cho phép làm khi ẩn" />
                                 )}
                               </button>
-                            ) : (
+                            ) : !(quiz.isDraft || qData.isDraft) ? (
                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#d1fae5] text-[#047857] border border-emerald-200 text-[10px] font-extrabold">
                                 <CheckCircle2 className="w-3 h-3 text-[#059669]" />
                                 <span>Đã xuất bản</span>
                               </span>
-                            )}
+                            ) : null}
 
                             {quiz.isVerified ? (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">
@@ -545,20 +553,20 @@ export const PostsTab: React.FC<PostsTabProps> = ({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  if (quiz.isHidden) {
+                                  if (quiz.isHidden || qData.isHidden) {
                                     onToggleHidden(quiz.id, true);
                                   } else {
                                     setHidingQuiz(quiz);
                                   }
                                 }}
                                 className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer ${
-                                  quiz.isHidden
+                                  (quiz.isHidden || qData.isHidden)
                                     ? 'bg-amber-100 text-amber-800 hover:bg-amber-200'
                                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                                 }`}
-                                title={quiz.isHidden ? 'Mở hiển thị lại đề thi' : 'Cài đặt tạm ẩn đề thi'}
+                                title={(quiz.isHidden || qData.isHidden) ? 'Mở hiển thị lại đề thi' : 'Cài đặt tạm ẩn đề thi'}
                               >
-                                {quiz.isHidden ? 'Hiện đề' : 'Ẩn đề'}
+                                {(quiz.isHidden || qData.isHidden) ? 'Hiện đề' : 'Ẩn đề'}
                               </button>
                             )}
 
@@ -733,6 +741,12 @@ export const PostsTab: React.FC<PostsTabProps> = ({
                           {quiz.subject}
                         </span>
                       )}
+
+                      {(quiz.year || qData.year) && (
+                        <span className="px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200/60 text-[10px] font-semibold">
+                          {quiz.year || qData.year}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1 flex-wrap">
@@ -744,28 +758,30 @@ export const PostsTab: React.FC<PostsTabProps> = ({
                           <Clock className="w-3 h-3 text-[#d97706]" />
                           <span>Bản nháp</span>
                         </span>
-                      ) : quiz.isHidden ? (
+                      ) : null}
+
+                      {(quiz.isHidden || qData.isHidden) ? (
                         <button
                           type="button"
                           onClick={() => (isAdmin || canEdit) && setHidingQuiz(quiz)}
                           className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold transition-all cursor-pointer ${
-                            quiz.hideLevel === 'strict'
+                            (quiz.hideLevel || qData.hideLevel) === 'strict'
                               ? 'bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100'
                               : 'bg-[#e0e7ff] text-[#4338ca] border border-indigo-200 hover:bg-indigo-100'
                           }`}
                           title={`Đề thi đang tạm ẩn (${
-                            quiz.hideLevel === 'strict'
+                            (quiz.hideLevel || qData.hideLevel) === 'strict'
                               ? 'Cấp cao: Ẩn hoàn toàn khỏi Cổng khảo thí'
                               : 'Tiêu chuẩn: Chỉ ẩn với học sinh'
-                          })${quiz.allowTakeWhenHidden ? ' • Cho phép làm bài qua link/mã' : ''} - Bấm để chỉnh sửa`}
+                          })${(quiz.allowTakeWhenHidden ?? qData.allowTakeWhenHidden) ? ' • Cho phép làm bài qua link/mã' : ''} - Bấm để chỉnh sửa`}
                         >
                           <EyeOff className="w-3 h-3 text-current" />
-                          <span>{quiz.hideLevel === 'strict' ? 'Ẩn triệt để' : 'Tạm ẩn'}</span>
-                          {quiz.allowTakeWhenHidden && (
+                          <span>{(quiz.hideLevel || qData.hideLevel) === 'strict' ? 'Ẩn triệt để' : 'Tạm ẩn'}</span>
+                          {(quiz.allowTakeWhenHidden ?? qData.allowTakeWhenHidden) && (
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" title="Cho phép làm khi ẩn" />
                           )}
                         </button>
-                      ) : (
+                      ) : !(quiz.isDraft || qData.isDraft) ? (
                         <span
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#d1fae5] text-[#047857] border border-emerald-200 text-[10px] font-extrabold"
                           title="Đã xuất bản"
@@ -773,7 +789,7 @@ export const PostsTab: React.FC<PostsTabProps> = ({
                           <CheckCircle2 className="w-3 h-3 text-[#059669]" />
                           <span>Đã đăng</span>
                         </span>
-                      )}
+                      ) : null}
 
                       {quiz.isVerified && (
                         <span
@@ -919,20 +935,16 @@ export const PostsTab: React.FC<PostsTabProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          if (quiz.isHidden) {
-                            setHidingQuiz(quiz);
-                          } else {
-                            setHidingQuiz(quiz);
-                          }
+                          setHidingQuiz(quiz);
                         }}
                         className={`p-1.5 rounded-lg transition-all cursor-pointer border ${
-                          quiz.isHidden
+                          (quiz.isHidden || qData.isHidden)
                             ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
                             : 'bg-slate-50 border-slate-200/60 text-slate-500 hover:text-slate-800 hover:bg-slate-100'
                         }`}
-                        title={quiz.isHidden ? 'Chỉnh sửa cài đặt tạm ẩn đề thi' : 'Tạm thời ẩn đề thi'}
+                        title={(quiz.isHidden || qData.isHidden) ? 'Chỉnh sửa cài đặt tạm ẩn đề thi' : 'Tạm thời ẩn đề thi'}
                       >
-                        {quiz.isHidden ? <EyeOff className="w-3.5 h-3.5 text-amber-600" /> : <Eye className="w-3.5 h-3.5" />}
+                        {(quiz.isHidden || qData.isHidden) ? <EyeOff className="w-3.5 h-3.5 text-amber-600" /> : <Eye className="w-3.5 h-3.5" />}
                       </button>
                     )}
 

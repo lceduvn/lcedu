@@ -214,6 +214,7 @@ export interface ExamStructure {
   shuffleWithinType: boolean;
   allowShuffle?: boolean; // Cho phép đảo đề (câu hỏi & phương án)
   allowReview?: boolean; // Cho phép xem lại bài làm sau khi nộp (mặc định: true)
+  allowAiSupport?: boolean; // Cho phép hỗ trợ trợ lý LCAI ở chế độ luyện tập (chế độ kiểm tra luôn tắt)
   allowedSampling?: 'matrix' | 'full' | 'both'; // 'matrix' (chỉ ma trận chuẩn), 'full' (chỉ đủ câu ôn tập), 'both' (cả hai)
   allowedModes?: 'practice' | 'exam' | 'both'; // 'practice' (luyện tập), 'exam' (thi kiểm tra), 'both' (cả hai)
   allowClassExam?: boolean; // Cho phép giao làm bài thi trong lớp học (/class)
@@ -322,11 +323,22 @@ export function resolveExamStructure(raw: any): ExamStructure | undefined {
       ? raw.allowReview
       : raw.quizData?.allowReview;
 
+  const rawAllowAiSupport =
+    candidate.allowAiSupport !== undefined
+      ? candidate.allowAiSupport
+      : raw.allowAiSupport !== undefined
+      ? raw.allowAiSupport
+      : raw.quizData?.allowAiSupport;
+
+  const resolvedAllowAiSupport =
+    allowedModes === 'exam' ? false : rawAllowAiSupport !== false;
+
   return {
     enabled: candidate.enabled !== false,
     shuffleWithinType: candidate.shuffleWithinType !== false,
     allowShuffle: allowShuffle !== false,
     allowReview: allowReview !== false,
+    allowAiSupport: resolvedAllowAiSupport,
     allowedSampling: allowedSampling as 'matrix' | 'full' | 'both',
     allowedModes: allowedModes as 'practice' | 'exam' | 'both',
     allowClassExam: allowClassExam !== false,
@@ -394,13 +406,13 @@ export interface QuizDataPayload {
   collaboratorCodeIds?: string[];
   accessType?: 'all' | 'restricted';
   allowedCodeIds?: string[];
-  book?: string;
   isHidden?: boolean;
   hideLevel?: 'standard' | 'strict';
   allowTakeWhenHidden?: boolean;
   description?: string;
   allowShuffle?: boolean;
   allowReview?: boolean;
+  allowAiSupport?: boolean;
   allowedSampling?: 'matrix' | 'full' | 'both';
   allowedModes?: 'practice' | 'exam' | 'both';
   allowClassExam?: boolean;
@@ -431,6 +443,7 @@ export interface QuizRecord {
   creatorCodeId?: string; // Mã CodeID của người tạo đề
   author?: string; // Tên hiển thị người ra đề
   school?: string; // Trường / cơ sở (nơi tạo đề)
+  year?: string; // Niên khóa (ví dụ: 2026 - 2027, có thể để trống hoặc điền)
   collaborators?: string[]; // Danh sách NDID người cùng sửa (hiển thị UI)
   collaboratorCodeIds?: string[]; // Danh sách CodeID người cùng sửa (lưu DB)
   accessType?: 'all' | 'restricted'; // 'all' (tất cả) hoặc 'restricted' (chỉ định)
@@ -458,6 +471,7 @@ export interface QuizRecord {
   allowTakeWhenHidden?: boolean; // Cho phép làm bài qua link trực tiếp/mã đề khi đang ẩn
   allowShuffle?: boolean;
   allowReview?: boolean;
+  allowAiSupport?: boolean;
   allowedSampling?: 'matrix' | 'full' | 'both';
   allowedModes?: 'practice' | 'exam' | 'both';
   allowClassExam?: boolean;
@@ -603,6 +617,21 @@ export interface ClassGroupRecord {
   visibility?: 'public' | 'private'; // Công khai (học sinh tự tìm và xin vào) hoặc riêng tư (chỉ giáo viên thêm)
   joinCode?: string; // Mã tham gia lớp học nhanh
   school?: string;
+  pinnedFocus?: {
+    type: 'exam' | 'quiz' | 'lesson';
+    itemId: string;
+    title: string;
+    note?: string;
+    pinnedAt: number;
+  } | null;
+  announcements?: {
+    id: string;
+    content: string;
+    authorNdid: string;
+    createdAt: number;
+    isPinned?: boolean;
+  }[];
+  seenBy?: Record<string, string[]>; // Map ndid -> danh sách itemId đã xem
   createdAt: any;
   updatedAt?: any;
 }

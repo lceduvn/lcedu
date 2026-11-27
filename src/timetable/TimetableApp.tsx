@@ -2787,7 +2787,7 @@ export const TimetableApp: React.FC = () => {
               {canEdit && (
                 <button
                   type="button"
-                  onClick={() => setIsAIFormatModalOpen(true)}
+                  data-track="timetable_ai_format_btn" data-track-category="timetable" data-track-label="AI Dinh dang" onClick={() => setIsAIFormatModalOpen(true)}
                   className="px-2.5 py-1 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-lg transition-all shadow-xs flex items-center gap-1.5"
                   title="AI định dạng toàn bộ thời khóa biểu, thống nhất tên môn &amp; giáo viên và tự động thêm vào thư viện"
                 >
@@ -2799,7 +2799,7 @@ export const TimetableApp: React.FC = () => {
               {/* Action: Share */}
               <button
                 type="button"
-                onClick={() => setIsShareModalOpen(true)}
+                data-track="timetable_share_btn" data-track-category="timetable" data-track-label="Chia se TKB" onClick={() => setIsShareModalOpen(true)}
                 className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition-colors flex items-center gap-1"
                 title="Chia sẻ &amp; Lấy liên kết thời khóa biểu"
               >
@@ -2811,7 +2811,7 @@ export const TimetableApp: React.FC = () => {
               {canEdit && (
                 <button
                   type="button"
-                  onClick={() => setIsMergeModalOpen(true)}
+                  data-track="timetable_merge_btn" data-track-category="timetable" data-track-label="Gop TKB" onClick={() => setIsMergeModalOpen(true)}
                   className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-lg transition-colors border border-indigo-200 flex items-center gap-1"
                   title="Gộp thời khóa biểu khác vào thời khóa biểu này (giữ nguyên thuộc tính của TKB hiện tại)"
                 >
@@ -2824,7 +2824,7 @@ export const TimetableApp: React.FC = () => {
               {canEdit && (
                 <button
                   type="button"
-                  onClick={() => setIsConfigExpanded(!isConfigExpanded)}
+                  data-track="timetable_toggle_config_btn" data-track-category="timetable" data-track-label="Cau hinh tiet" onClick={() => setIsConfigExpanded(!isConfigExpanded)}
                   className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-colors flex items-center gap-1 ${
                     isConfigExpanded
                       ? 'bg-blue-50 text-blue-700 border-blue-200'
@@ -2841,7 +2841,7 @@ export const TimetableApp: React.FC = () => {
               {canEdit && (
                 <button
                   type="button"
-                  onClick={handleSaveDetail}
+                  data-track="timetable_save_btn" data-track-category="timetable" data-track-label="Luu TKB" onClick={handleSaveDetail}
                   className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition-colors shadow-xs"
                 >
                   Lưu
@@ -4453,7 +4453,7 @@ export const TimetableApp: React.FC = () => {
       style={{ zoom: '1.1' }}
       className="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-4"
     >
-      {/* Page Title & User Badge */}
+      {/* Page Title */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs">
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
@@ -4465,28 +4465,7 @@ export const TimetableApp: React.FC = () => {
           </p>
         </div>
 
-        {currentUser ? (
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg shadow-2xs">
-            {currentUser.photoURL ? (
-              <img
-                src={getUserAvatarUrl(currentUser.photoURL, currentUser.displayName || currentUser.ndid)}
-                alt=""
-                className="w-6 h-6 rounded-full object-cover border border-slate-200"
-                onError={(e) => { 
-                  (e.target as HTMLImageElement).src = getUserAvatarUrl('', currentUser.displayName || currentUser.ndid); 
-                }}
-              />
-            ) : null}
-            <div className="text-left">
-              <span className="text-xs font-bold text-slate-800 block leading-tight">
-                {currentUser.displayName}
-              </span>
-              <span className="text-[11px] font-mono text-slate-500 block leading-tight">
-                {currentUser.ndid}
-              </span>
-            </div>
-          </div>
-        ) : (
+        {!currentUser && (
           <button
             type="button"
             onClick={() => {

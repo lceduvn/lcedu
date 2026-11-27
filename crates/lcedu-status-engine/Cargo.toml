@@ -1,0 +1,18 @@
+[package]
+name = "lcedu-status-engine"
+version = "0.1.0"
+edition = "2021"
+authors = ["LC Edu Engineering Team"]
+description = "High-performance, atomic, memory-safe data coordination engine for LC Edu Status"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+wasm-bindgen = { version = "0.2", optional = true }
+
+[features]
+default = []
+wasm = ["wasm-bindgen"]

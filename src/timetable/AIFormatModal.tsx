@@ -1,3 +1,4 @@
+import { tracker } from '../analytics';
 import React, { useState } from 'react';
 import { executeLCAIApiCall } from '../services/lcaiApiService';
 import {
@@ -51,6 +52,14 @@ export const AIFormatModal: React.FC<AIFormatModalProps> = ({
   presets,
   onApplyFormat,
 }) => {
+  React.useEffect(() => {
+    if (isOpen) {
+      tracker.startTimer('timetable_ai_format', { category: 'timetable_ai' });
+    } else {
+      tracker.cancelTimer('timetable_ai_format');
+    }
+  }, [isOpen]);
+
   const [isProcessing, setIsProcessing] = useState(false);
   const [result, setResult] = useState<FormatResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -545,6 +554,7 @@ ${userInstruction ? `6. YÊU CẦU ĐẶC BIỆT TỪ NGƯỜI DÙNG: "${userIns
 
   const handleApply = () => {
     if (!result) return;
+    tracker.endTimer('timetable_ai_format', { category: 'timetable_ai', completed: true, changes_count: result.changes.length });
     const summaryMsg = `Đã chuẩn hóa ${result.changes.length} chi tiết, tạo mới ${result.newSubjects.length} môn và ${result.newTeachers.length} giáo viên.`;
     onApplyFormat(result.formattedTimetable, result.updatedPresets, summaryMsg);
     onClose();
@@ -583,7 +593,7 @@ ${userInstruction ? `6. YÊU CẦU ĐẶC BIỆT TỪ NGƯỜI DÙNG: "${userIns
           </div>
           <button
             type="button"
-            onClick={onClose}
+            data-track="timetable_ai_format_close_btn" data-track-category="timetable_ai" onClick={() => { tracker.cancelTimer('timetable_ai_format'); onClose(); }}
             className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-white/80 transition-colors"
           >
             <X size={16} />

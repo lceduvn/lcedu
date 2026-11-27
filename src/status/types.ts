@@ -37,6 +37,7 @@ export interface StatusPost {
   poll?: PostPoll;
   taggedUsers?: string[];
   topicTag?: string;
+  hashtags?: string[];
   replyPrivacy?: 'anyone' | 'following' | 'mentioned';
   hideLikeCount?: boolean;
   isPinned?: boolean;
@@ -48,7 +49,7 @@ export interface StatusPost {
   viewsCount?: number;
   createdAt: number;
   updatedAt?: number;
-  privacy?: 'public' | 'school' | 'private';
+  privacy?: 'public' | 'friends' | 'private' | 'mentioned' | 'school';
 }
 
 export interface StatusComment {

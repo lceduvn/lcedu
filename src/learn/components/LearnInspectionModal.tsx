@@ -146,7 +146,7 @@ export const LearnInspectionModal: React.FC<LearnInspectionModalProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
               <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">Môn học</span>
                 <span className="font-black text-slate-800 block mt-0.5">{lesson.subject || 'Chưa phân môn'}</span>
@@ -154,6 +154,10 @@ export const LearnInspectionModal: React.FC<LearnInspectionModalProps> = ({
               <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">Khối lớp</span>
                 <span className="font-black text-slate-800 block mt-0.5">Khối {lesson.grade || '—'}</span>
+              </div>
+              <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Niên khóa</span>
+                <span className="font-black text-slate-800 block mt-0.5">{lesson.schoolYear || '—'}</span>
               </div>
               <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">Tác giả</span>

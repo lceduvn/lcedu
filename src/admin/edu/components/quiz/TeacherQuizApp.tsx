@@ -1661,6 +1661,8 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
         <GeminiKeyModal
           isOpen={isGeminiKeyOpen}
           onClose={() => setIsGeminiKeyOpen(false)}
+          onSaved={() => addToast('Đã lưu khóa cá nhân Gemini thành công!')}
+          onToast={addToast}
         />
       </div>
     );

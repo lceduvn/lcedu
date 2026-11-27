@@ -25,7 +25,7 @@ const EDU_CONFIG = {
     imgbbApiKey: "2a4cdcb0b45544f03ee3d0450ce04556",
 
     // AI Settings
-    stableModel: "gemini-3.1-flash-lite",
+    stableModel: "gemini-3.5-flash",
 
     // UI Settings
     version: "2.8.0",

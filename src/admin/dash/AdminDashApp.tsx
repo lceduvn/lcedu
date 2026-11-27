@@ -21,6 +21,7 @@ import {
   X
 } from 'lucide-react';
 import { deduplicateAndMergeUsers, type UserRecord } from '../userUtils';
+import { isUserEligibleForNotification } from '../../utils/notificationAudience';
 
 interface NotificationItem {
   id: string;
@@ -468,11 +469,13 @@ export default function AdminDashApp({ hideNavbar = false }: { hideNavbar?: bool
         }
       }
 
-      // 3. Hiển thị thông báo trên thiết bị Admin nếu đã được cấp quyền trước đó (KHÔNG xin quyền và KHÔNG await ở đây để tránh treo)
+      // 3. Hiển thị thông báo trên thiết bị Admin nếu Admin chính là người nhận (hoặc thông báo gửi cho toàn hệ thống)
       if (!isEdit && !payload.scheduled) {
         try {
           if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-            (window as any).LCEduPWA?.showDeviceNotification?.(payload);
+            if (isUserEligibleForNotification(payload.target, currentUser)) {
+              (window as any).LCEduPWA?.showDeviceNotification?.(payload);
+            }
           }
         } catch (_) {}
       }
@@ -741,7 +744,7 @@ export default function AdminDashApp({ hideNavbar = false }: { hideNavbar?: bool
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Quản trị viên: <strong className="text-slate-700">{currentUser?.ndid || currentUser?.codeId}</strong> • Phát thông báo hệ thống và xét duyệt cấp quyền Giáo viên.
+                    Phát thông báo hệ thống và xét duyệt cấp quyền Giáo viên.
                   </p>
                 </div>
               </div>

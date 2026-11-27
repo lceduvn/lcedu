@@ -2540,11 +2540,12 @@ export const ExamBuilderDashboard: React.FC<ExamBuilderDashboardProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-slate-600">Năm học:</label>
+                    <label className="text-[11px] font-bold text-slate-600">Niên khóa (Tùy chọn):</label>
                     <input
                       type="text"
                       value={settings.academicYear}
                       onChange={(e) => setSettings({ ...settings, academicYear: e.target.value })}
+                      placeholder="VD: 2026 - 2027 (có thể để trống)..."
                       className="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold"
                     />
                   </div>
