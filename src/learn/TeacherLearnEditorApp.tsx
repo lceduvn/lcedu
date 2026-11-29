@@ -69,6 +69,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
     displayMode: 'embed' | 'blocks' | 'both';
     allowDownload?: boolean;
   } | null>(null);
+  const [allowDownload, setAllowDownload] = useState<boolean>(false);
 
   // Trạng thái bài tập liên kết từ /exam
   const [attachedExams, setAttachedExams] = useState<AttachedExamConfig[]>([]);
@@ -214,6 +215,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
         isPublic: true,
         blocks,
         originalDocument: originalDocument || undefined,
+        allowDownload,
         attachedExams: attachedExams.length > 0 ? attachedExams : undefined,
         createdAt: Date.now(),
         updatedAt: Date.now(),
@@ -221,7 +223,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
 
       const savedId = await saveLearnLesson(lessonData);
       setLessonId(savedId);
-      showToast('Đã lưu bài học thành công!');
+      showToast('Đã lưu bài học');
     } catch (err) {
       console.error('Lỗi khi lưu bài học:', err);
       showToast('Có lỗi xảy ra khi lưu bài.');
@@ -240,7 +242,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
       showToast(`Đang đọc tệp ${file.name}...`);
       const extractedText = await extractFileContent(file);
       setAiRawInput(extractedText);
-      showToast('Đã đọc nội dung tệp. Bấm "Chuyển Đổi Bằng AI" để hoàn tất.');
+      showToast('Đã đọc nội dung tệp. Bấm "Chuyển đổi" để hoàn tất.');
     } catch (err: any) {
       console.error('Lỗi đọc tệp:', err);
       showToast(err.message || 'Không thể đọc tệp này.');
@@ -257,7 +259,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
 
     setIsProcessingAi(true);
     try {
-      showToast('AI đang phân tích và bóc tách thành các khối bài học...');
+      showToast('Đang phân tích nội dung bài học...');
       const res = await convertRawDocumentToLessonBlocks(aiRawInput);
       setTitle(res.title);
       setDescription(res.description);
@@ -265,7 +267,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
       setGrade(res.grade);
       setBlocks(res.blocks);
       setIsAiModalOpen(false);
-      showToast('Chuyển đổi thành công! Hãy kiểm tra và tinh chỉnh bài học.');
+      showToast('Chuyển đổi thành công!');
     } catch (err) {
       console.error('Lỗi AI:', err);
       showToast('Quá trình chuyển đổi gặp sự cố.');
@@ -283,7 +285,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
       latexDiagramType: 'function-plot',
     };
     setBlocks((prev) => [...prev, newBlock]);
-    showToast('Đã chèn đồ thị vào trang A4!');
+    showToast('Đã chèn đồ thị vào bài học');
   };
 
   // Tạo chuỗi JSON biểu diễn toàn bộ bài học hiện tại
@@ -319,7 +321,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
       }
       if (parsed.originalDocument !== undefined) setOriginalDocument(parsed.originalDocument);
       if (Array.isArray(parsed.attachedExams)) setAttachedExams(parsed.attachedExams);
-      showToast('Đã nạp thành công toàn bộ bài học từ mã JSON!');
+      showToast('Đã nạp bài học từ mã JSON');
     } catch (err: any) {
       showToast(err.message || 'Mã JSON không hợp lệ.');
     }
@@ -449,7 +451,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
 
                 const savedId = await saveLearnLesson(lessonData);
                 setLessonId(savedId);
-                showToast('Đã đăng bài học thành công lên thư viện!');
+                showToast('Đã đăng bài học');
                 // Chuyển hướng hoặc mở trang bài học để xem ngay
                 setTimeout(() => {
                   if (typeof window !== 'undefined' && (window as any).navigateToPath) {
@@ -471,8 +473,22 @@ export const TeacherLearnEditorApp: React.FC = () => {
             title="Đăng bài học và mở trang xem chi tiết của học sinh"
           >
             <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>{saving ? 'Đang xử lý...' : 'Đăng Bài'}</span>
+            <span>{saving ? 'Đang xử lý...' : 'Đăng bài'}</span>
           </button>
+
+          {/* Nút bật/tắt Cho phép học sinh In / Xuất PDF */}
+          <label
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 cursor-pointer hover:bg-slate-50 select-none"
+            title="Cho phép học sinh sử dụng nút In / Xuất PDF ở chế độ bài học Canvas"
+          >
+            <input
+              type="checkbox"
+              checked={allowDownload}
+              onChange={(e) => setAllowDownload(e.target.checked)}
+              className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+            />
+            <span className="hidden sm:inline">Cho phép In / PDF</span>
+          </label>
 
           {/* Nút Lưu Bản Nháp */}
           <button
@@ -483,7 +499,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
-            <span>{saving ? 'Đang lưu...' : 'Lưu Nháp'}</span>
+            <span>{saving ? 'Đang lưu...' : 'Lưu nháp'}</span>
           </button>
         </div>
       </header>
@@ -577,7 +593,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-lg border border-indigo-200 cursor-pointer"
               >
                 <Activity className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Vẽ Đồ Thị</span>
+                <span>Vẽ đồ thị</span>
               </button>
               <button
                 type="button"
@@ -672,7 +688,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 mb-3">
                     <div className="sm:col-span-6">
                       <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                        Tiêu Đề Bài Giảng
+                        Tiêu đề bài giảng
                       </label>
                       <input
                         type="text"
@@ -684,7 +700,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
                     </div>
                     <div className="sm:col-span-2">
                       <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                        Môn Học
+                        Môn học
                       </label>
                       <select
                         value={subject}
@@ -708,7 +724,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
                     </div>
                     <div className="sm:col-span-2">
                       <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                        Khối Lớp
+                        Khối lớp
                       </label>
                       <select
                         value={grade}
@@ -722,7 +738,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
                     </div>
                     <div className="sm:col-span-2">
                       <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                        Niên Khóa
+                        Niên khóa
                       </label>
                       <input
                         type="text"
@@ -843,7 +859,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
                               type="text"
                               value={block.content}
                               onChange={(e) => handleUpdateBlock(block.id, { content: e.target.value })}
-                              placeholder="Mã hàm số hoặc LaTeX (ví dụ: y = 0.2x^3 - x, tam_giac)"
+                              placeholder="Nhập hàm số hoặc mã LaTeX, ví dụ: y = 0.2x^3 - x"
                               className="w-full px-3 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg text-blue-700 outline-none"
                             />
                             <input
@@ -882,10 +898,10 @@ export const TeacherLearnEditorApp: React.FC = () => {
                                 onChange={(val) => handleUpdateBlock(block.id, { content: val })}
                                 placeholder={
                                   block.type === 'heading'
-                                    ? 'Nhập tiêu đề mục (hỗ trợ $LaTeX$ và in đậm)...'
+                                    ? 'Nhập tiêu đề mục...'
                                     : block.type === 'table'
                                     ? 'Cú pháp bảng Markdown: | Cột 1 | Cột 2 |...'
-                                    : 'Nhập nội dung bài học (hỗ trợ đầy đủ $LaTeX$ và **Markdown** thời gian thực)...'
+                                    : 'Nhập nội dung bài học...'
                                 }
                                 minRows={block.type === 'heading' ? 2 : block.type === 'table' ? 4 : 3}
                                 showToolbar={true}
@@ -974,7 +990,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
           try {
             setIsUploadingDoc(true);
             if (!f.name.toLowerCase().endsWith('.pdf') && f.type !== 'application/pdf') {
-              showToast('Hệ thống hiện tại chỉ hỗ trợ tệp định dạng PDF (.pdf). Vui lòng chọn tệp PDF.');
+              showToast('Chỉ hỗ trợ tệp PDF.');
               return;
             }
             setDocUploadProgress({ percent: 10, text: `Bắt đầu xử lý "${f.name}"...` });
@@ -1019,10 +1035,10 @@ export const TeacherLearnEditorApp: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="text-base font-extrabold text-slate-900">
-                    Trợ Lý AI Chuyển Đổi Giáo Án & Tài Liệu
+                    Chuyển đổi tài liệu bằng AI
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Hỗ trợ tệp PDF (.pdf) hoặc dán văn bản
+                    Hỗ trợ tệp PDF hoặc văn bản
                   </p>
                 </div>
               </div>
@@ -1051,7 +1067,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
               >
                 <Upload className="w-8 h-8 text-indigo-600 group-hover:scale-110 mx-auto mb-2 transition-transform" />
                 <p className="text-xs font-bold text-slate-800">
-                  Nhấp để tải lên tệp PDF (.pdf)
+                  Nhấp để tải lên tệp PDF
                 </p>
                 <p className="text-[11px] text-slate-500 mt-1">
                   AI sẽ tự động nhận diện bố cục, giữ nguyên bảng biểu và chuyển công thức sang chuẩn LaTeX
@@ -1089,7 +1105,7 @@ export const TeacherLearnEditorApp: React.FC = () => {
                 className="inline-flex items-center gap-2 px-5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all active:scale-95"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>{isProcessingAi ? 'Đang chuyển đổi...' : 'Chuyển Đổi Bằng AI'}</span>
+                <span>{isProcessingAi ? 'Đang chuyển đổi...' : 'Chuyển đổi'}</span>
               </button>
             </div>
           </div>

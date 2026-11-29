@@ -1,0 +1,13 @@
+# DANH MỤC TÍNH NĂNG & LỊCH SỬ CẬP NHẬT HỆ THỐNG LC EDU
+
+> [!NOTE]
+> File này lưu trữ danh sách các tính năng mới và các tính năng được cập nhật qua từng phiên bản để phục vụ tra cứu và bổ sung định kỳ vào [HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx).
+
+| Mã phiên bản | Tên tính năng | Link | Cách sử dụng | Lưu ý |
+| :--- | :--- | :--- | :--- | :--- |
+| `ver:1.11.28.1225` | Nâng cấp `LCRichEditor` (Màu Alpha, ImgBB Modal lịch sử ảnh, 5 nhóm ký hiệu Toán) | https://lceduvn.web.app/status | Bấm nút Màu chữ để chọn màu tự do + thanh trượt kênh Alpha (`rgba`); bấm Tải ảnh lên ImgBB để mở khung nổi kéo thả/chọn lại ảnh đã tải (`lc_imgbb_history`); bấm `∑` để chọn ký hiệu Toán học theo 5 nhóm (Đại số, Giải tích, Hình học, Tập hợp & Logic, Hy Lạp). | Dùng chung trên toàn hệ thống. |
+| `ver:1.11.28.1225` | Tùy chọn `Cho phép In / PDF` trên Bài giảng số | https://lceduvn.web.app/learn <br> https://lceduvn.web.app/teacher/learn | Giáo viên bật/tắt tùy chọn `Cho phép In / PDF` khi tạo/sửa bài học; nút `In / Xuất PDF` trên trang chi tiết bài học chỉ hiển thị ở chế độ Canvas khi được cho phép. | Không hiển thị ở chế độ xem tệp gốc nếu giáo viên tắt quyền tải. |
+| `ver:1.11.28.1225` | Trang Thông tin Mã nguồn mở & Giấy phép | https://lceduvn.web.app/licenses/ | Truy cập trực tiếp đường dẫn để xem danh sách thư viện mã nguồn mở và giấy phép sử dụng trong hệ thống LC Edu. | Công khai cho mọi người dùng. |
+| `ver:1.11.27.2241` | Điều hướng SPA Lớp học & Khung chọn tìm kiếm nổi (Searchable Picker Modal) | https://lceduvn.web.app/class <br> https://lceduvn.web.app/teacher/class | Bấm trực tiếp vào thẻ lớp để mở trang chi tiết lớp học tức thì. Giáo viên khi giao Bài học, Quiz LC hoặc Đề kiểm tra bấm nút chọn để mở khung nổi có ô tìm kiếm realtime; khi tạo/sửa lớp chọn Khối lớp bằng lưới nút bấm. | Không dùng `<select>` thuần cho danh sách dài. |
+| `ver:1.11.27.1623` | Tối ưu Phòng Thí nghiệm Vật lý 3D (3 cột đều, HiDPI, 60fps, thanh kéo vị trí tự do) | https://lceduvn.web.app/physics-lab/ | Chỉnh tốc độ `0.1x – 5.0x` (hoặc bấm vào số để nhập trực tiếp), kéo thanh vị trí tự do `[-A, +A]` (hoặc nhập số `cm`), quan sát Vòng tròn pha & Đồ thị HiDPI và thanh năng lượng `Wt`/`Wd` 60fps. | Đơn vị `cm` áp dụng cho cả Con lắc đơn; giữ nguyên trạng thái dừng khi chỉnh thông số. |
+| `ver:1.11.24.2348` | Công cụ Nhập liệu LC (`LCRichEditor`) — Live KaTeX, Hashtag & Đính kèm | https://lceduvn.web.app/status | Gõ `$...$` hoặc `$$...$$` để tự động hiển thị công thức KaTeX; gõ `#` chọn hashtag, `@` gắn thẻ `@lcid`/`@LCAI`; dùng nút tải ảnh WebP lên ImgBB, tải tệp (tối đa 25MB) và các phím tắt `Ctrl+B/I/U/K/Z/Y`, `Ctrl+Shift+X`. | Dùng chung trên toàn hệ thống thay cho `<textarea>` thuần. |

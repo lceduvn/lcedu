@@ -1,44 +1,44 @@
 ---
-description: Các quy chuẩn và cấu trúc khi phát triển hệ thống Eduspace Quiz
+description: Development standards and structure for the Eduspace Quiz system
 ---
 
-# 📋 Quy chuẩn phát triển Eduspace Quiz
+# Eduspace Quiz Development Standards
 
-Tài liệu này hướng dẫn các AI Assistant khác về cách duy trì và phát triển hệ thống EduSpace.
+This document guides AI assistants on how to maintain and develop the EduSpace system.
 
-## 1. Cấu trúc Project
-- **`template.html`**: File giao diện chính. Chứa toàn bộ logic xử lý, CSS và UI. Không được chia nhỏ trừ khi có yêu cầu đặc biệt để đảm bảo tính di động.
-- **`data.js`**: File dữ liệu riêng cho từng bộ đề. Chứa `window.quizData`.
-- **`nd-navbar.js`**: Script dùng chung cho thanh điều hướng toàn trang.
+## 1. Project Structure
+- **`template.html`**: Main UI file. Contains all processing logic, CSS, and UI. Do not split unless specifically requested, to ensure portability.
+- **`data.js`**: Data file specific to each quiz set. Contains `window.quizData`.
+- **`nd-navbar.js`**: Shared script for the site-wide navigation bar.
 
-## 2. Nguyên tắc "Bổ sung không Xóa" (Backward Compatibility)
-- **TUYỆT ĐỐI KHÔNG** xóa bỏ các cách đọc hoặc xử lý dữ liệu cũ.
-- Khi có yêu cầu mới về logic (ví dụ: cách tính điểm mới), phải viết thêm code xử lý mới và giữ lại fallback cho các bài cũ sử dụng cấu trúc cũ.
-- Sử dụng các kiểm tra `if (config.new_feature)` để tách biệt logic.
+## 2. "Append-Only, Never Delete" Principle (Backward Compatibility)
+- **NEVER** remove legacy data reading or processing paths.
+- When new logic is required (e.g., a new scoring method), write new handling code and keep a fallback for older quizzes using the legacy structure.
+- Use `if (config.new_feature)` checks to isolate new logic.
 
-## 3. Cấu hình Exam Layout (THPT-QG Mode)
-Hệ thống hỗ trợ cấu hình linh hoạt trong `data.js` -> `config.examLayout`:
-- `count`: Số câu lấy ra từ mỗi loại.
-- `pointsPerQ`: Điểm cho mỗi câu (chia đều).
-- `totalPoints`: Tổng điểm cho phần đó (tự chia đều dựa trên `count`).
-- **`pointsList`**: (Mới) Cho phép chỉ định điểm chính xác cho từng câu dựa trên thứ tự trong `data.js`.
-    - Hỗ trợ Index dương: `"0": 0.75` (Câu 1 trong data).
-    - Hỗ trợ Index âm: `"-1": 0.5` (Câu cuối cùng trong data).
-    - Điểm sẽ được gán cho câu hỏi **trước khi Shuffle**, đảm bảo điểm luôn đi kèm với nội dung câu hỏi đó cho dù vị trí xuất hiện trong đề thi bị thay đổi.
+## 3. Exam Layout Configuration (THPT-QG Mode)
+The system supports flexible configuration in `data.js` -> `config.examLayout`:
+- `count`: Number of questions drawn from each type.
+- `pointsPerQ`: Points per question (divided equally).
+- `totalPoints`: Total points for that section (automatically divided equally based on `count`).
+- **`pointsList`**: (New) Allows specifying exact points for each question based on its order in `data.js`.
+  - Supports positive index: `"0": 0.75` (Question 1 in data).
+  - Supports negative index: `"-1": 0.5` (Last question in data).
+  - Points are assigned to questions **before shuffling**, ensuring points always stay attached to the question content even if its position in the exam changes.
 
-## 4. UI/UX & Thẩm mỹ
-- Sử dụng **Tailwind CSS** kết hợp với các class tùy chỉnh (`glass-card`, `pill-shape`, `bg-blob`).
-- Ưu tiên sự sang trọng (Premium): dùng gradient nhẹ, bo góc lớn (2xl, 3xl), hiệu ứng kính (backdrop-blur).
-- **Responsive**: Phải hoạt động hoàn hảo trên cả Mobile và Desktop.
-- Các nút tương tác quan trọng phải có hiệu ứng `hover:scale` hoặc `active:scale`.
+## 4. UI/UX & Aesthetics
+- Use **Tailwind CSS** combined with custom classes (`glass-card`, `pill-shape`, `bg-blob`).
+- Prioritize a premium look: subtle gradients, large border radii (`2xl`, `3xl`), and glassmorphism (`backdrop-blur`).
+- **Responsive**: Must work seamlessly on both Mobile and Desktop.
+- Key interactive buttons must include `hover:scale` or `active:scale` effects.
 
-## 5. Tính năng Lịch sử (Local History)
-- Dữ liệu lịch sử được lưu vào `localStorage` dưới khóa `eduspace_history`.
-- Khi hiển thị lại kết quả từ lịch sử (Review), sử dụng hàm `reviewAttempt(h)` để "hijack" màn hình kết quả mà không làm ảnh hưởng đến luồng làm bài hiện tại.
+## 5. Local History Feature
+- History data is stored in `localStorage` under the key `eduspace_history`.
+- When re-displaying a result from history (Review), use `reviewAttempt(h)` to hijack the result screen without affecting the current quiz flow.
 
-## 6. Lưu ý về AI & Math
-- Luôn hỗ trợ **MathJax/KaTeX** và **Marked.js** để hiển thị công thức toán học và Markdown.
-- Tích hợp Gemini API để chấm điểm tự luận và giải thích câu hỏi.
+## 6. AI & Math Notes
+- Always support **MathJax/KaTeX** and **Marked.js** for rendering mathematical formulas and Markdown.
+- Integrate the Gemini API for essay grading and question explanations.
 
 ---
 // turbo-all

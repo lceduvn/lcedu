@@ -400,11 +400,11 @@ CẤU TRÚC JSON MẪU:
                 <span>Liên kết khảo thí & bài tập củng cố</span>
               </div>
               <p className="text-[11px] text-slate-600 leading-relaxed">
-                Đính kèm mã đề thi trên hệ thống <code>/exam</code> để học sinh luyện tập hoặc kiểm tra ngay sau khi học xong lý thuyết.
+                Đính kèm mã đề thi trên Cổng Khảo thí để học sinh luyện tập hoặc kiểm tra ngay sau khi học xong.
               </p>
             </div>
 
-            {/* Button mở Modal tìm kiếm đề thi to */}
+            {/* Button mở Modal tìm kiếm đề thi */}
             <div className="space-y-2">
               <button
                 type="button"
@@ -412,7 +412,7 @@ CẤU TRÚC JSON MẪU:
                 className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-800 text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm shadow-blue-500/25 hover:shadow-md transition-all cursor-pointer"
               >
                 <Search className="w-4 h-4 text-amber-300" />
-                <span>Tìm & Chọn Đề Thi Từ /exam (Khung To)</span>
+                <span>Chọn đề thi</span>
               </button>
               <div className="text-[10px] text-center text-slate-400 font-medium">
                 Chỉ được liên kết với đề thi đã tồn tại trên Cổng Khảo thí LC Edu

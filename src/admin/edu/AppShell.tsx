@@ -35,6 +35,7 @@ import { TeacherLearnEditorApp } from '../../learn/TeacherLearnEditorApp';
 import { AdminExamApp } from '../exam/AdminExamApp';
 import { AdminLearnApp } from '../learn/AdminLearnApp';
 import { MicrosoftViewerLabApp } from '../../learn/MicrosoftViewerLabApp';
+import { OpenSourceCreditsApp } from '../../components/OpenSourceCreditsApp';
 import { ReloginNoticeModal } from '../../components/ReloginNoticeModal';
 import HomePage from '../../pages/HomePage';
 
@@ -72,7 +73,9 @@ function isAppShellPath(pathname: string): boolean {
     p.startsWith('/typing-master') ||
     p.startsWith('/nguvan') ||
     p.startsWith('/poem') ||
-    p.startsWith('/ms-viewer-lab')
+    p.startsWith('/ms-viewer-lab') ||
+    p.startsWith('/credits') ||
+    p.startsWith('/open-source')
   );
 }
 
@@ -370,6 +373,10 @@ export function AppShell() {
     const params = new URLSearchParams(searchParams);
 
     // 3.8. Learn & Courseware / Materials: /learn, /learn/:id, or /learn?id=...
+    if (currentPath === '/credits' || currentPath === '/open-source') {
+      return <OpenSourceCreditsApp key="open-source-credits" />;
+    }
+
     if (currentPath === '/learn/ms-viewer-lab' || currentPath.startsWith('/ms-viewer-lab')) {
       return <MicrosoftViewerLabApp key="ms-viewer-lab" />;
     }

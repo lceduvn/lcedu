@@ -1,4 +1,5 @@
 ﻿import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { printHtmlInIframe } from '../../../utils/printDocument';
 import {
   FileText,
   Save,
@@ -1033,7 +1034,42 @@ export const ExamBuilderDashboard: React.FC<ExamBuilderDashboardProps> = ({
   // XUẤT FILE & IN ĐỀ THI
   // ---------------------------------------------------------------------------
   const handlePrintExam = () => {
-    window.print();
+    const escapeHtml = (str: string) =>
+      str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    const questionsHtml = questions
+      .map((q: any, idx: number) => {
+        const promptText = escapeHtml(String(q.prompt || q.question || ''));
+        const choicesHtml = Array.isArray(q.choices)
+          ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin-top:6px;">${q.choices
+              .map(
+                (c: string, cIdx: number) =>
+                  `<div><strong>${String.fromCharCode(65 + cIdx)}.</strong> ${escapeHtml(String(c || ''))}</div>`
+              )
+              .join('')}</div>`
+          : '';
+        return `<div style="margin-bottom:14px;break-inside:avoid;">
+          <div><strong>Câu ${idx + 1}:</strong> ${promptText}</div>
+          ${choicesHtml}
+        </div>`;
+      })
+      .join('');
+
+    const html = `
+      <div style="font-family:system-ui,-apple-system,sans-serif;color:#0f172a;line-height:1.6;">
+        <div style="border-bottom:2px solid #cbd5e1;padding-bottom:12px;margin-bottom:18px;">
+          <h1 style="font-size:20px;font-weight:800;margin:0 0 6px 0;">${escapeHtml(pubTitle || 'Đề kiểm tra')}</h1>
+          <div style="font-size:13px;color:#475569;">
+            Môn: <strong>${escapeHtml(pubSubject || '—')}</strong> · Khối: <strong>${escapeHtml(pubClass || '—')}</strong> · Thời gian: <strong>${fullDuration || 45} phút</strong> · Số câu: <strong>${questions.length}</strong>
+          </div>
+        </div>
+        ${questionsHtml || '<p style="color:#64748b;">Chưa có câu hỏi nào trong đề thi.</p>'}
+      </div>
+    `;
+    printHtmlInIframe(html, pubTitle || 'Đề kiểm tra LC Edu');
   };
 
   const handleExportJson = () => {

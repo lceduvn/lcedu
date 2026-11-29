@@ -63,6 +63,7 @@ export const SilentProctoring: React.FC<SilentProctoringProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const fullRecorderRef = useRef<MediaRecorder | null>(null);
+  const snapshotTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seqRef = useRef<number>(0);
   const visionFramesRef = useRef<number>(0);
   const audioSamplesRef = useRef<number>(0);

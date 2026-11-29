@@ -72,6 +72,7 @@ export interface LearnLesson {
     displayMode: 'embed' | 'blocks' | 'both'; // embed: chỉ đọc file gốc, blocks: chỉ đọc khối biên soạn, both: hiển thị cả hai với tab chuyển đổi
     allowDownload?: boolean; // Cho phép học sinh tải tệp gốc về máy hay không (mặc định: false)
   };
+  allowDownload?: boolean; // Cho phép học sinh In / Xuất PDF nội dung bài học canvas hay không (mặc định: false)
   // Danh sách đề thi / bài tập củng cố liên kết từ /exam
   attachedExams?: AttachedExamConfig[];
   viewsCount?: number;

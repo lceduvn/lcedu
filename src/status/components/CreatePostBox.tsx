@@ -455,7 +455,7 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
             <button
               type="button"
               disabled={isUploadingImage}
-              onClick={() => imageInputRef.current?.click()}
+              onClick={() => window.dispatchEvent(new CustomEvent('lc-editor-open-image-modal'))}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
               title="Tải ảnh"
             >
@@ -467,7 +467,7 @@ export const CreatePostBox: React.FC<CreatePostBoxProps> = ({
             <button
               type="button"
               disabled={isUploadingFile}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => window.dispatchEvent(new CustomEvent('lc-editor-open-file-modal'))}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
               title="Tải tệp đính kèm (Tối đa 25MB)"
             >

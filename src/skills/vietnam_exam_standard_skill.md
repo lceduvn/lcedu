@@ -1,121 +1,121 @@
-# SKILL: Quy Chuẩn Biên Soạn & Thẩm Định Đề Thi Quốc Gia Việt Nam (GDPT 2018)
+# SKILL: Vietnam National Exam Authoring & Auditing Standard (GDPT 2018)
 
-## 1. TỔNG QUAN & CĂN CỨ PHÁP LÝ
-Tài liệu này xác lập quy chuẩn toàn diện cho việc biên soạn, phân hóa nhận thức và thẩm định chất lượng đề thi, kiểm tra đánh giá theo Chương trình Giáo dục Phổ thông 2018 (áp dụng thống nhất từ các kỳ thi học kỳ, thi thử đến Kỳ thi Tốt nghiệp THPT từ năm 2025).
-
----
-
-## 2. CẤU TRÚC ĐỊNH DẠNG ĐỀ THI GDPT 2018
-
-Đề thi chuẩn hóa bao gồm tối đa 3 phần độc lập:
-
-### Phần I: Câu hỏi Trắc nghiệm Nhiều Lựa Chọn (Single Choice)
-- **Hình thức**: Mỗi câu có 4 phương án A, B, C, D; thí sinh chọn 01 phương án đúng duy nhất.
-- **Điểm số**: Chuẩn hóa 0.25 điểm / câu.
-- **Yêu cầu biên soạn**:
-  - 3 phương án nhiễu phải có tính hợp lý, bắt nguồn từ các sai lầm phổ biến của học sinh khi giải bài.
-  - Độ dài các phương án A, B, C, D phải tương đương nhau, không để phương án đúng dài đột biến hoặc nổi bật hơn hẳn.
-  - Cấm dùng các cụm từ: "Tất cả các đáp án trên", "Cả A và B đều đúng", "Không có đáp án nào".
-
-### Phần II: Câu hỏi Trắc nghiệm Đúng / Sai Đa Ý (True / False Multi-part)
-- **Hình thức**: Mỗi câu có 01 ngữ liệu / bối cảnh và 04 lệnh hỏi tương ứng với các ý a), b), c), d). Thí sinh chọn "Đúng" hoặc "Sai" cho từng ý.
-- **Quy tắc tính điểm lũy tiến (Bắt buộc theo Bộ GD&ĐT)**:
-  - Thí sinh trả lời đúng **01 ý**: Được **0.1 điểm**.
-  - Thí sinh trả lời đúng **02 ý**: Được **0.25 điểm**.
-  - Thí sinh trả lời đúng **03 ý**: Được **0.5 điểm**.
-  - Thí sinh trả lời đúng **cả 04 ý**: Được **1.0 điểm**.
-- **Yêu cầu biên soạn**:
-  - Các ý a, b, c, d phải có tính độc lập hoặc nối tiếp tư duy từ nhận biết đến suy luận logic, không để ý này tiết lộ đáp án của ý kia.
-  - Lời giải thích bắt buộc phải giải thích chi tiết tính đúng/sai của từng ý một.
-
-### Phần III: Câu hỏi Trắc nghiệm Trả Lời Ngắn (Short Answer)
-- **Hình thức**: Thí sinh không có phương án gợi ý mà phải tự tính toán và điền đáp án số vào ô trả lời.
-- **Quy tắc đáp án**:
-  - Tối đa **04 ký tự** (bao gồm dấu trừ `-` và dấu chấm thập phân `.`).
-  - Ví dụ hợp lệ: `12`, `-3.5`, `0.75`, `100`.
-  - Không sử dụng phân số viết dưới dạng $a/b$ trừ khi đề bài yêu cầu cụ thể phần nguyên hoặc tử số.
-- **Điểm số**: Chuẩn 0.25 điểm hoặc 0.5 điểm / câu tùy môn học.
+## 1. OVERVIEW & LEGAL BASIS
+This document establishes comprehensive standards for authoring, cognitive-level differentiation, and quality auditing of exams and assessments under the 2018 General Education Curriculum (GDPT 2018), applied consistently from semester exams and mock tests to the National High School Graduation Exam from 2025 onward.
 
 ---
 
-## 3. MA TRẬN 4 MỨC ĐỘ NHẬN THỨC
-1. **Nhận biết (NB - 40%)**:
-   - Tái hiện kiến thức, định nghĩa, định lý, công thức cơ bản.
-   - Không yêu cầu biến đổi toán học hoặc suy luận phức tạp.
-2. **Thông hiểu (TH - 30%)**:
-   - Giải thích, phân biệt, so sánh, áp dụng trực tiếp 1 công thức đơn lẻ để giải quyết bài toán quen thuộc.
-3. **Vận dụng (VD - 20%)**:
-   - Vận dụng kiến thức liên bài, kết hợp từ 2 bước tính toán/suy luận trở lên trong hoàn cảnh thực tế hoặc mô hình toán/lý/hóa/sinh mới.
-4. **Vận dụng cao (VDC - 10%)**:
-   - Đòi hỏi tư duy sáng tạo, thuật toán nâng cao, biện luận chuyên sâu, bài toán liên môn hoặc mô hình hóa thực tế mang tính thách thức cao.
+## 2. GDPT 2018 EXAM FORMAT STRUCTURE
+
+A standardized exam consists of up to 3 independent sections:
+
+### Part I: Single-Choice Multiple Choice (Single Choice)
+- **Format**: Each question has 4 options A, B, C, D; the candidate selects 1 single correct option.
+- **Scoring**: Standardized at 0.25 points per question.
+- **Authoring Requirements**:
+  - The 3 distractors must be plausible, rooted in common student misconceptions when solving the problem.
+  - The lengths of options A, B, C, D must be comparable; avoid making the correct option noticeably longer or more prominent.
+  - Forbidden phrases (Vietnamese end-user exam text): `"Tất cả các đáp án trên"`, `"Cả A và B đều đúng"`, `"Không có đáp án nào"`.
+
+### Part II: Multi-Part True / False (True / False Multi-part)
+- **Format**: Each question has 1 stimulus/context and 4 prompts corresponding to items a), b), c), d). The candidate selects `"Đúng"` or `"Sai"` for each item.
+- **Progressive Scoring Rule (Mandatory per MOET)**:
+  - **1 correct item**: **0.1 points**.
+  - **2 correct items**: **0.25 points**.
+  - **3 correct items**: **0.5 points**.
+  - **All 4 correct items**: **1.0 point**.
+- **Authoring Requirements**:
+  - Items a, b, c, d must be independent or follow a progressive cognitive sequence from recall to logical deduction, without one item revealing the answer to another.
+  - The explanation must detail the truth/falsity of each item individually.
+
+### Part III: Short-Answer Questions (Short Answer)
+- **Format**: Candidates have no suggested options and must calculate and enter a numeric answer into the answer box.
+- **Answer Rules**:
+  - Maximum **4 characters** (including minus sign `-` and decimal point `.`).
+  - Valid examples: `12`, `-3.5`, `0.75`, `100`.
+  - Do not use fractions written as $a/b$ unless the prompt specifically asks for an integer part or numerator.
+- **Scoring**: Standardized at 0.25 or 0.5 points per question depending on the subject.
 
 ---
 
-## 4. QUY CHUẨN KỸ THUẬT & TRÌNH BÀY
-
-### 4.1. Công thức Toán, Khoa học (LaTeX / KaTeX)
-- Mọi biến số, số mũ, công thức phải kẹp trong cặp dấu `$`: `$x$`, `$f(x) = ax^2 + bx + c$`, `$\frac{a}{b}$`, `$\sqrt{x}$`.
-- Công thức khối căn giữa dùng `$$...$$`.
-- Ký hiệu góc: `$\widehat{ABC}$`, vectơ: `$\vec{v}$` hoặc `$\overrightarrow{AB}$`.
-- Ký hiệu tập hợp: `$\mathbb{R}$`, `$\mathbb{N}^*$`.
-- Tuyệt đối không dùng ảnh chụp mờ thay thế cho công thức toán có thể gõ bằng LaTeX.
-
-### 4.2. Tiếng Việt & Chính tả Sư phạm
-- Tuân thủ quy chuẩn chính tả tiếng Việt: dấu thanh đặt trên nguyên âm chính (`hoà` hoặc `hòa` thống nhất toàn bài, ưu tiên `hòa`).
-- Dấu câu chuẩn: dấu chấm kết thúc câu, khoảng trắng sau dấu phẩy/chấm.
-- Không viết tắt tùy tiện trong đề bài (ví dụ không viết `pt`, `hpt`, `đk`, `bpt` trong văn bản đề chính thức).
+## 3. 4-LEVEL COGNITIVE MATRIX
+1. **Recall / Recognition (NB - 40%)**:
+   - Reproduce basic knowledge, definitions, theorems, and formulas.
+   - Does not require complex mathematical transformations or reasoning.
+2. **Comprehension (TH - 30%)**:
+   - Explain, distinguish, compare, or directly apply a single formula to solve a familiar problem.
+3. **Application (VD - 20%)**:
+   - Apply cross-topic knowledge, combining 2 or more calculation/reasoning steps in a real-world context or a new math/physics/chemistry/biology model.
+4. **High-Level Application (VDC - 10%)**:
+   - Requires creative thinking, advanced algorithms, in-depth parameter discussion, interdisciplinary problems, or challenging real-world modeling.
 
 ---
 
-## 5. BỘ TIÊU CHÍ THẨM ĐỊNH & THANG ĐIỂM ĐÁNH GIÁ (100 ĐIỂM)
+## 4. TECHNICAL & PRESENTATION STANDARDS
 
-Hội đồng thẩm định AI và Admin thực hiện đánh giá độc lập từng câu hỏi theo thang điểm 100 với nguyên tắc: **KIẾN THỨC VÀ ĐÁP ÁN LÀ LINH HỒN CỦA ĐỀ THI - TRỪ PHẠT NẶNG LỖI SAI KIẾN THỨC**.
+### 4.1. Math & Science Formulas (LaTeX / KaTeX)
+- Wrap all variables, exponents, and formulas in `$` delimiters: `$x$`, `$f(x) = ax^2 + bx + c$`, `$\frac{a}{b}$`, `$\sqrt{x}$`.
+- Use `$$...$$` for centered block formulas.
+- Angle notation: `$\widehat{ABC}$`; vector notation: `$\vec{v}$` or `$\overrightarrow{AB}$`.
+- Set notation: `$\mathbb{R}$`, `$\mathbb{N}^*$`.
+- Never use blurry screenshots as a substitute for math formulas that can be typeset in LaTeX.
 
-### 5.1. Cơ cấu Phân bổ Điểm số (Thang 100 điểm)
-- **70 ĐIỂM: CHẤT LƯỢNG NỘI DUNG, TÍNH ĐÚNG ĐẮN KHOA HỌC & ĐÁP ÁN (NGUYÊN TẮC CỐT LÕI)**:
-  - Tính chính xác khoa học, không có bất kỳ sai sót nào về bản chất lý thuyết, định luật, công thức, số liệu.
-  - Tính duy nhất và chính xác tuyệt đối của đáp án (Phần I đúng duy nhất 1 đáp án; Phần II đúng/sai rõ ràng cho 4 lệnh hỏi; Phần III đúng số học).
-  - Đề bài mạch lạc, đủ dữ kiện để giải, không đánh đố vô lý, không mâu thuẫn nội tại.
-  - Lời giải thích khoa học, logic từng bước.
-- **30 ĐIỂM: HÌNH THỨC TRÌNH BÀY, CHÍNH TẢ, CÔNG THỨC KÝ TỰ & CÁC LỖI NHẸ KHÁC**:
-  - **15 điểm**: Trình bày công thức Toán, Lý, Hóa (KaTeX / LaTeX), không vỡ ký tự, kẹp đúng cặp dấu `$`, hiển thị chuẩn đẹp.
-  - **10 điểm**: Ngôn ngữ, chính tả tiếng Việt sư phạm, câu văn đầy đủ chủ vị, không viết tắt cẩu thả.
-  - **5 điểm**: Bố cục, phân loại ma trận nhận thức và các lỗi hiển thị nhẹ khác.
+### 4.2. Vietnamese Language & Pedagogical Orthography (End-User Exam Content)
+- Follow Vietnamese orthography rules: place tone marks on the main vowel (`hoà` or `hòa` consistently throughout the exam, preferring `hòa`).
+- Standard punctuation: period at the end of sentences, space after commas/periods.
+- Do not use arbitrary abbreviations in official exam text (e.g., avoid `pt`, `hpt`, `đk`, `bpt`).
 
 ---
 
-### 5.2. QUY TẮC TRỪNG PHẠT NẶNG LỖI SAI KIẾN THỨC (DISQUALIFICATION & PENALTY RULES)
+## 5. AUDITING CRITERIA & SCORING RUBRIC (100 POINTS)
+
+The AI Auditing Board and Admins independently evaluate each question on a 100-point scale under the core principle: **KNOWLEDGE AND ANSWERS ARE THE SOUL OF THE EXAM — SEVERELY PENALIZE KNOWLEDGE ERRORS**.
+
+### 5.1. Score Breakdown (100-Point Scale)
+- **70 POINTS: CONTENT QUALITY, SCIENTIFIC ACCURACY & ANSWER KEY (CORE PRINCIPLE)**:
+  - Scientific accuracy with zero errors in theoretical principles, laws, formulas, or data.
+  - Uniqueness and absolute accuracy of the answer key (Part I has exactly 1 correct option; Part II has clear True/False for all 4 items; Part III has exact numeric accuracy).
+  - Coherent problem statement with sufficient givens, no unreasonable trickery, and no internal contradictions.
+  - Scientific, step-by-step pedagogical explanation.
+- **30 POINTS: FORMATTING, SPELLING, FORMULA RENDERING & MINOR ERRORS**:
+  - **15 points**: Math, Physics, Chemistry formula rendering (KaTeX / LaTeX) with no broken symbols, proper `$` delimiters, and clean display.
+  - **10 points**: Pedagogical Vietnamese language and spelling, complete sentence structure, no careless abbreviations.
+  - **5 points**: Layout, cognitive matrix classification, and other minor display issues.
+
+---
+
+### 5.2. SEVERE PENALTY RULES FOR KNOWLEDGE ERRORS (DISQUALIFICATION & PENALTY RULES)
 
 > [!CAUTION]
-> **NGUYÊN TẮC TRẢM ĐIỂM (KIẾN THỨC LÀ BẮT BUỘC)**:
-> Một đề thi dù hình thức trình bày đẹp đến đâu nhưng nếu sai kiến thức khoa học hoặc sai đáp án thì hoàn toàn vô giá trị trong giáo dục. Khi phát hiện lỗi kiến thức hoặc sai lệch đáp án, AI Thẩm định và Hội đồng **BẮT BUỘC PHẢI TRỪ PHẠT NẶNG**, lập tức đánh tụt điểm xuống dưới ngưỡng 80 điểm (thậm chí từ chối thẩm định ngay lập tức) để đề thi **KHÔNG THỂ VƯỢT QUA THẨM ĐỊNH** cho đến khi giáo viên sửa chữa triệt để.
+> **ZERO-TOLERANCE KNOWLEDGE PRINCIPLE**:
+> Regardless of how well-formatted an exam is, if it contains scientific knowledge errors or an incorrect answer key, it has zero educational value. When a knowledge error or answer key discrepancy is detected, the Auditing AI and Board **MUST APPLY SEVERE PENALTIES**, immediately dropping the score below 80 points (or rejecting immediately) so the exam **CANNOT PASS AUDITING** until the teacher thoroughly fixes it.
 
-#### Bảng Quy Tắc Trừng Phạt Trọng Yếu:
-| Nhóm lỗi | Mức độ vi phạm | Hình phạt trừ điểm | Hậu quả thẩm định |
+#### Major Penalty Table:
+| Error Category | Violation Severity | Point Deduction | Audit Outcome |
 | :--- | :--- | :---: | :--- |
-| **Sai bản chất kiến thức khoa học** | Định nghĩa sai, công thức sai, bản chất vật lý/hóa học/toán học sai lệch, bài toán dẫn đến vô nghiệm mà đề coi là có nghiệm | **-40đ đến -60đ / lỗi** | **LẬP TỨC KHÔNG ĐẠT** (Điểm rơi xuống dưới 60đ) |
-| **Sai lệch đáp án trắc nghiệm** | • Khóa đáp án sai (chọn nhầm phương án)<br>• Phần I có 2 đáp án cùng đúng hoặc không có phương án nào đúng<br>• Phần II xác định sai tính Đúng/Sai của các mệnh đề a, b, c, d<br>• Phần III tính sai kết quả số | **-35đ đến -50đ / lỗi** | **LẬP TỨC KHÔNG ĐẠT** (Không thể vượt qua mốc 80đ) |
-| **Đề bài mâu thuẫn hoặc thiếu dữ kiện** | Dữ liệu xung đột nhau, thiếu giả thiết then chốt không thể giải được | **-30đ đến -45đ / lỗi** | **KHÔNG ĐẠT THẨM ĐỊNH** |
-| **Không khớp đề PDF & Phiếu đáp án** | Phiếu trả lời lệch câu, sai đáp án so với nội dung trong file PDF gốc | **-40đ đến -60đ / lỗi** | **KHÔNG ĐẠT THẨM ĐỊNH** |
-| **Không có lời giải hoặc giải bừa** | Thiếu lời giải sư phạm, viết cho có lệ, giải sai các bước trung gian | **-20đ đến -30đ / lỗi** | Kéo tụt điểm toàn bài |
-| **Lỗi trình bày, chính tả, KaTeX nhẹ** | Thiếu dấu `$`, sai chính tả 1-2 từ, lỗi hiển thị nhỏ | **-2đ đến -5đ / lỗi** | Nằm trong khung tối đa 30 điểm hình thức, không tự động đánh rớt đề nếu kiến thức chuẩn |
+| **Incorrect scientific knowledge** | Wrong definition, wrong formula, flawed physics/chemistry/math principle, or problem with no solution treated as having one | **-40 to -60 pts / error** | **IMMEDIATE FAIL** (Score drops below 60) |
+| **Incorrect answer key** | • Wrong answer key selected<br>• Part I has 2 correct options or 0 correct options<br>• Part II misidentifies True/False for items a, b, c, d<br>• Part III has wrong numeric calculation | **-35 to -50 pts / error** | **IMMEDIATE FAIL** (Cannot reach 80 pts) |
+| **Contradictory or underspecified prompt** | Conflicting givens or missing key assumptions making the problem unsolvable | **-30 to -45 pts / error** | **AUDIT FAILED** |
+| **PDF & Answer Sheet mismatch** | Answer sheet question numbering or answers do not match the source PDF | **-40 to -60 pts / error** | **AUDIT FAILED** |
+| **Missing or careless explanation** | Missing pedagogical explanation, superficial text, or wrong intermediate steps | **-20 to -30 pts / error** | Significantly lowers overall score |
+| **Minor formatting, spelling, or KaTeX issues** | Missing `$` delimiter, 1-2 typos, minor display glitches | **-2 to -5 pts / error** | Deducted within the 30-pt formatting cap; does not auto-fail if knowledge is sound |
 
 ---
 
-### 5.3. Xếp loại & Điều Kiện Phê Duyệt Xuất Bản:
-- **Từ 80 đến 100 điểm: ĐẠT CHUẨN XUẤT BẢN (PASSED)**.
-  - **Điều kiện tiên quyết**: **100% CÁC CÂU HỎI HOÀN TOÀN KHÔNG CÓ BẤT KỲ LỖI SAI KIẾN THỨC NÀO**.
-  - Nếu đề có bất kỳ lỗi sai kiến thức hoặc sai đáp án nào, điểm tối đa cho phép chỉ được nằm dưới 75 điểm (tuyệt đối không được chạm mốc 80 điểm).
-  - Khi đạt $\ge 80$ điểm và có chữ ký số băm hợp lệ, đề đủ điều kiện xuất bản và đưa lên Cổng Khảo thí công khai (`/exam`).
-- **Dưới 80 điểm: CHƯA ĐẠT CHUẨN (REJECTED / ACTION REQUIRED)**.
-  - Hệ thống tự động khóa tính năng đăng tải/xuất bản.
-  - Giáo viên bắt buộc phải kiểm tra mục Báo cáo Thẩm định, xem từng lỗi sai kiến thức được AI chỉ rõ, bấm sửa hoặc dùng tính năng **"Thẩm định lại các câu đã sửa"** cho đến khi khắc phục toàn bộ lỗi kiến thức và điểm đạt từ 80 trở lên.
+### 5.3. Classification & Publishing Approval Conditions:
+- **80 to 100 points: PASSED (APPROVED FOR PUBLISHING)**.
+  - **Prerequisite**: **100% OF QUESTIONS MUST HAVE ZERO KNOWLEDGE ERRORS**.
+  - If an exam contains any knowledge error or wrong answer key, its maximum allowed score must remain below 75 points (never reaching 80 points).
+  - Once it scores $\ge 80$ points and has a valid digital hash signature, the exam is eligible for publishing to the public Exam Portal (`/exam`).
+- **Below 80 points: REJECTED / ACTION REQUIRED**.
+  - The system automatically locks publishing/uploading.
+  - The teacher must review the Audit Report, inspect each knowledge error flagged by the AI, edit the questions, or use **"Thẩm định lại các câu đã sửa"** until all knowledge errors are resolved and the score reaches 80 or above.
 
 ---
 
-## 6. QUY TRÌNH THẨM ĐỊNH VỚI ĐỀ TỆP PDF
-Khi đề thi được đính kèm dưới dạng file PDF kèm Phiếu trả lời:
-1. **Kiểm tra số lượng câu**: Số câu trên phiếu trả lời phải khớp chính xác với số lượng câu trong file PDF.
-2. **Kiểm tra sự trùng khớp nội dung**: Từng câu hỏi trên phiếu trả lời phải tương ứng đúng với câu trong PDF.
-3. **Thẩm định đáp án đúng**: AI đọc nội dung đề bài trong file PDF, giải lại độc lập để xác minh đáp án giáo viên đã chọn trên phiếu có thực sự chính xác không.
-4. **Kiểm tra lời giải thích**: Đảm bảo mỗi câu đều có lời giải sư phạm đầy đủ.
+## 6. AUDITING WORKFLOW FOR PDF EXAMS
+When an exam is attached as a PDF file with an Answer Sheet:
+1. **Question Count Check**: The number of questions on the answer sheet must exactly match the number of questions in the PDF.
+2. **Content Alignment Check**: Each question on the answer sheet must correspond to the exact question in the PDF.
+3. **Answer Key Verification**: The AI reads the problem in the PDF and independently solves it to verify that the teacher's selected answer on the sheet is accurate.
+4. **Explanation Check**: Ensure every question has a complete pedagogical explanation.

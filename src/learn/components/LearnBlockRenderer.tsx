@@ -9,44 +9,60 @@ interface BlockRendererProps {
   isEditable?: boolean;
 }
 
+/** Loại bỏ thẻ HTML thô (vd <p>...</p> từ LCRichEditor) để không bị in nguyên văn ra đề mục/đoạn văn */
+function cleanHtmlText(raw: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>\s*<p[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .trim();
+}
+
 export const LearnBlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
   switch (block.type) {
     case 'heading': {
       const level = block.level || 2;
       const alignClass = block.align ? `text-${block.align}` : 'text-left';
+      const cleanContent = cleanHtmlText(block.content);
       if (level === 1) {
         return (
           <h1 className={`text-2xl sm:text-3xl font-extrabold text-slate-900 mt-6 mb-3 tracking-tight ${alignClass}`}>
-            <LatexRenderer text={block.content} />
+            <LatexRenderer text={cleanContent} />
           </h1>
         );
       }
       if (level === 2) {
         return (
           <h2 className={`text-xl sm:text-2xl font-bold text-slate-800 mt-5 mb-2.5 border-b border-slate-200/80 pb-1.5 ${alignClass}`}>
-            <LatexRenderer text={block.content} />
+            <LatexRenderer text={cleanContent} />
           </h2>
         );
       }
       if (level === 3) {
         return (
           <h3 className={`text-lg sm:text-xl font-semibold text-slate-800 mt-4 mb-2 ${alignClass}`}>
-            <LatexRenderer text={block.content} />
+            <LatexRenderer text={cleanContent} />
           </h3>
         );
       }
       return (
         <h4 className={`text-base font-semibold text-slate-700 mt-3 mb-1.5 ${alignClass}`}>
-          <LatexRenderer text={block.content} />
+          <LatexRenderer text={cleanContent} />
         </h4>
       );
     }
 
     case 'paragraph': {
       const alignClass = block.align ? `text-${block.align}` : 'text-left';
+      const cleanContent = cleanHtmlText(block.content);
       return (
-        <div className={`my-2.5 text-[15px] sm:text-base leading-relaxed text-slate-700 font-normal ${alignClass}`}>
-          <LatexRenderer text={block.content} />
+        <div className={`my-2.5 text-[15px] sm:text-base leading-relaxed text-slate-700 font-normal whitespace-pre-line ${alignClass}`}>
+          <LatexRenderer text={cleanContent} />
         </div>
       );
     }

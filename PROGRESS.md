@@ -15,11 +15,214 @@
      - **HiDPI / Retina Canvas & Thanh năng lượng 60fps**: Vòng tròn pha và Đồ thị dùng `devicePixelRatio`; gỡ bỏ `transition-all duration-75` trên thanh `Wt`/`Wd` để di chuyển tức thời theo thực tế.
      - **Mốc vị trí tự do & giữ trạng thái dừng**: Thanh kéo vị trí tự do `[-A, +A]` kèm ô nhập số `cm`, giữ nguyên trạng thái dừng khi chỉnh thông số lúc đang tạm dừng.
      - **Kiểm soát chất lượng**: `npm run check` (430/430 PASS), `npm test` (4 files / 7 tests PASS), `npm run build:home` & `npm run build:admin-edu` PASS.
-  2. **Phiên bản hệ thống**: `ver:1.11.27.2241`.
+  2. **Phiên bản hệ thống**: `ver:1.11.28.1930`.
 
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
+- **Nhiệm vụ đã thực hiện**:
+  1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
+  2. Chuẩn hóa `TÀI LIỆU THAM KHẢO` trên trang riêng: sắp xếp A–Z theo họ tác giả/tổ chức, không đánh số, thụt lề treo (`hanging indent`).
+  3. Xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:41] - Tinh Chỉnh Làm Mờ Mịn & Gọn Cho Ảnh Lớp Học Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế bộ lọc làm mờ vuông góc bằng `gblur` (Gaussian blur mịn) với vùng chọn ôm sát khuôn mặt/đầu hơn trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg` và xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:32] - Mở Rộng Nội Dung & Nâng Tầm Văn Phong `Báo cáo KHKT LC Edu.docx` (~14–15 Trang)
+- **Nhiệm vụ đã thực hiện**: Mở rộng phân tích sư phạm, lý luận, quy trình 4 bước và diễn giải số liệu `11A4` (`N = 35`) trong `tools/doc_generators/build_khkt_report.py` với văn phong học thuật truyền cảm về `LC Edu`, đồng thời giữ nguyên cấu trúc, ẩn danh và giới hạn ≤ 15 trang phần nội dung chính.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:25] - Khôi Phục Đầy Đủ Cấu Trúc `MẪU.docx` & Chuẩn Hóa Thực Nghiệm 1 Nhóm (`11A4`, `N = 35`) Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Loại bỏ hoàn toàn nhóm đối chứng (`11A5`, `42` HS, `84` HS), chuẩn hóa toàn bộ báo cáo theo thiết kế thực nghiệm một nhóm Pre-test / Post-test trên lớp `11A4` (`N = 35` HS) với số liệu thực tế từ `ĐIỂM TRC SAU THỰC NGHIỆM.xlsx`.
+  2. Khôi phục đầy đủ cấu trúc 6 phần từ `documents/MẪU.docx` (`I. Lí do chọn đề tài`, `II. Khái quát...` 1–3, `III. Phương pháp...` 1–3, `IV. Tiến hành...` 1–4, `V. Phân tích kết quả` 1–5, `VI. Kết luận` 1–3) và `TÀI LIỆU THAM KHẢO` trên trang riêng không đánh số.
+  3. Bổ sung thống kê câu hỏi cuối Google Form (`N = 65`) về nhu cầu giải pháp/công cụ hỗ trợ học tập.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:14] - Thay Thế Biểu Đồ Sắc Nét Cho `Hình 3.1` – `Hình 3.3` Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế 3 ảnh chụp toàn trình duyệt bằng ảnh chụp gọn từng thẻ biểu đồ sắc nét (`Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`) từ Google Form và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:05] - Tích Hợp Số Liệu Google Form & Ảnh Teacher/Admin Hub Vào `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thu thập số liệu và biểu đồ thực tế từ Google Form khảo sát (`N = 66` lượt phản hồi) qua trình duyệt: tích hợp phân tích tỷ lệ học sinh bị "ngợp" công thức (57,6%), bối rối với bài toán biến đổi nhiều đại lượng (33,8%), mơ hồ (12,3%) và lỗi dấu (+)/(-) (41,5%) kèm 3 biểu đồ (`Hình 3.1` – `Hình 3.3`) vào mục `III.1`.
+  2. Chụp và nhúng ảnh `Teacher Hub` (`Hình 4.1`) và `Admin Hub` (`Hình 4.2`) từ `https://lceduvn.web.app` vào mục `IV.2.5`.
+  3. Xóa toàn bộ `[PENDING BROWSER CAPTURE: ...]` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`, `Teacher_Hub.png`, `Admin_Hub.png` (mới)
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%, không còn placeholder.
+
+### 📌 [2026-11-28 21:37] - Làm Sạch Chú Thích Ảnh Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Loại bỏ toàn bộ các ghi chú trong ngoặc đơn về việc làm mờ/che thông tin khỏi chú thích `Hình 5.1`, `Hình 5.2`, `Hình 5.3`, `Hình 5.5`, `Hình 5.6` trong `tools/doc_generators/build_khkt_report.py` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` (giữ nguyên toàn bộ nội dung, số liệu, hình ảnh và định dạng).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-28 21:32] - Tạo Báo Cáo KHKT Hoàn Chỉnh `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Phân tích dữ liệu điểm thực nghiệm ẩn danh hoàn toàn từ `documents/ĐIỂM TRC SAU THỰC NGHIỆM.xlsx` ($N = 35$ HS lớp 11A4: Pre-test $\bar{X} = 6{,}83$, $S = 1{,}52$; Post-test $\bar{X} = 7{,}33$, $S = 1{,}77$, Giỏi tăng từ 31,4% lên 51,4%, $t_{\text{paired}} = 2{,}32$, $p < 0{,}05$).
+  2. Biên soạn và xuất bản `documents/Báo cáo KHKT LC Edu.docx` qua script `tools/doc_generators/build_khkt_report.py` theo đúng quy chuẩn A4, lề Trái 3cm / Phải-Trên-Dưới 2cm, giãn dòng đơn (1.0), font Times New Roman 14pt, chuẩn hóa tên `LC Edu` và nhúng 6 ảnh thực nghiệm đã che mờ (`documents/images_redacted/Hinh_5_1_redacted.jpg` – `Hinh_5_6_redacted.jpg`).
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/Báo cáo KHKT LC Edu.docx` (mới)
+  - `tools/doc_generators/build_khkt_report.py` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất xuất file `.docx` (ước tính ~8–10 trang A4, đảm bảo ≤ 15 trang).
+- **Chỉ dẫn cho Agent tiếp theo**: Mở `documents/Báo cáo KHKT LC Edu.docx` bằng Microsoft Word để kiểm tra số trang chính xác và ghép thêm phần `PHỤ LỤC` khi hoàn thiện bản nộp.
+
+### 📌 [2026-11-28 21:12] - Rà Soát, Chuẩn Hóa Nội Dung & Che Mờ Ảnh Báo Cáo KHKT (`documents/MẪU.docx`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Trích xuất toàn bộ nội dung văn bản và 11 tệp ảnh từ `documents/MẪU.docx`.
+  2. Rà soát và biên tập lại toàn bộ bản thảo báo cáo KHKT (trừ phần `PHỤ LỤC`) theo chuẩn Bộ GD&ĐT và phương pháp luận nghiên cứu giáo dục: sửa lỗi chính tả tiêu đề (`DAO ĐỘNG CƯO HỌC` → `DAO ĐỘNG CƠ HỌC`), chuẩn hóa thuật ngữ (`LCEdu`, `phiếu khảo sát`), điều chỉnh văn phong khách quan, đối chiếu lại sĩ số/tên lớp (`11A4` vs `11A5`, `35` vs `42` HS), làm rõ đóng góp kỹ thuật của học sinh trên `LCEdu` và các yếu tố gây nhiễu sư phạm, chuẩn hóa tài liệu tham khảo và gắn thẻ `[NEED AUTHOR CONFIRMATION: ...]` / `[NEED SOURCE: ...]`.
+  3. Che mờ (redact) toàn bộ khuôn mặt/đầu giáo viên & học sinh, tên/biệt danh học sinh trên giao diện Quiz/Ma trận lớp và thanh trình duyệt phụ trong các ảnh `Hình 5.1` – `Hình 5.6`, lưu tại `documents/images_redacted/Hinh_5_1_redacted.jpg` đến `Hinh_5_6_redacted.jpg`.
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg` ... `Hinh_5_6_redacted.jpg` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất bản thảo nội dung và bộ ảnh đã che mờ.
+- **Chỉ dẫn cho Agent tiếp theo**: Chờ tác giả xác nhận các mục `[NEED AUTHOR CONFIRMATION: ...]` và `[NEED SOURCE: ...]` trước khi xuất bản `.docx` hoàn chỉnh (bao gồm phần `PHỤ LỤC`).
+
+### 📌 [2026-11-28 19:30] - Sửa Lỗi `snapshotTimerRef is not defined` Trong Giám Sát Kiểm Tra (`ver:1.11.28.1930`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Khai báo bổ sung `const snapshotTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);` trong [SilentProctoring.tsx](file:///d:/Project/WebSite/LCEdu/src/admin/edu/components/SilentProctoring.tsx) để khắc phục lỗi crash `snapshotTimerRef is not defined` khi bật chế độ giám sát chụp ảnh ngẫu nhiên trong `/exam`.
+  2. Cập nhật phiên bản `ver:1.11.28.1930` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/components/SilentProctoring.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đã sửa, chạy `npm run check` và `npm run build:admin-edu`.
+- **Chỉ dẫn cho Agent tiếp theo**: Kiểm tra lại trên trình duyệt hoặc deploy lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 18:52] - Hiển Thị Bài Tập Củng Cố Ở Tab Tài Liệu PDF & Sửa Văn Phong Chọn Đề Thi (`ver:1.11.28.1852`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cập nhật `src/learn/LearnLessonDetailApp.tsx`: Đưa khối **Bài Tập Củng Cố Kiến Thức** (`lesson.attachedExams`) ra ngoài nhánh `viewTab === 'file'` để hiển thị đầy đủ trên cả tab Tài liệu PDF lẫn tab Bài giảng Canvas.
+  2. Cập nhật `src/learn/components/CopilotInspectorDrawer.tsx`: Sửa văn phong nút `Tìm & Chọn Đề Thi Từ /exam (Khung To)` thành `Chọn đề thi` và bỏ đường dẫn `/exam` khỏi mô tả.
+  3. Cập nhật phiên bản `ver:1.11.28.1852` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/LearnLessonDetailApp.tsx`
+  - `src/learn/components/CopilotInspectorDrawer.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 434/434.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 18:48] - Chuẩn Hóa Văn Phong Giao Diện Tạo Bài Học Giáo Viên (`ver:1.11.28.1848`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Rà soát và chuẩn hóa văn phong giao diện trong `src/learn/TeacherLearnEditorApp.tsx` theo quy chuẩn ngắn gọn, tự nhiên, loại bỏ các ghi chú trong ngoặc đơn và viết hoa tiêu đề thừa trên nhãn, nút bấm, placeholder và thông báo toast (`Đăng bài`, `Lưu nháp`, `Vẽ đồ thị`, `Tiêu đề bài giảng`, `Môn học`, `Khối lớp`, `Niên khóa`, `Chuyển đổi tài liệu bằng AI`, v.v.).
+  2. Cập nhật phiên bản `ver:1.11.28.1848` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/TeacherLearnEditorApp.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đang kiểm tra `npm run check`.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 12:54] - Cập Nhật Hướng Dẫn Sử Dụng Lên Phiên Bản `ver:1.11.28.1246`
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung các tính năng mới từ `ver:1.11.28.1225` vào [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) (`LCRichEditor` màu Alpha + ImgBB Modal lịch sử ảnh + 5 nhóm ký hiệu Toán, tùy chọn `Cho phép In / PDF` trên bài giảng số, trang Mã nguồn mở `https://lceduvn.web.app/licenses/`).
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) lên `ver:1.11.28.1246` với đầy đủ nội dung mới và 100% URL đầy đủ `https://lceduvn.web.app/<link>`.
+- **Danh sách file đã thay đổi**:
+  - `FEATURE_CATALOG.md`
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:24] - Bổ Sung Quy Tắc Danh Mục Tính Năng & Khởi Tạo `FEATURE_CATALOG.md`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thêm mục **QUY TẮC GHI NHẬN DANH MỤC TÍNH NĂNG & CẬP NHẬT HƯỚNG DẪN SỬ DỤNG** vào `.agents/AGENTS.md` (yêu cầu ghi đủ: Link `https://lceduvn.web.app/<link>`, Tên tính năng, Cách sử dụng, Lưu ý, Mã phiên bản).
+  2. Khởi tạo [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) làm nơi lưu trữ tập trung các tính năng mới và cập nhật để bổ sung vào `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx` khi được yêu cầu.
+- **Danh sách file đã thay đổi**:
+  - `.agents/AGENTS.md`: Thêm quy tắc ghi nhận danh mục tính năng.
+  - `FEATURE_CATALOG.md`: Khởi tạo bảng danh mục tính năng chuẩn 5 cột.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:25] - Nâng Cấp Learn (In/PDF, Sửa Thẻ HTML Đề Mục), LCRichEditor (Màu Alpha, ImgBB Modal, Ký Hiệu Toán) & Trang Mã Nguồn Mở (`ver:1.11.28.1225`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Tạo component khung nổi cỡ lớn dùng chung `src/components/LCFloatingModal.tsx`** và bổ sung quy chuẩn `QUY CHUẨN KHUNG NỔI CỠ LỚN DÙNG CHUNG (LCFLOATINGMODAL)` vào `.agents/AGENTS.md`.
+  2. **Sửa trang `/learn/...` & trang tạo bài học**:
+     - `src/learn/LearnLessonDetailApp.tsx`: Nút `In / Xuất PDF` chỉ hiển thị khi ở chế độ Canvas (`viewTab !== 'file'`) và giáo viên bật cho phép tải về (`lesson.allowDownload || lesson.originalDocument?.allowDownload`).
+     - `src/learn/TeacherLearnEditorApp.tsx` & `src/learn/types.ts`: Bổ sung tùy chọn `Cho phép In / PDF` (`allowDownload`) khi tạo/sửa bài học.
+     - `src/learn/components/LearnBlockRenderer.tsx`: Thêm `cleanHtmlText` loại bỏ các thẻ HTML thô (`<p>`, `</p>`, ...) khỏi đề mục và đoạn văn trước khi render qua `LatexRenderer`.
+  3. **Nâng cấp `src/components/LCRichEditor.tsx`**:
+     - Bộ chọn màu tự do (`<input type="color">`) kèm thanh trượt kênh Alpha (`rgba(...)`).
+     - Nút `Tải ảnh lên ImgBB` mở `LCFloatingModal` hỗ trợ kéo thả ảnh, chọn tệp và hiển thị lưới ảnh đã từng tải lên (lưu `lc_imgbb_history` trong `localStorage`, hiển thị hình thu nhỏ tiết kiệm tài nguyên).
+     - Mở rộng bảng ký tự toán học (`∑`) thành 5 nhóm đầy đủ chuẩn LaTeX/KaTeX (Đại số, Giải tích, Hình học, Tập hợp & Logic, Hy Lạp).
+  4. **Tạo trang Thông Tin Mã Nguồn Mở & Giấy Phép**:
+     - Tạo `src/components/OpenSourceCreditsApp.tsx` và gắn route `/credits`, `/open-source` vào `src/admin/edu/AppShell.tsx`.
+  5. **Cập nhật phiên bản**: `ver:1.11.28.1225` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Trạng thái**: `npm run check` PASS 433/433, đang build `admin-edu`.
+- **Chỉ dẫn cho Agent tiếp theo**: Kiểm tra lại trên trình duyệt các trang `/learn/86lkab`, `/learn/trtk7c`, `/credits` và các nút mới trong `LCRichEditor`.
+
+### 📌 [2026-11-28 11:52] - Sửa Lỗi Nút In / Xuất PDF In Cả Trang Web Trên Trang Đề Thi & Bài Học (`ver:1.11.28.1152`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo tiện ích dùng chung `src/utils/printDocument.ts` (`printElementInIframe`, `printHtmlInIframe`) để sao chép stylesheet của trang vào một `<iframe>` ẩn, cô lập hoàn toàn nội dung tài liệu khỏi khung SPA (`Navbar`, sidebar, các nút điều hướng) trước khi gọi `print()`.
+  2. Cập nhật `src/learn/LearnLessonDetailApp.tsx`: Gắn `ref={printAreaRef}` vào khung tài liệu bài học và cập nhật `handlePrint` để in riêng phần nội dung bài học (hoặc mở tệp gốc nếu đang ở tab tệp đính kèm).
+  3. Cập nhật `src/admin/edu/components/ExamBuilderDashboard.tsx`: Cập nhật `handlePrintExam` để kết xuất HTML đề thi sạch sẽ (tiêu đề, môn, khối, thời gian, danh sách câu hỏi và đáp án A/B/C/D) và in qua `printHtmlInIframe`.
+  4. Cập nhật phiên bản `ver:1.11.28.1152` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/utils/printDocument.ts` (mới)
+  - `src/learn/LearnLessonDetailApp.tsx`
+  - `src/admin/edu/components/ExamBuilderDashboard.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái**: `npm run check` PASS 431/431, `npm run build:admin-edu` PASS.
+- **Chỉ dẫn cho Agent tiếp theo**: Nếu người dùng yêu cầu deploy bản thử nghiệm, chạy `npx firebase deploy --only hosting:lcedu-vn`.
+
+### 📌 [2026-11-28 11:52] - Sửa Lệch Toàn Bộ 23 Ảnh Chú Thích, Chuẩn Hóa Thông Số & Bổ Sung Công Cụ Dùng Chung + Phím Tắt
+- **Nhiệm vụ đã thực hiện**:
+  1. Thay toàn bộ tọa độ cứng trong `build_user_guide.py` bằng hàm tra cứu động `union_boxes` / `find_box` từ `metadata.json` để căn chuẩn xác 100% khung khoanh vùng, mũi tên và số thứ tự trên cả 23 ảnh.
+  2. Sửa thông số tốc độ Phòng Thí nghiệm Vật lý 3D thành **`0.1x – 5.0x`** (theo đúng `FloatingPlaybackDock.tsx`).
+  3. Bổ sung mục **Công cụ dùng chung: Nhập liệu LC (`LCRichEditor`) & Phím tắt hệ thống** (chi tiết toàn bộ nút thanh công cụ, `$LaTeX$`/`$$LaTeX$$`, `@lcid`, `#hashtag`, upload ảnh WebP, file 25MB, và bảng phím tắt `Ctrl+B/I/U/K/Z/Y`, `Ctrl+Shift+X`).
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hoàn chỉnh đã sửa lệch ảnh, chuẩn thông số và đầy đủ chi tiết.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-27 22:53] - Cập Nhật Tài Liệu Hướng Dẫn Sử Dụng Bản Mới Nhất (`ver:1.11.27.2241`) & Chuẩn Hóa Đường Dẫn Đầy Đủ
+- **Nhiệm vụ đã thực hiện**:
+  1. Chụp lại toàn bộ 23 ảnh màn hình thực tế từ phiên bản mới nhất (`ver:1.11.27.2241`) và chú thích lại khung khoanh vùng, mũi tên, số thứ tự từng bước.
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) phản ánh đầy đủ các nâng cấp mới nhất:
+     - Thí nghiệm Vật lý 3D (`https://lceduvn.web.app/physics-lab/`): bố cục 3 cột đều nhau, đơn vị `cm` trên cả 3 mô hình, đồ thị/vòng tròn pha HiDPI, thanh năng lượng 60fps, thanh kéo vị trí tự do `[-A, +A]`, giữ trạng thái dừng khi chỉnh thông số.
+     - Lớp học (`https://lceduvn.web.app/class` & `https://lceduvn.web.app/teacher/class`): Khung chọn tìm kiếm nổi (Searchable Picker Modal) và lưới nút bấm chọn Khối lớp.
+  3. Chuẩn hóa 100% đường dẫn trong tài liệu sang dạng đầy đủ `https://lceduvn.web.app/<link>` (không còn link rút gọn `/<link>`).
+  4. Bổ sung quy tắc **QUY CHUẨN ĐƯỜNG DẪN THẬT ĐẦY ĐỦ (FULL URL RULE)** vào `.agents/AGENTS.md` áp dụng cho toàn hệ thống.
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Bản hướng dẫn cập nhật mới nhất `ver:1.11.27.2241` với 100% URL đầy đủ.
+  - `.agents/AGENTS.md`: Thêm quy chuẩn đường dẫn thật đầy đủ.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra tự động không còn link rút gọn trong file DOCX.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục tuân thủ quy chuẩn đường dẫn đầy đủ `https://lceduvn.web.app/<link>` trên mọi tài liệu và nội dung người dùng.
 
 ### 📌 [2026-11-27 22:41] - Sửa Lỗi Điều Hướng SPA Lớp Học & Nâng Cấp Khung Chọn Tìm Kiếm (ver:1.11.27.2241)
 - **Nhiệm vụ đã thực hiện**:
@@ -424,6 +627,183 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
+- **Nhiệm vụ đã thực hiện**:
+  1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
+  2. Chuẩn hóa `TÀI LIỆU THAM KHẢO` trên trang riêng: sắp xếp A–Z theo họ tác giả/tổ chức, không đánh số, thụt lề treo (`hanging indent`).
+  3. Xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:41] - Tinh Chỉnh Làm Mờ Mịn & Gọn Cho Ảnh Lớp Học Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế bộ lọc làm mờ vuông góc bằng `gblur` (Gaussian blur mịn) với vùng chọn ôm sát khuôn mặt/đầu hơn trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg` và xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:32] - Mở Rộng Nội Dung & Nâng Tầm Văn Phong `Báo cáo KHKT LC Edu.docx` (~14–15 Trang)
+- **Nhiệm vụ đã thực hiện**: Mở rộng phân tích sư phạm, lý luận, quy trình 4 bước và diễn giải số liệu `11A4` (`N = 35`) trong `tools/doc_generators/build_khkt_report.py` với văn phong học thuật truyền cảm về `LC Edu`, đồng thời giữ nguyên cấu trúc, ẩn danh và giới hạn ≤ 15 trang phần nội dung chính.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:25] - Khôi Phục Đầy Đủ Cấu Trúc `MẪU.docx` & Chuẩn Hóa Thực Nghiệm 1 Nhóm (`11A4`, `N = 35`) Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Loại bỏ hoàn toàn nhóm đối chứng (`11A5`, `42` HS, `84` HS), chuẩn hóa toàn bộ báo cáo theo thiết kế thực nghiệm một nhóm Pre-test / Post-test trên lớp `11A4` (`N = 35` HS) với số liệu thực tế từ `ĐIỂM TRC SAU THỰC NGHIỆM.xlsx`.
+  2. Khôi phục đầy đủ cấu trúc 6 phần từ `documents/MẪU.docx` (`I. Lí do chọn đề tài`, `II. Khái quát...` 1–3, `III. Phương pháp...` 1–3, `IV. Tiến hành...` 1–4, `V. Phân tích kết quả` 1–5, `VI. Kết luận` 1–3) và `TÀI LIỆU THAM KHẢO` trên trang riêng không đánh số.
+  3. Bổ sung thống kê câu hỏi cuối Google Form (`N = 65`) về nhu cầu giải pháp/công cụ hỗ trợ học tập.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:14] - Thay Thế Biểu Đồ Sắc Nét Cho `Hình 3.1` – `Hình 3.3` Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế 3 ảnh chụp toàn trình duyệt bằng ảnh chụp gọn từng thẻ biểu đồ sắc nét (`Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`) từ Google Form và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:05] - Tích Hợp Số Liệu Google Form & Ảnh Teacher/Admin Hub Vào `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thu thập số liệu và biểu đồ thực tế từ Google Form khảo sát (`N = 66` lượt phản hồi) qua trình duyệt: tích hợp phân tích tỷ lệ học sinh bị "ngợp" công thức (57,6%), bối rối với bài toán biến đổi nhiều đại lượng (33,8%), mơ hồ (12,3%) và lỗi dấu (+)/(-) (41,5%) kèm 3 biểu đồ (`Hình 3.1` – `Hình 3.3`) vào mục `III.1`.
+  2. Chụp và nhúng ảnh `Teacher Hub` (`Hình 4.1`) và `Admin Hub` (`Hình 4.2`) từ `https://lceduvn.web.app` vào mục `IV.2.5`.
+  3. Xóa toàn bộ `[PENDING BROWSER CAPTURE: ...]` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`, `Teacher_Hub.png`, `Admin_Hub.png` (mới)
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%, không còn placeholder.
+
+### 📌 [2026-11-28 21:37] - Làm Sạch Chú Thích Ảnh Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Loại bỏ toàn bộ các ghi chú trong ngoặc đơn về việc làm mờ/che thông tin khỏi chú thích `Hình 5.1`, `Hình 5.2`, `Hình 5.3`, `Hình 5.5`, `Hình 5.6` trong `tools/doc_generators/build_khkt_report.py` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` (giữ nguyên toàn bộ nội dung, số liệu, hình ảnh và định dạng).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-28 21:32] - Tạo Báo Cáo KHKT Hoàn Chỉnh `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Phân tích dữ liệu điểm thực nghiệm ẩn danh hoàn toàn từ `documents/ĐIỂM TRC SAU THỰC NGHIỆM.xlsx` ($N = 35$ HS lớp 11A4: Pre-test $\bar{X} = 6{,}83$, $S = 1{,}52$; Post-test $\bar{X} = 7{,}33$, $S = 1{,}77$, Giỏi tăng từ 31,4% lên 51,4%, $t_{\text{paired}} = 2{,}32$, $p < 0{,}05$).
+  2. Biên soạn và xuất bản `documents/Báo cáo KHKT LC Edu.docx` qua script `tools/doc_generators/build_khkt_report.py` theo đúng quy chuẩn A4, lề Trái 3cm / Phải-Trên-Dưới 2cm, giãn dòng đơn (1.0), font Times New Roman 14pt, chuẩn hóa tên `LC Edu` và nhúng 6 ảnh thực nghiệm đã che mờ (`documents/images_redacted/Hinh_5_1_redacted.jpg` – `Hinh_5_6_redacted.jpg`).
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/Báo cáo KHKT LC Edu.docx` (mới)
+  - `tools/doc_generators/build_khkt_report.py` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất xuất file `.docx` (ước tính ~8–10 trang A4, đảm bảo ≤ 15 trang).
+- **Chỉ dẫn cho Agent tiếp theo**: Mở `documents/Báo cáo KHKT LC Edu.docx` bằng Microsoft Word để kiểm tra số trang chính xác và ghép thêm phần `PHỤ LỤC` khi hoàn thiện bản nộp.
+
+### 📌 [2026-11-28 21:12] - Rà Soát, Chuẩn Hóa Nội Dung & Che Mờ Ảnh Báo Cáo KHKT (`documents/MẪU.docx`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Trích xuất toàn bộ nội dung văn bản và 11 tệp ảnh từ `documents/MẪU.docx`.
+  2. Rà soát và biên tập lại toàn bộ bản thảo báo cáo KHKT (trừ phần `PHỤ LỤC`) theo chuẩn Bộ GD&ĐT và phương pháp luận nghiên cứu giáo dục: sửa lỗi chính tả tiêu đề (`DAO ĐỘNG CƯO HỌC` → `DAO ĐỘNG CƠ HỌC`), chuẩn hóa thuật ngữ (`LCEdu`, `phiếu khảo sát`), điều chỉnh văn phong khách quan, đối chiếu lại sĩ số/tên lớp (`11A4` vs `11A5`, `35` vs `42` HS), làm rõ đóng góp kỹ thuật của học sinh trên `LCEdu` và các yếu tố gây nhiễu sư phạm, chuẩn hóa tài liệu tham khảo và gắn thẻ `[NEED AUTHOR CONFIRMATION: ...]` / `[NEED SOURCE: ...]`.
+  3. Che mờ (redact) toàn bộ khuôn mặt/đầu giáo viên & học sinh, tên/biệt danh học sinh trên giao diện Quiz/Ma trận lớp và thanh trình duyệt phụ trong các ảnh `Hình 5.1` – `Hình 5.6`, lưu tại `documents/images_redacted/Hinh_5_1_redacted.jpg` đến `Hinh_5_6_redacted.jpg`.
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg` ... `Hinh_5_6_redacted.jpg` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất bản thảo nội dung và bộ ảnh đã che mờ.
+- **Chỉ dẫn cho Agent tiếp theo**: Chờ tác giả xác nhận các mục `[NEED AUTHOR CONFIRMATION: ...]` và `[NEED SOURCE: ...]` trước khi xuất bản `.docx` hoàn chỉnh (bao gồm phần `PHỤ LỤC`).
+
+### 📌 [2026-11-28 18:52] - Hiển Thị Bài Tập Củng Cố Ở Tab Tài Liệu PDF & Sửa Văn Phong Chọn Đề Thi (`ver:1.11.28.1852`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cập nhật `src/learn/LearnLessonDetailApp.tsx`: Đưa khối **Bài Tập Củng Cố Kiến Thức** (`lesson.attachedExams`) ra ngoài nhánh `viewTab === 'file'` để hiển thị đầy đủ trên cả tab Tài liệu PDF lẫn tab Bài giảng Canvas.
+  2. Cập nhật `src/learn/components/CopilotInspectorDrawer.tsx`: Sửa văn phong nút `Tìm & Chọn Đề Thi Từ /exam (Khung To)` thành `Chọn đề thi` và bỏ đường dẫn `/exam` khỏi mô tả.
+  3. Cập nhật phiên bản `ver:1.11.28.1852` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/LearnLessonDetailApp.tsx`
+  - `src/learn/components/CopilotInspectorDrawer.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 434/434.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 18:48] - Chuẩn Hóa Văn Phong Giao Diện Tạo Bài Học Giáo Viên (`ver:1.11.28.1848`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Rà soát và chuẩn hóa văn phong giao diện trong `src/learn/TeacherLearnEditorApp.tsx` theo quy chuẩn ngắn gọn, tự nhiên, loại bỏ các ghi chú trong ngoặc đơn và viết hoa tiêu đề thừa trên nhãn, nút bấm, placeholder và thông báo toast (`Đăng bài`, `Lưu nháp`, `Vẽ đồ thị`, `Tiêu đề bài giảng`, `Môn học`, `Khối lớp`, `Niên khóa`, `Chuyển đổi tài liệu bằng AI`, v.v.).
+  2. Cập nhật phiên bản `ver:1.11.28.1848` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/TeacherLearnEditorApp.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đang kiểm tra `npm run check`.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 12:54] - Cập Nhật Hướng Dẫn Sử Dụng Lên Phiên Bản `ver:1.11.28.1246`
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung các tính năng mới từ `ver:1.11.28.1225` vào [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) (`LCRichEditor` màu Alpha + ImgBB Modal lịch sử ảnh + 5 nhóm ký hiệu Toán, tùy chọn `Cho phép In / PDF` trên bài giảng số, trang Mã nguồn mở `https://lceduvn.web.app/licenses/`).
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) lên `ver:1.11.28.1246` với đầy đủ nội dung mới và 100% URL đầy đủ `https://lceduvn.web.app/<link>`.
+- **Danh sách file đã thay đổi**:
+  - `FEATURE_CATALOG.md`
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:24] - Bổ Sung Quy Tắc Danh Mục Tính Năng & Khởi Tạo `FEATURE_CATALOG.md`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thêm mục **QUY TẮC GHI NHẬN DANH MỤC TÍNH NĂNG & CẬP NHẬT HƯỚNG DẪN SỬ DỤNG** vào `.agents/AGENTS.md` (yêu cầu ghi đủ: Link `https://lceduvn.web.app/<link>`, Tên tính năng, Cách sử dụng, Lưu ý, Mã phiên bản).
+  2. Khởi tạo [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) làm nơi lưu trữ tập trung các tính năng mới và cập nhật để bổ sung vào `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx` khi được yêu cầu.
+- **Danh sách file đã thay đổi**:
+  - `.agents/AGENTS.md`: Thêm quy tắc ghi nhận danh mục tính năng.
+  - `FEATURE_CATALOG.md`: Khởi tạo bảng danh mục tính năng chuẩn 5 cột.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:25] - Nâng Cấp Learn (In/PDF, Sửa Thẻ HTML Đề Mục), LCRichEditor (Màu Alpha, ImgBB Modal, Ký Hiệu Toán) & Trang Mã Nguồn Mở (`ver:1.11.28.1225`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Tạo component khung nổi cỡ lớn dùng chung `src/components/LCFloatingModal.tsx`** và bổ sung quy chuẩn `QUY CHUẨN KHUNG NỔI CỠ LỚN DÙNG CHUNG (LCFLOATINGMODAL)` vào `.agents/AGENTS.md`.
+  2. **Sửa trang `/learn/...` & trang tạo bài học**:
+     - `src/learn/LearnLessonDetailApp.tsx`: Nút `In / Xuất PDF` chỉ hiển thị khi ở chế độ Canvas (`viewTab !== 'file'`) và giáo viên bật cho phép tải về (`lesson.allowDownload || lesson.originalDocument?.allowDownload`).
+     - `src/learn/TeacherLearnEditorApp.tsx` & `src/learn/types.ts`: Bổ sung tùy chọn `Cho phép In / PDF` (`allowDownload`) khi tạo/sửa bài học.
+     - `src/learn/components/LearnBlockRenderer.tsx`: Thêm `cleanHtmlText` loại bỏ các thẻ HTML thô (`<p>`, `</p>`, ...) khỏi đề mục và đoạn văn trước khi render qua `LatexRenderer`.
+  3. **Nâng cấp `src/components/LCRichEditor.tsx`**:
+     - Bộ chọn màu tự do (`<input type="color">`) kèm thanh trượt kênh Alpha (`rgba(...)`).
+     - Nút `Tải ảnh lên ImgBB` mở `LCFloatingModal` hỗ trợ kéo thả ảnh, chọn tệp và hiển thị lưới ảnh đã từng tải lên (lưu `lc_imgbb_history` trong `localStorage`, hiển thị hình thu nhỏ tiết kiệm tài nguyên).
+     - Mở rộng bảng ký tự toán học (`∑`) thành 5 nhóm đầy đủ chuẩn LaTeX/KaTeX (Đại số, Giải tích, Hình học, Tập hợp & Logic, Hy Lạp).
+  4. **Tạo trang Thông Tin Mã Nguồn Mở & Giấy Phép**:
+     - Tạo `src/components/OpenSourceCreditsApp.tsx` và gắn route `/credits`, `/open-source` vào `src/admin/edu/AppShell.tsx`.
+  5. **Cập nhật phiên bản**: `ver:1.11.28.1225` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Trạng thái**: `npm run check` PASS 433/433, đang build `admin-edu`.
+- **Chỉ dẫn cho Agent tiếp theo**: Kiểm tra lại trên trình duyệt các trang `/learn/86lkab`, `/learn/trtk7c`, `/credits` và các nút mới trong `LCRichEditor`.
+
+### 📌 [2026-11-28 11:52] - Sửa Lệch Toàn Bộ 23 Ảnh Chú Thích, Chuẩn Hóa Thông Số & Bổ Sung Công Cụ Dùng Chung + Phím Tắt
+- **Nhiệm vụ đã thực hiện**:
+  1. Thay toàn bộ tọa độ cứng trong `build_user_guide.py` bằng hàm tra cứu động `union_boxes` / `find_box` từ `metadata.json` để căn chuẩn xác 100% khung khoanh vùng, mũi tên và số thứ tự trên cả 23 ảnh.
+  2. Sửa thông số tốc độ Phòng Thí nghiệm Vật lý 3D thành **`0.1x – 5.0x`** (theo đúng `FloatingPlaybackDock.tsx`).
+  3. Bổ sung mục **Công cụ dùng chung: Nhập liệu LC (`LCRichEditor`) & Phím tắt hệ thống** (chi tiết toàn bộ nút thanh công cụ, `$LaTeX$`/`$$LaTeX$$`, `@lcid`, `#hashtag`, upload ảnh WebP, file 25MB, và bảng phím tắt `Ctrl+B/I/U/K/Z/Y`, `Ctrl+Shift+X`).
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hoàn chỉnh đã sửa lệch ảnh, chuẩn thông số và đầy đủ chi tiết.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-27 22:53] - Cập Nhật Tài Liệu Hướng Dẫn Sử Dụng Bản Mới Nhất (`ver:1.11.27.2241`) & Chuẩn Hóa Đường Dẫn Đầy Đủ
+- **Nhiệm vụ đã thực hiện**:
+  1. Chụp lại toàn bộ 23 ảnh màn hình thực tế từ phiên bản mới nhất (`ver:1.11.27.2241`) và chú thích lại khung khoanh vùng, mũi tên, số thứ tự từng bước.
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) phản ánh đầy đủ các nâng cấp mới nhất:
+     - Thí nghiệm Vật lý 3D (`https://lceduvn.web.app/physics-lab/`): bố cục 3 cột đều nhau, đơn vị `cm` trên cả 3 mô hình, đồ thị/vòng tròn pha HiDPI, thanh năng lượng 60fps, thanh kéo vị trí tự do `[-A, +A]`, giữ trạng thái dừng khi chỉnh thông số.
+     - Lớp học (`https://lceduvn.web.app/class` & `https://lceduvn.web.app/teacher/class`): Khung chọn tìm kiếm nổi (Searchable Picker Modal) và lưới nút bấm chọn Khối lớp.
+  3. Chuẩn hóa 100% đường dẫn trong tài liệu sang dạng đầy đủ `https://lceduvn.web.app/<link>` (không còn link rút gọn `/<link>`).
+  4. Bổ sung quy tắc **QUY CHUẨN ĐƯỜNG DẪN THẬT ĐẦY ĐỦ (FULL URL RULE)** vào `.agents/AGENTS.md` áp dụng cho toàn hệ thống.
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Bản hướng dẫn cập nhật mới nhất `ver:1.11.27.2241` với 100% URL đầy đủ.
+  - `.agents/AGENTS.md`: Thêm quy chuẩn đường dẫn thật đầy đủ.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra tự động không còn link rút gọn trong file DOCX.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục tuân thủ quy chuẩn đường dẫn đầy đủ `https://lceduvn.web.app/<link>` trên mọi tài liệu và nội dung người dùng.
+
 ### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
 - **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
 - **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
@@ -611,6 +991,183 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
+- **Nhiệm vụ đã thực hiện**:
+  1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
+  2. Chuẩn hóa `TÀI LIỆU THAM KHẢO` trên trang riêng: sắp xếp A–Z theo họ tác giả/tổ chức, không đánh số, thụt lề treo (`hanging indent`).
+  3. Xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:41] - Tinh Chỉnh Làm Mờ Mịn & Gọn Cho Ảnh Lớp Học Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế bộ lọc làm mờ vuông góc bằng `gblur` (Gaussian blur mịn) với vùng chọn ôm sát khuôn mặt/đầu hơn trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg` và xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:32] - Mở Rộng Nội Dung & Nâng Tầm Văn Phong `Báo cáo KHKT LC Edu.docx` (~14–15 Trang)
+- **Nhiệm vụ đã thực hiện**: Mở rộng phân tích sư phạm, lý luận, quy trình 4 bước và diễn giải số liệu `11A4` (`N = 35`) trong `tools/doc_generators/build_khkt_report.py` với văn phong học thuật truyền cảm về `LC Edu`, đồng thời giữ nguyên cấu trúc, ẩn danh và giới hạn ≤ 15 trang phần nội dung chính.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:25] - Khôi Phục Đầy Đủ Cấu Trúc `MẪU.docx` & Chuẩn Hóa Thực Nghiệm 1 Nhóm (`11A4`, `N = 35`) Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Loại bỏ hoàn toàn nhóm đối chứng (`11A5`, `42` HS, `84` HS), chuẩn hóa toàn bộ báo cáo theo thiết kế thực nghiệm một nhóm Pre-test / Post-test trên lớp `11A4` (`N = 35` HS) với số liệu thực tế từ `ĐIỂM TRC SAU THỰC NGHIỆM.xlsx`.
+  2. Khôi phục đầy đủ cấu trúc 6 phần từ `documents/MẪU.docx` (`I. Lí do chọn đề tài`, `II. Khái quát...` 1–3, `III. Phương pháp...` 1–3, `IV. Tiến hành...` 1–4, `V. Phân tích kết quả` 1–5, `VI. Kết luận` 1–3) và `TÀI LIỆU THAM KHẢO` trên trang riêng không đánh số.
+  3. Bổ sung thống kê câu hỏi cuối Google Form (`N = 65`) về nhu cầu giải pháp/công cụ hỗ trợ học tập.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:14] - Thay Thế Biểu Đồ Sắc Nét Cho `Hình 3.1` – `Hình 3.3` Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế 3 ảnh chụp toàn trình duyệt bằng ảnh chụp gọn từng thẻ biểu đồ sắc nét (`Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`) từ Google Form và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:05] - Tích Hợp Số Liệu Google Form & Ảnh Teacher/Admin Hub Vào `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thu thập số liệu và biểu đồ thực tế từ Google Form khảo sát (`N = 66` lượt phản hồi) qua trình duyệt: tích hợp phân tích tỷ lệ học sinh bị "ngợp" công thức (57,6%), bối rối với bài toán biến đổi nhiều đại lượng (33,8%), mơ hồ (12,3%) và lỗi dấu (+)/(-) (41,5%) kèm 3 biểu đồ (`Hình 3.1` – `Hình 3.3`) vào mục `III.1`.
+  2. Chụp và nhúng ảnh `Teacher Hub` (`Hình 4.1`) và `Admin Hub` (`Hình 4.2`) từ `https://lceduvn.web.app` vào mục `IV.2.5`.
+  3. Xóa toàn bộ `[PENDING BROWSER CAPTURE: ...]` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`, `Teacher_Hub.png`, `Admin_Hub.png` (mới)
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%, không còn placeholder.
+
+### 📌 [2026-11-28 21:37] - Làm Sạch Chú Thích Ảnh Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Loại bỏ toàn bộ các ghi chú trong ngoặc đơn về việc làm mờ/che thông tin khỏi chú thích `Hình 5.1`, `Hình 5.2`, `Hình 5.3`, `Hình 5.5`, `Hình 5.6` trong `tools/doc_generators/build_khkt_report.py` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` (giữ nguyên toàn bộ nội dung, số liệu, hình ảnh và định dạng).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-28 21:32] - Tạo Báo Cáo KHKT Hoàn Chỉnh `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Phân tích dữ liệu điểm thực nghiệm ẩn danh hoàn toàn từ `documents/ĐIỂM TRC SAU THỰC NGHIỆM.xlsx` ($N = 35$ HS lớp 11A4: Pre-test $\bar{X} = 6{,}83$, $S = 1{,}52$; Post-test $\bar{X} = 7{,}33$, $S = 1{,}77$, Giỏi tăng từ 31,4% lên 51,4%, $t_{\text{paired}} = 2{,}32$, $p < 0{,}05$).
+  2. Biên soạn và xuất bản `documents/Báo cáo KHKT LC Edu.docx` qua script `tools/doc_generators/build_khkt_report.py` theo đúng quy chuẩn A4, lề Trái 3cm / Phải-Trên-Dưới 2cm, giãn dòng đơn (1.0), font Times New Roman 14pt, chuẩn hóa tên `LC Edu` và nhúng 6 ảnh thực nghiệm đã che mờ (`documents/images_redacted/Hinh_5_1_redacted.jpg` – `Hinh_5_6_redacted.jpg`).
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/Báo cáo KHKT LC Edu.docx` (mới)
+  - `tools/doc_generators/build_khkt_report.py` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất xuất file `.docx` (ước tính ~8–10 trang A4, đảm bảo ≤ 15 trang).
+- **Chỉ dẫn cho Agent tiếp theo**: Mở `documents/Báo cáo KHKT LC Edu.docx` bằng Microsoft Word để kiểm tra số trang chính xác và ghép thêm phần `PHỤ LỤC` khi hoàn thiện bản nộp.
+
+### 📌 [2026-11-28 21:12] - Rà Soát, Chuẩn Hóa Nội Dung & Che Mờ Ảnh Báo Cáo KHKT (`documents/MẪU.docx`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Trích xuất toàn bộ nội dung văn bản và 11 tệp ảnh từ `documents/MẪU.docx`.
+  2. Rà soát và biên tập lại toàn bộ bản thảo báo cáo KHKT (trừ phần `PHỤ LỤC`) theo chuẩn Bộ GD&ĐT và phương pháp luận nghiên cứu giáo dục: sửa lỗi chính tả tiêu đề (`DAO ĐỘNG CƯO HỌC` → `DAO ĐỘNG CƠ HỌC`), chuẩn hóa thuật ngữ (`LCEdu`, `phiếu khảo sát`), điều chỉnh văn phong khách quan, đối chiếu lại sĩ số/tên lớp (`11A4` vs `11A5`, `35` vs `42` HS), làm rõ đóng góp kỹ thuật của học sinh trên `LCEdu` và các yếu tố gây nhiễu sư phạm, chuẩn hóa tài liệu tham khảo và gắn thẻ `[NEED AUTHOR CONFIRMATION: ...]` / `[NEED SOURCE: ...]`.
+  3. Che mờ (redact) toàn bộ khuôn mặt/đầu giáo viên & học sinh, tên/biệt danh học sinh trên giao diện Quiz/Ma trận lớp và thanh trình duyệt phụ trong các ảnh `Hình 5.1` – `Hình 5.6`, lưu tại `documents/images_redacted/Hinh_5_1_redacted.jpg` đến `Hinh_5_6_redacted.jpg`.
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg` ... `Hinh_5_6_redacted.jpg` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất bản thảo nội dung và bộ ảnh đã che mờ.
+- **Chỉ dẫn cho Agent tiếp theo**: Chờ tác giả xác nhận các mục `[NEED AUTHOR CONFIRMATION: ...]` và `[NEED SOURCE: ...]` trước khi xuất bản `.docx` hoàn chỉnh (bao gồm phần `PHỤ LỤC`).
+
+### 📌 [2026-11-28 18:52] - Hiển Thị Bài Tập Củng Cố Ở Tab Tài Liệu PDF & Sửa Văn Phong Chọn Đề Thi (`ver:1.11.28.1852`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cập nhật `src/learn/LearnLessonDetailApp.tsx`: Đưa khối **Bài Tập Củng Cố Kiến Thức** (`lesson.attachedExams`) ra ngoài nhánh `viewTab === 'file'` để hiển thị đầy đủ trên cả tab Tài liệu PDF lẫn tab Bài giảng Canvas.
+  2. Cập nhật `src/learn/components/CopilotInspectorDrawer.tsx`: Sửa văn phong nút `Tìm & Chọn Đề Thi Từ /exam (Khung To)` thành `Chọn đề thi` và bỏ đường dẫn `/exam` khỏi mô tả.
+  3. Cập nhật phiên bản `ver:1.11.28.1852` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/LearnLessonDetailApp.tsx`
+  - `src/learn/components/CopilotInspectorDrawer.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 434/434.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 18:48] - Chuẩn Hóa Văn Phong Giao Diện Tạo Bài Học Giáo Viên (`ver:1.11.28.1848`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Rà soát và chuẩn hóa văn phong giao diện trong `src/learn/TeacherLearnEditorApp.tsx` theo quy chuẩn ngắn gọn, tự nhiên, loại bỏ các ghi chú trong ngoặc đơn và viết hoa tiêu đề thừa trên nhãn, nút bấm, placeholder và thông báo toast (`Đăng bài`, `Lưu nháp`, `Vẽ đồ thị`, `Tiêu đề bài giảng`, `Môn học`, `Khối lớp`, `Niên khóa`, `Chuyển đổi tài liệu bằng AI`, v.v.).
+  2. Cập nhật phiên bản `ver:1.11.28.1848` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/TeacherLearnEditorApp.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đang kiểm tra `npm run check`.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 12:54] - Cập Nhật Hướng Dẫn Sử Dụng Lên Phiên Bản `ver:1.11.28.1246`
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung các tính năng mới từ `ver:1.11.28.1225` vào [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) (`LCRichEditor` màu Alpha + ImgBB Modal lịch sử ảnh + 5 nhóm ký hiệu Toán, tùy chọn `Cho phép In / PDF` trên bài giảng số, trang Mã nguồn mở `https://lceduvn.web.app/licenses/`).
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) lên `ver:1.11.28.1246` với đầy đủ nội dung mới và 100% URL đầy đủ `https://lceduvn.web.app/<link>`.
+- **Danh sách file đã thay đổi**:
+  - `FEATURE_CATALOG.md`
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:24] - Bổ Sung Quy Tắc Danh Mục Tính Năng & Khởi Tạo `FEATURE_CATALOG.md`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thêm mục **QUY TẮC GHI NHẬN DANH MỤC TÍNH NĂNG & CẬP NHẬT HƯỚNG DẪN SỬ DỤNG** vào `.agents/AGENTS.md` (yêu cầu ghi đủ: Link `https://lceduvn.web.app/<link>`, Tên tính năng, Cách sử dụng, Lưu ý, Mã phiên bản).
+  2. Khởi tạo [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) làm nơi lưu trữ tập trung các tính năng mới và cập nhật để bổ sung vào `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx` khi được yêu cầu.
+- **Danh sách file đã thay đổi**:
+  - `.agents/AGENTS.md`: Thêm quy tắc ghi nhận danh mục tính năng.
+  - `FEATURE_CATALOG.md`: Khởi tạo bảng danh mục tính năng chuẩn 5 cột.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:25] - Nâng Cấp Learn (In/PDF, Sửa Thẻ HTML Đề Mục), LCRichEditor (Màu Alpha, ImgBB Modal, Ký Hiệu Toán) & Trang Mã Nguồn Mở (`ver:1.11.28.1225`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Tạo component khung nổi cỡ lớn dùng chung `src/components/LCFloatingModal.tsx`** và bổ sung quy chuẩn `QUY CHUẨN KHUNG NỔI CỠ LỚN DÙNG CHUNG (LCFLOATINGMODAL)` vào `.agents/AGENTS.md`.
+  2. **Sửa trang `/learn/...` & trang tạo bài học**:
+     - `src/learn/LearnLessonDetailApp.tsx`: Nút `In / Xuất PDF` chỉ hiển thị khi ở chế độ Canvas (`viewTab !== 'file'`) và giáo viên bật cho phép tải về (`lesson.allowDownload || lesson.originalDocument?.allowDownload`).
+     - `src/learn/TeacherLearnEditorApp.tsx` & `src/learn/types.ts`: Bổ sung tùy chọn `Cho phép In / PDF` (`allowDownload`) khi tạo/sửa bài học.
+     - `src/learn/components/LearnBlockRenderer.tsx`: Thêm `cleanHtmlText` loại bỏ các thẻ HTML thô (`<p>`, `</p>`, ...) khỏi đề mục và đoạn văn trước khi render qua `LatexRenderer`.
+  3. **Nâng cấp `src/components/LCRichEditor.tsx`**:
+     - Bộ chọn màu tự do (`<input type="color">`) kèm thanh trượt kênh Alpha (`rgba(...)`).
+     - Nút `Tải ảnh lên ImgBB` mở `LCFloatingModal` hỗ trợ kéo thả ảnh, chọn tệp và hiển thị lưới ảnh đã từng tải lên (lưu `lc_imgbb_history` trong `localStorage`, hiển thị hình thu nhỏ tiết kiệm tài nguyên).
+     - Mở rộng bảng ký tự toán học (`∑`) thành 5 nhóm đầy đủ chuẩn LaTeX/KaTeX (Đại số, Giải tích, Hình học, Tập hợp & Logic, Hy Lạp).
+  4. **Tạo trang Thông Tin Mã Nguồn Mở & Giấy Phép**:
+     - Tạo `src/components/OpenSourceCreditsApp.tsx` và gắn route `/credits`, `/open-source` vào `src/admin/edu/AppShell.tsx`.
+  5. **Cập nhật phiên bản**: `ver:1.11.28.1225` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Trạng thái**: `npm run check` PASS 433/433, đang build `admin-edu`.
+- **Chỉ dẫn cho Agent tiếp theo**: Kiểm tra lại trên trình duyệt các trang `/learn/86lkab`, `/learn/trtk7c`, `/credits` và các nút mới trong `LCRichEditor`.
+
+### 📌 [2026-11-28 11:52] - Sửa Lệch Toàn Bộ 23 Ảnh Chú Thích, Chuẩn Hóa Thông Số & Bổ Sung Công Cụ Dùng Chung + Phím Tắt
+- **Nhiệm vụ đã thực hiện**:
+  1. Thay toàn bộ tọa độ cứng trong `build_user_guide.py` bằng hàm tra cứu động `union_boxes` / `find_box` từ `metadata.json` để căn chuẩn xác 100% khung khoanh vùng, mũi tên và số thứ tự trên cả 23 ảnh.
+  2. Sửa thông số tốc độ Phòng Thí nghiệm Vật lý 3D thành **`0.1x – 5.0x`** (theo đúng `FloatingPlaybackDock.tsx`).
+  3. Bổ sung mục **Công cụ dùng chung: Nhập liệu LC (`LCRichEditor`) & Phím tắt hệ thống** (chi tiết toàn bộ nút thanh công cụ, `$LaTeX$`/`$$LaTeX$$`, `@lcid`, `#hashtag`, upload ảnh WebP, file 25MB, và bảng phím tắt `Ctrl+B/I/U/K/Z/Y`, `Ctrl+Shift+X`).
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hoàn chỉnh đã sửa lệch ảnh, chuẩn thông số và đầy đủ chi tiết.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-27 22:53] - Cập Nhật Tài Liệu Hướng Dẫn Sử Dụng Bản Mới Nhất (`ver:1.11.27.2241`) & Chuẩn Hóa Đường Dẫn Đầy Đủ
+- **Nhiệm vụ đã thực hiện**:
+  1. Chụp lại toàn bộ 23 ảnh màn hình thực tế từ phiên bản mới nhất (`ver:1.11.27.2241`) và chú thích lại khung khoanh vùng, mũi tên, số thứ tự từng bước.
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) phản ánh đầy đủ các nâng cấp mới nhất:
+     - Thí nghiệm Vật lý 3D (`https://lceduvn.web.app/physics-lab/`): bố cục 3 cột đều nhau, đơn vị `cm` trên cả 3 mô hình, đồ thị/vòng tròn pha HiDPI, thanh năng lượng 60fps, thanh kéo vị trí tự do `[-A, +A]`, giữ trạng thái dừng khi chỉnh thông số.
+     - Lớp học (`https://lceduvn.web.app/class` & `https://lceduvn.web.app/teacher/class`): Khung chọn tìm kiếm nổi (Searchable Picker Modal) và lưới nút bấm chọn Khối lớp.
+  3. Chuẩn hóa 100% đường dẫn trong tài liệu sang dạng đầy đủ `https://lceduvn.web.app/<link>` (không còn link rút gọn `/<link>`).
+  4. Bổ sung quy tắc **QUY CHUẨN ĐƯỜNG DẪN THẬT ĐẦY ĐỦ (FULL URL RULE)** vào `.agents/AGENTS.md` áp dụng cho toàn hệ thống.
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Bản hướng dẫn cập nhật mới nhất `ver:1.11.27.2241` với 100% URL đầy đủ.
+  - `.agents/AGENTS.md`: Thêm quy chuẩn đường dẫn thật đầy đủ.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra tự động không còn link rút gọn trong file DOCX.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục tuân thủ quy chuẩn đường dẫn đầy đủ `https://lceduvn.web.app/<link>` trên mọi tài liệu và nội dung người dùng.
 
 ### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
 - **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
@@ -1087,6 +1644,183 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
+- **Nhiệm vụ đã thực hiện**:
+  1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
+  2. Chuẩn hóa `TÀI LIỆU THAM KHẢO` trên trang riêng: sắp xếp A–Z theo họ tác giả/tổ chức, không đánh số, thụt lề treo (`hanging indent`).
+  3. Xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:41] - Tinh Chỉnh Làm Mờ Mịn & Gọn Cho Ảnh Lớp Học Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế bộ lọc làm mờ vuông góc bằng `gblur` (Gaussian blur mịn) với vùng chọn ôm sát khuôn mặt/đầu hơn trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg` và xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:32] - Mở Rộng Nội Dung & Nâng Tầm Văn Phong `Báo cáo KHKT LC Edu.docx` (~14–15 Trang)
+- **Nhiệm vụ đã thực hiện**: Mở rộng phân tích sư phạm, lý luận, quy trình 4 bước và diễn giải số liệu `11A4` (`N = 35`) trong `tools/doc_generators/build_khkt_report.py` với văn phong học thuật truyền cảm về `LC Edu`, đồng thời giữ nguyên cấu trúc, ẩn danh và giới hạn ≤ 15 trang phần nội dung chính.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:25] - Khôi Phục Đầy Đủ Cấu Trúc `MẪU.docx` & Chuẩn Hóa Thực Nghiệm 1 Nhóm (`11A4`, `N = 35`) Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Loại bỏ hoàn toàn nhóm đối chứng (`11A5`, `42` HS, `84` HS), chuẩn hóa toàn bộ báo cáo theo thiết kế thực nghiệm một nhóm Pre-test / Post-test trên lớp `11A4` (`N = 35` HS) với số liệu thực tế từ `ĐIỂM TRC SAU THỰC NGHIỆM.xlsx`.
+  2. Khôi phục đầy đủ cấu trúc 6 phần từ `documents/MẪU.docx` (`I. Lí do chọn đề tài`, `II. Khái quát...` 1–3, `III. Phương pháp...` 1–3, `IV. Tiến hành...` 1–4, `V. Phân tích kết quả` 1–5, `VI. Kết luận` 1–3) và `TÀI LIỆU THAM KHẢO` trên trang riêng không đánh số.
+  3. Bổ sung thống kê câu hỏi cuối Google Form (`N = 65`) về nhu cầu giải pháp/công cụ hỗ trợ học tập.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:14] - Thay Thế Biểu Đồ Sắc Nét Cho `Hình 3.1` – `Hình 3.3` Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế 3 ảnh chụp toàn trình duyệt bằng ảnh chụp gọn từng thẻ biểu đồ sắc nét (`Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`) từ Google Form và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:05] - Tích Hợp Số Liệu Google Form & Ảnh Teacher/Admin Hub Vào `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thu thập số liệu và biểu đồ thực tế từ Google Form khảo sát (`N = 66` lượt phản hồi) qua trình duyệt: tích hợp phân tích tỷ lệ học sinh bị "ngợp" công thức (57,6%), bối rối với bài toán biến đổi nhiều đại lượng (33,8%), mơ hồ (12,3%) và lỗi dấu (+)/(-) (41,5%) kèm 3 biểu đồ (`Hình 3.1` – `Hình 3.3`) vào mục `III.1`.
+  2. Chụp và nhúng ảnh `Teacher Hub` (`Hình 4.1`) và `Admin Hub` (`Hình 4.2`) từ `https://lceduvn.web.app` vào mục `IV.2.5`.
+  3. Xóa toàn bộ `[PENDING BROWSER CAPTURE: ...]` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`, `Teacher_Hub.png`, `Admin_Hub.png` (mới)
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%, không còn placeholder.
+
+### 📌 [2026-11-28 21:37] - Làm Sạch Chú Thích Ảnh Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Loại bỏ toàn bộ các ghi chú trong ngoặc đơn về việc làm mờ/che thông tin khỏi chú thích `Hình 5.1`, `Hình 5.2`, `Hình 5.3`, `Hình 5.5`, `Hình 5.6` trong `tools/doc_generators/build_khkt_report.py` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` (giữ nguyên toàn bộ nội dung, số liệu, hình ảnh và định dạng).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-28 21:32] - Tạo Báo Cáo KHKT Hoàn Chỉnh `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Phân tích dữ liệu điểm thực nghiệm ẩn danh hoàn toàn từ `documents/ĐIỂM TRC SAU THỰC NGHIỆM.xlsx` ($N = 35$ HS lớp 11A4: Pre-test $\bar{X} = 6{,}83$, $S = 1{,}52$; Post-test $\bar{X} = 7{,}33$, $S = 1{,}77$, Giỏi tăng từ 31,4% lên 51,4%, $t_{\text{paired}} = 2{,}32$, $p < 0{,}05$).
+  2. Biên soạn và xuất bản `documents/Báo cáo KHKT LC Edu.docx` qua script `tools/doc_generators/build_khkt_report.py` theo đúng quy chuẩn A4, lề Trái 3cm / Phải-Trên-Dưới 2cm, giãn dòng đơn (1.0), font Times New Roman 14pt, chuẩn hóa tên `LC Edu` và nhúng 6 ảnh thực nghiệm đã che mờ (`documents/images_redacted/Hinh_5_1_redacted.jpg` – `Hinh_5_6_redacted.jpg`).
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/Báo cáo KHKT LC Edu.docx` (mới)
+  - `tools/doc_generators/build_khkt_report.py` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất xuất file `.docx` (ước tính ~8–10 trang A4, đảm bảo ≤ 15 trang).
+- **Chỉ dẫn cho Agent tiếp theo**: Mở `documents/Báo cáo KHKT LC Edu.docx` bằng Microsoft Word để kiểm tra số trang chính xác và ghép thêm phần `PHỤ LỤC` khi hoàn thiện bản nộp.
+
+### 📌 [2026-11-28 21:12] - Rà Soát, Chuẩn Hóa Nội Dung & Che Mờ Ảnh Báo Cáo KHKT (`documents/MẪU.docx`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Trích xuất toàn bộ nội dung văn bản và 11 tệp ảnh từ `documents/MẪU.docx`.
+  2. Rà soát và biên tập lại toàn bộ bản thảo báo cáo KHKT (trừ phần `PHỤ LỤC`) theo chuẩn Bộ GD&ĐT và phương pháp luận nghiên cứu giáo dục: sửa lỗi chính tả tiêu đề (`DAO ĐỘNG CƯO HỌC` → `DAO ĐỘNG CƠ HỌC`), chuẩn hóa thuật ngữ (`LCEdu`, `phiếu khảo sát`), điều chỉnh văn phong khách quan, đối chiếu lại sĩ số/tên lớp (`11A4` vs `11A5`, `35` vs `42` HS), làm rõ đóng góp kỹ thuật của học sinh trên `LCEdu` và các yếu tố gây nhiễu sư phạm, chuẩn hóa tài liệu tham khảo và gắn thẻ `[NEED AUTHOR CONFIRMATION: ...]` / `[NEED SOURCE: ...]`.
+  3. Che mờ (redact) toàn bộ khuôn mặt/đầu giáo viên & học sinh, tên/biệt danh học sinh trên giao diện Quiz/Ma trận lớp và thanh trình duyệt phụ trong các ảnh `Hình 5.1` – `Hình 5.6`, lưu tại `documents/images_redacted/Hinh_5_1_redacted.jpg` đến `Hinh_5_6_redacted.jpg`.
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg` ... `Hinh_5_6_redacted.jpg` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất bản thảo nội dung và bộ ảnh đã che mờ.
+- **Chỉ dẫn cho Agent tiếp theo**: Chờ tác giả xác nhận các mục `[NEED AUTHOR CONFIRMATION: ...]` và `[NEED SOURCE: ...]` trước khi xuất bản `.docx` hoàn chỉnh (bao gồm phần `PHỤ LỤC`).
+
+### 📌 [2026-11-28 18:52] - Hiển Thị Bài Tập Củng Cố Ở Tab Tài Liệu PDF & Sửa Văn Phong Chọn Đề Thi (`ver:1.11.28.1852`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cập nhật `src/learn/LearnLessonDetailApp.tsx`: Đưa khối **Bài Tập Củng Cố Kiến Thức** (`lesson.attachedExams`) ra ngoài nhánh `viewTab === 'file'` để hiển thị đầy đủ trên cả tab Tài liệu PDF lẫn tab Bài giảng Canvas.
+  2. Cập nhật `src/learn/components/CopilotInspectorDrawer.tsx`: Sửa văn phong nút `Tìm & Chọn Đề Thi Từ /exam (Khung To)` thành `Chọn đề thi` và bỏ đường dẫn `/exam` khỏi mô tả.
+  3. Cập nhật phiên bản `ver:1.11.28.1852` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/LearnLessonDetailApp.tsx`
+  - `src/learn/components/CopilotInspectorDrawer.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 434/434.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 18:48] - Chuẩn Hóa Văn Phong Giao Diện Tạo Bài Học Giáo Viên (`ver:1.11.28.1848`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Rà soát và chuẩn hóa văn phong giao diện trong `src/learn/TeacherLearnEditorApp.tsx` theo quy chuẩn ngắn gọn, tự nhiên, loại bỏ các ghi chú trong ngoặc đơn và viết hoa tiêu đề thừa trên nhãn, nút bấm, placeholder và thông báo toast (`Đăng bài`, `Lưu nháp`, `Vẽ đồ thị`, `Tiêu đề bài giảng`, `Môn học`, `Khối lớp`, `Niên khóa`, `Chuyển đổi tài liệu bằng AI`, v.v.).
+  2. Cập nhật phiên bản `ver:1.11.28.1848` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/TeacherLearnEditorApp.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đang kiểm tra `npm run check`.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 12:54] - Cập Nhật Hướng Dẫn Sử Dụng Lên Phiên Bản `ver:1.11.28.1246`
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung các tính năng mới từ `ver:1.11.28.1225` vào [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) (`LCRichEditor` màu Alpha + ImgBB Modal lịch sử ảnh + 5 nhóm ký hiệu Toán, tùy chọn `Cho phép In / PDF` trên bài giảng số, trang Mã nguồn mở `https://lceduvn.web.app/licenses/`).
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) lên `ver:1.11.28.1246` với đầy đủ nội dung mới và 100% URL đầy đủ `https://lceduvn.web.app/<link>`.
+- **Danh sách file đã thay đổi**:
+  - `FEATURE_CATALOG.md`
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:24] - Bổ Sung Quy Tắc Danh Mục Tính Năng & Khởi Tạo `FEATURE_CATALOG.md`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thêm mục **QUY TẮC GHI NHẬN DANH MỤC TÍNH NĂNG & CẬP NHẬT HƯỚNG DẪN SỬ DỤNG** vào `.agents/AGENTS.md` (yêu cầu ghi đủ: Link `https://lceduvn.web.app/<link>`, Tên tính năng, Cách sử dụng, Lưu ý, Mã phiên bản).
+  2. Khởi tạo [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) làm nơi lưu trữ tập trung các tính năng mới và cập nhật để bổ sung vào `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx` khi được yêu cầu.
+- **Danh sách file đã thay đổi**:
+  - `.agents/AGENTS.md`: Thêm quy tắc ghi nhận danh mục tính năng.
+  - `FEATURE_CATALOG.md`: Khởi tạo bảng danh mục tính năng chuẩn 5 cột.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:25] - Nâng Cấp Learn (In/PDF, Sửa Thẻ HTML Đề Mục), LCRichEditor (Màu Alpha, ImgBB Modal, Ký Hiệu Toán) & Trang Mã Nguồn Mở (`ver:1.11.28.1225`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Tạo component khung nổi cỡ lớn dùng chung `src/components/LCFloatingModal.tsx`** và bổ sung quy chuẩn `QUY CHUẨN KHUNG NỔI CỠ LỚN DÙNG CHUNG (LCFLOATINGMODAL)` vào `.agents/AGENTS.md`.
+  2. **Sửa trang `/learn/...` & trang tạo bài học**:
+     - `src/learn/LearnLessonDetailApp.tsx`: Nút `In / Xuất PDF` chỉ hiển thị khi ở chế độ Canvas (`viewTab !== 'file'`) và giáo viên bật cho phép tải về (`lesson.allowDownload || lesson.originalDocument?.allowDownload`).
+     - `src/learn/TeacherLearnEditorApp.tsx` & `src/learn/types.ts`: Bổ sung tùy chọn `Cho phép In / PDF` (`allowDownload`) khi tạo/sửa bài học.
+     - `src/learn/components/LearnBlockRenderer.tsx`: Thêm `cleanHtmlText` loại bỏ các thẻ HTML thô (`<p>`, `</p>`, ...) khỏi đề mục và đoạn văn trước khi render qua `LatexRenderer`.
+  3. **Nâng cấp `src/components/LCRichEditor.tsx`**:
+     - Bộ chọn màu tự do (`<input type="color">`) kèm thanh trượt kênh Alpha (`rgba(...)`).
+     - Nút `Tải ảnh lên ImgBB` mở `LCFloatingModal` hỗ trợ kéo thả ảnh, chọn tệp và hiển thị lưới ảnh đã từng tải lên (lưu `lc_imgbb_history` trong `localStorage`, hiển thị hình thu nhỏ tiết kiệm tài nguyên).
+     - Mở rộng bảng ký tự toán học (`∑`) thành 5 nhóm đầy đủ chuẩn LaTeX/KaTeX (Đại số, Giải tích, Hình học, Tập hợp & Logic, Hy Lạp).
+  4. **Tạo trang Thông Tin Mã Nguồn Mở & Giấy Phép**:
+     - Tạo `src/components/OpenSourceCreditsApp.tsx` và gắn route `/credits`, `/open-source` vào `src/admin/edu/AppShell.tsx`.
+  5. **Cập nhật phiên bản**: `ver:1.11.28.1225` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Trạng thái**: `npm run check` PASS 433/433, đang build `admin-edu`.
+- **Chỉ dẫn cho Agent tiếp theo**: Kiểm tra lại trên trình duyệt các trang `/learn/86lkab`, `/learn/trtk7c`, `/credits` và các nút mới trong `LCRichEditor`.
+
+### 📌 [2026-11-28 11:52] - Sửa Lệch Toàn Bộ 23 Ảnh Chú Thích, Chuẩn Hóa Thông Số & Bổ Sung Công Cụ Dùng Chung + Phím Tắt
+- **Nhiệm vụ đã thực hiện**:
+  1. Thay toàn bộ tọa độ cứng trong `build_user_guide.py` bằng hàm tra cứu động `union_boxes` / `find_box` từ `metadata.json` để căn chuẩn xác 100% khung khoanh vùng, mũi tên và số thứ tự trên cả 23 ảnh.
+  2. Sửa thông số tốc độ Phòng Thí nghiệm Vật lý 3D thành **`0.1x – 5.0x`** (theo đúng `FloatingPlaybackDock.tsx`).
+  3. Bổ sung mục **Công cụ dùng chung: Nhập liệu LC (`LCRichEditor`) & Phím tắt hệ thống** (chi tiết toàn bộ nút thanh công cụ, `$LaTeX$`/`$$LaTeX$$`, `@lcid`, `#hashtag`, upload ảnh WebP, file 25MB, và bảng phím tắt `Ctrl+B/I/U/K/Z/Y`, `Ctrl+Shift+X`).
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hoàn chỉnh đã sửa lệch ảnh, chuẩn thông số và đầy đủ chi tiết.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-27 22:53] - Cập Nhật Tài Liệu Hướng Dẫn Sử Dụng Bản Mới Nhất (`ver:1.11.27.2241`) & Chuẩn Hóa Đường Dẫn Đầy Đủ
+- **Nhiệm vụ đã thực hiện**:
+  1. Chụp lại toàn bộ 23 ảnh màn hình thực tế từ phiên bản mới nhất (`ver:1.11.27.2241`) và chú thích lại khung khoanh vùng, mũi tên, số thứ tự từng bước.
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) phản ánh đầy đủ các nâng cấp mới nhất:
+     - Thí nghiệm Vật lý 3D (`https://lceduvn.web.app/physics-lab/`): bố cục 3 cột đều nhau, đơn vị `cm` trên cả 3 mô hình, đồ thị/vòng tròn pha HiDPI, thanh năng lượng 60fps, thanh kéo vị trí tự do `[-A, +A]`, giữ trạng thái dừng khi chỉnh thông số.
+     - Lớp học (`https://lceduvn.web.app/class` & `https://lceduvn.web.app/teacher/class`): Khung chọn tìm kiếm nổi (Searchable Picker Modal) và lưới nút bấm chọn Khối lớp.
+  3. Chuẩn hóa 100% đường dẫn trong tài liệu sang dạng đầy đủ `https://lceduvn.web.app/<link>` (không còn link rút gọn `/<link>`).
+  4. Bổ sung quy tắc **QUY CHUẨN ĐƯỜNG DẪN THẬT ĐẦY ĐỦ (FULL URL RULE)** vào `.agents/AGENTS.md` áp dụng cho toàn hệ thống.
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Bản hướng dẫn cập nhật mới nhất `ver:1.11.27.2241` với 100% URL đầy đủ.
+  - `.agents/AGENTS.md`: Thêm quy chuẩn đường dẫn thật đầy đủ.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra tự động không còn link rút gọn trong file DOCX.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục tuân thủ quy chuẩn đường dẫn đầy đủ `https://lceduvn.web.app/<link>` trên mọi tài liệu và nội dung người dùng.
+
 ### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
 - **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
 - **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
@@ -1259,6 +1993,183 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
+- **Nhiệm vụ đã thực hiện**:
+  1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
+  2. Chuẩn hóa `TÀI LIỆU THAM KHẢO` trên trang riêng: sắp xếp A–Z theo họ tác giả/tổ chức, không đánh số, thụt lề treo (`hanging indent`).
+  3. Xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:41] - Tinh Chỉnh Làm Mờ Mịn & Gọn Cho Ảnh Lớp Học Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế bộ lọc làm mờ vuông góc bằng `gblur` (Gaussian blur mịn) với vùng chọn ôm sát khuôn mặt/đầu hơn trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg` và xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:32] - Mở Rộng Nội Dung & Nâng Tầm Văn Phong `Báo cáo KHKT LC Edu.docx` (~14–15 Trang)
+- **Nhiệm vụ đã thực hiện**: Mở rộng phân tích sư phạm, lý luận, quy trình 4 bước và diễn giải số liệu `11A4` (`N = 35`) trong `tools/doc_generators/build_khkt_report.py` với văn phong học thuật truyền cảm về `LC Edu`, đồng thời giữ nguyên cấu trúc, ẩn danh và giới hạn ≤ 15 trang phần nội dung chính.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:25] - Khôi Phục Đầy Đủ Cấu Trúc `MẪU.docx` & Chuẩn Hóa Thực Nghiệm 1 Nhóm (`11A4`, `N = 35`) Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Loại bỏ hoàn toàn nhóm đối chứng (`11A5`, `42` HS, `84` HS), chuẩn hóa toàn bộ báo cáo theo thiết kế thực nghiệm một nhóm Pre-test / Post-test trên lớp `11A4` (`N = 35` HS) với số liệu thực tế từ `ĐIỂM TRC SAU THỰC NGHIỆM.xlsx`.
+  2. Khôi phục đầy đủ cấu trúc 6 phần từ `documents/MẪU.docx` (`I. Lí do chọn đề tài`, `II. Khái quát...` 1–3, `III. Phương pháp...` 1–3, `IV. Tiến hành...` 1–4, `V. Phân tích kết quả` 1–5, `VI. Kết luận` 1–3) và `TÀI LIỆU THAM KHẢO` trên trang riêng không đánh số.
+  3. Bổ sung thống kê câu hỏi cuối Google Form (`N = 65`) về nhu cầu giải pháp/công cụ hỗ trợ học tập.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:14] - Thay Thế Biểu Đồ Sắc Nét Cho `Hình 3.1` – `Hình 3.3` Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế 3 ảnh chụp toàn trình duyệt bằng ảnh chụp gọn từng thẻ biểu đồ sắc nét (`Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`) từ Google Form và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:05] - Tích Hợp Số Liệu Google Form & Ảnh Teacher/Admin Hub Vào `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thu thập số liệu và biểu đồ thực tế từ Google Form khảo sát (`N = 66` lượt phản hồi) qua trình duyệt: tích hợp phân tích tỷ lệ học sinh bị "ngợp" công thức (57,6%), bối rối với bài toán biến đổi nhiều đại lượng (33,8%), mơ hồ (12,3%) và lỗi dấu (+)/(-) (41,5%) kèm 3 biểu đồ (`Hình 3.1` – `Hình 3.3`) vào mục `III.1`.
+  2. Chụp và nhúng ảnh `Teacher Hub` (`Hình 4.1`) và `Admin Hub` (`Hình 4.2`) từ `https://lceduvn.web.app` vào mục `IV.2.5`.
+  3. Xóa toàn bộ `[PENDING BROWSER CAPTURE: ...]` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`, `Teacher_Hub.png`, `Admin_Hub.png` (mới)
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%, không còn placeholder.
+
+### 📌 [2026-11-28 21:37] - Làm Sạch Chú Thích Ảnh Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Loại bỏ toàn bộ các ghi chú trong ngoặc đơn về việc làm mờ/che thông tin khỏi chú thích `Hình 5.1`, `Hình 5.2`, `Hình 5.3`, `Hình 5.5`, `Hình 5.6` trong `tools/doc_generators/build_khkt_report.py` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` (giữ nguyên toàn bộ nội dung, số liệu, hình ảnh và định dạng).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-28 21:32] - Tạo Báo Cáo KHKT Hoàn Chỉnh `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Phân tích dữ liệu điểm thực nghiệm ẩn danh hoàn toàn từ `documents/ĐIỂM TRC SAU THỰC NGHIỆM.xlsx` ($N = 35$ HS lớp 11A4: Pre-test $\bar{X} = 6{,}83$, $S = 1{,}52$; Post-test $\bar{X} = 7{,}33$, $S = 1{,}77$, Giỏi tăng từ 31,4% lên 51,4%, $t_{\text{paired}} = 2{,}32$, $p < 0{,}05$).
+  2. Biên soạn và xuất bản `documents/Báo cáo KHKT LC Edu.docx` qua script `tools/doc_generators/build_khkt_report.py` theo đúng quy chuẩn A4, lề Trái 3cm / Phải-Trên-Dưới 2cm, giãn dòng đơn (1.0), font Times New Roman 14pt, chuẩn hóa tên `LC Edu` và nhúng 6 ảnh thực nghiệm đã che mờ (`documents/images_redacted/Hinh_5_1_redacted.jpg` – `Hinh_5_6_redacted.jpg`).
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/Báo cáo KHKT LC Edu.docx` (mới)
+  - `tools/doc_generators/build_khkt_report.py` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất xuất file `.docx` (ước tính ~8–10 trang A4, đảm bảo ≤ 15 trang).
+- **Chỉ dẫn cho Agent tiếp theo**: Mở `documents/Báo cáo KHKT LC Edu.docx` bằng Microsoft Word để kiểm tra số trang chính xác và ghép thêm phần `PHỤ LỤC` khi hoàn thiện bản nộp.
+
+### 📌 [2026-11-28 21:12] - Rà Soát, Chuẩn Hóa Nội Dung & Che Mờ Ảnh Báo Cáo KHKT (`documents/MẪU.docx`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Trích xuất toàn bộ nội dung văn bản và 11 tệp ảnh từ `documents/MẪU.docx`.
+  2. Rà soát và biên tập lại toàn bộ bản thảo báo cáo KHKT (trừ phần `PHỤ LỤC`) theo chuẩn Bộ GD&ĐT và phương pháp luận nghiên cứu giáo dục: sửa lỗi chính tả tiêu đề (`DAO ĐỘNG CƯO HỌC` → `DAO ĐỘNG CƠ HỌC`), chuẩn hóa thuật ngữ (`LCEdu`, `phiếu khảo sát`), điều chỉnh văn phong khách quan, đối chiếu lại sĩ số/tên lớp (`11A4` vs `11A5`, `35` vs `42` HS), làm rõ đóng góp kỹ thuật của học sinh trên `LCEdu` và các yếu tố gây nhiễu sư phạm, chuẩn hóa tài liệu tham khảo và gắn thẻ `[NEED AUTHOR CONFIRMATION: ...]` / `[NEED SOURCE: ...]`.
+  3. Che mờ (redact) toàn bộ khuôn mặt/đầu giáo viên & học sinh, tên/biệt danh học sinh trên giao diện Quiz/Ma trận lớp và thanh trình duyệt phụ trong các ảnh `Hình 5.1` – `Hình 5.6`, lưu tại `documents/images_redacted/Hinh_5_1_redacted.jpg` đến `Hinh_5_6_redacted.jpg`.
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg` ... `Hinh_5_6_redacted.jpg` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất bản thảo nội dung và bộ ảnh đã che mờ.
+- **Chỉ dẫn cho Agent tiếp theo**: Chờ tác giả xác nhận các mục `[NEED AUTHOR CONFIRMATION: ...]` và `[NEED SOURCE: ...]` trước khi xuất bản `.docx` hoàn chỉnh (bao gồm phần `PHỤ LỤC`).
+
+### 📌 [2026-11-28 18:52] - Hiển Thị Bài Tập Củng Cố Ở Tab Tài Liệu PDF & Sửa Văn Phong Chọn Đề Thi (`ver:1.11.28.1852`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cập nhật `src/learn/LearnLessonDetailApp.tsx`: Đưa khối **Bài Tập Củng Cố Kiến Thức** (`lesson.attachedExams`) ra ngoài nhánh `viewTab === 'file'` để hiển thị đầy đủ trên cả tab Tài liệu PDF lẫn tab Bài giảng Canvas.
+  2. Cập nhật `src/learn/components/CopilotInspectorDrawer.tsx`: Sửa văn phong nút `Tìm & Chọn Đề Thi Từ /exam (Khung To)` thành `Chọn đề thi` và bỏ đường dẫn `/exam` khỏi mô tả.
+  3. Cập nhật phiên bản `ver:1.11.28.1852` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/LearnLessonDetailApp.tsx`
+  - `src/learn/components/CopilotInspectorDrawer.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 434/434.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 18:48] - Chuẩn Hóa Văn Phong Giao Diện Tạo Bài Học Giáo Viên (`ver:1.11.28.1848`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Rà soát và chuẩn hóa văn phong giao diện trong `src/learn/TeacherLearnEditorApp.tsx` theo quy chuẩn ngắn gọn, tự nhiên, loại bỏ các ghi chú trong ngoặc đơn và viết hoa tiêu đề thừa trên nhãn, nút bấm, placeholder và thông báo toast (`Đăng bài`, `Lưu nháp`, `Vẽ đồ thị`, `Tiêu đề bài giảng`, `Môn học`, `Khối lớp`, `Niên khóa`, `Chuyển đổi tài liệu bằng AI`, v.v.).
+  2. Cập nhật phiên bản `ver:1.11.28.1848` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/TeacherLearnEditorApp.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đang kiểm tra `npm run check`.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 12:54] - Cập Nhật Hướng Dẫn Sử Dụng Lên Phiên Bản `ver:1.11.28.1246`
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung các tính năng mới từ `ver:1.11.28.1225` vào [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) (`LCRichEditor` màu Alpha + ImgBB Modal lịch sử ảnh + 5 nhóm ký hiệu Toán, tùy chọn `Cho phép In / PDF` trên bài giảng số, trang Mã nguồn mở `https://lceduvn.web.app/licenses/`).
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) lên `ver:1.11.28.1246` với đầy đủ nội dung mới và 100% URL đầy đủ `https://lceduvn.web.app/<link>`.
+- **Danh sách file đã thay đổi**:
+  - `FEATURE_CATALOG.md`
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:24] - Bổ Sung Quy Tắc Danh Mục Tính Năng & Khởi Tạo `FEATURE_CATALOG.md`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thêm mục **QUY TẮC GHI NHẬN DANH MỤC TÍNH NĂNG & CẬP NHẬT HƯỚNG DẪN SỬ DỤNG** vào `.agents/AGENTS.md` (yêu cầu ghi đủ: Link `https://lceduvn.web.app/<link>`, Tên tính năng, Cách sử dụng, Lưu ý, Mã phiên bản).
+  2. Khởi tạo [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) làm nơi lưu trữ tập trung các tính năng mới và cập nhật để bổ sung vào `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx` khi được yêu cầu.
+- **Danh sách file đã thay đổi**:
+  - `.agents/AGENTS.md`: Thêm quy tắc ghi nhận danh mục tính năng.
+  - `FEATURE_CATALOG.md`: Khởi tạo bảng danh mục tính năng chuẩn 5 cột.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:25] - Nâng Cấp Learn (In/PDF, Sửa Thẻ HTML Đề Mục), LCRichEditor (Màu Alpha, ImgBB Modal, Ký Hiệu Toán) & Trang Mã Nguồn Mở (`ver:1.11.28.1225`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Tạo component khung nổi cỡ lớn dùng chung `src/components/LCFloatingModal.tsx`** và bổ sung quy chuẩn `QUY CHUẨN KHUNG NỔI CỠ LỚN DÙNG CHUNG (LCFLOATINGMODAL)` vào `.agents/AGENTS.md`.
+  2. **Sửa trang `/learn/...` & trang tạo bài học**:
+     - `src/learn/LearnLessonDetailApp.tsx`: Nút `In / Xuất PDF` chỉ hiển thị khi ở chế độ Canvas (`viewTab !== 'file'`) và giáo viên bật cho phép tải về (`lesson.allowDownload || lesson.originalDocument?.allowDownload`).
+     - `src/learn/TeacherLearnEditorApp.tsx` & `src/learn/types.ts`: Bổ sung tùy chọn `Cho phép In / PDF` (`allowDownload`) khi tạo/sửa bài học.
+     - `src/learn/components/LearnBlockRenderer.tsx`: Thêm `cleanHtmlText` loại bỏ các thẻ HTML thô (`<p>`, `</p>`, ...) khỏi đề mục và đoạn văn trước khi render qua `LatexRenderer`.
+  3. **Nâng cấp `src/components/LCRichEditor.tsx`**:
+     - Bộ chọn màu tự do (`<input type="color">`) kèm thanh trượt kênh Alpha (`rgba(...)`).
+     - Nút `Tải ảnh lên ImgBB` mở `LCFloatingModal` hỗ trợ kéo thả ảnh, chọn tệp và hiển thị lưới ảnh đã từng tải lên (lưu `lc_imgbb_history` trong `localStorage`, hiển thị hình thu nhỏ tiết kiệm tài nguyên).
+     - Mở rộng bảng ký tự toán học (`∑`) thành 5 nhóm đầy đủ chuẩn LaTeX/KaTeX (Đại số, Giải tích, Hình học, Tập hợp & Logic, Hy Lạp).
+  4. **Tạo trang Thông Tin Mã Nguồn Mở & Giấy Phép**:
+     - Tạo `src/components/OpenSourceCreditsApp.tsx` và gắn route `/credits`, `/open-source` vào `src/admin/edu/AppShell.tsx`.
+  5. **Cập nhật phiên bản**: `ver:1.11.28.1225` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Trạng thái**: `npm run check` PASS 433/433, đang build `admin-edu`.
+- **Chỉ dẫn cho Agent tiếp theo**: Kiểm tra lại trên trình duyệt các trang `/learn/86lkab`, `/learn/trtk7c`, `/credits` và các nút mới trong `LCRichEditor`.
+
+### 📌 [2026-11-28 11:52] - Sửa Lệch Toàn Bộ 23 Ảnh Chú Thích, Chuẩn Hóa Thông Số & Bổ Sung Công Cụ Dùng Chung + Phím Tắt
+- **Nhiệm vụ đã thực hiện**:
+  1. Thay toàn bộ tọa độ cứng trong `build_user_guide.py` bằng hàm tra cứu động `union_boxes` / `find_box` từ `metadata.json` để căn chuẩn xác 100% khung khoanh vùng, mũi tên và số thứ tự trên cả 23 ảnh.
+  2. Sửa thông số tốc độ Phòng Thí nghiệm Vật lý 3D thành **`0.1x – 5.0x`** (theo đúng `FloatingPlaybackDock.tsx`).
+  3. Bổ sung mục **Công cụ dùng chung: Nhập liệu LC (`LCRichEditor`) & Phím tắt hệ thống** (chi tiết toàn bộ nút thanh công cụ, `$LaTeX$`/`$$LaTeX$$`, `@lcid`, `#hashtag`, upload ảnh WebP, file 25MB, và bảng phím tắt `Ctrl+B/I/U/K/Z/Y`, `Ctrl+Shift+X`).
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hoàn chỉnh đã sửa lệch ảnh, chuẩn thông số và đầy đủ chi tiết.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-27 22:53] - Cập Nhật Tài Liệu Hướng Dẫn Sử Dụng Bản Mới Nhất (`ver:1.11.27.2241`) & Chuẩn Hóa Đường Dẫn Đầy Đủ
+- **Nhiệm vụ đã thực hiện**:
+  1. Chụp lại toàn bộ 23 ảnh màn hình thực tế từ phiên bản mới nhất (`ver:1.11.27.2241`) và chú thích lại khung khoanh vùng, mũi tên, số thứ tự từng bước.
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) phản ánh đầy đủ các nâng cấp mới nhất:
+     - Thí nghiệm Vật lý 3D (`https://lceduvn.web.app/physics-lab/`): bố cục 3 cột đều nhau, đơn vị `cm` trên cả 3 mô hình, đồ thị/vòng tròn pha HiDPI, thanh năng lượng 60fps, thanh kéo vị trí tự do `[-A, +A]`, giữ trạng thái dừng khi chỉnh thông số.
+     - Lớp học (`https://lceduvn.web.app/class` & `https://lceduvn.web.app/teacher/class`): Khung chọn tìm kiếm nổi (Searchable Picker Modal) và lưới nút bấm chọn Khối lớp.
+  3. Chuẩn hóa 100% đường dẫn trong tài liệu sang dạng đầy đủ `https://lceduvn.web.app/<link>` (không còn link rút gọn `/<link>`).
+  4. Bổ sung quy tắc **QUY CHUẨN ĐƯỜNG DẪN THẬT ĐẦY ĐỦ (FULL URL RULE)** vào `.agents/AGENTS.md` áp dụng cho toàn hệ thống.
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Bản hướng dẫn cập nhật mới nhất `ver:1.11.27.2241` với 100% URL đầy đủ.
+  - `.agents/AGENTS.md`: Thêm quy chuẩn đường dẫn thật đầy đủ.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra tự động không còn link rút gọn trong file DOCX.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục tuân thủ quy chuẩn đường dẫn đầy đủ `https://lceduvn.web.app/<link>` trên mọi tài liệu và nội dung người dùng.
+
 ### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
 - **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
 - **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
@@ -1374,6 +2285,183 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
+- **Nhiệm vụ đã thực hiện**:
+  1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
+  2. Chuẩn hóa `TÀI LIỆU THAM KHẢO` trên trang riêng: sắp xếp A–Z theo họ tác giả/tổ chức, không đánh số, thụt lề treo (`hanging indent`).
+  3. Xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:41] - Tinh Chỉnh Làm Mờ Mịn & Gọn Cho Ảnh Lớp Học Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế bộ lọc làm mờ vuông góc bằng `gblur` (Gaussian blur mịn) với vùng chọn ôm sát khuôn mặt/đầu hơn trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg` và xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:32] - Mở Rộng Nội Dung & Nâng Tầm Văn Phong `Báo cáo KHKT LC Edu.docx` (~14–15 Trang)
+- **Nhiệm vụ đã thực hiện**: Mở rộng phân tích sư phạm, lý luận, quy trình 4 bước và diễn giải số liệu `11A4` (`N = 35`) trong `tools/doc_generators/build_khkt_report.py` với văn phong học thuật truyền cảm về `LC Edu`, đồng thời giữ nguyên cấu trúc, ẩn danh và giới hạn ≤ 15 trang phần nội dung chính.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:25] - Khôi Phục Đầy Đủ Cấu Trúc `MẪU.docx` & Chuẩn Hóa Thực Nghiệm 1 Nhóm (`11A4`, `N = 35`) Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Loại bỏ hoàn toàn nhóm đối chứng (`11A5`, `42` HS, `84` HS), chuẩn hóa toàn bộ báo cáo theo thiết kế thực nghiệm một nhóm Pre-test / Post-test trên lớp `11A4` (`N = 35` HS) với số liệu thực tế từ `ĐIỂM TRC SAU THỰC NGHIỆM.xlsx`.
+  2. Khôi phục đầy đủ cấu trúc 6 phần từ `documents/MẪU.docx` (`I. Lí do chọn đề tài`, `II. Khái quát...` 1–3, `III. Phương pháp...` 1–3, `IV. Tiến hành...` 1–4, `V. Phân tích kết quả` 1–5, `VI. Kết luận` 1–3) và `TÀI LIỆU THAM KHẢO` trên trang riêng không đánh số.
+  3. Bổ sung thống kê câu hỏi cuối Google Form (`N = 65`) về nhu cầu giải pháp/công cụ hỗ trợ học tập.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:14] - Thay Thế Biểu Đồ Sắc Nét Cho `Hình 3.1` – `Hình 3.3` Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế 3 ảnh chụp toàn trình duyệt bằng ảnh chụp gọn từng thẻ biểu đồ sắc nét (`Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`) từ Google Form và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:05] - Tích Hợp Số Liệu Google Form & Ảnh Teacher/Admin Hub Vào `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thu thập số liệu và biểu đồ thực tế từ Google Form khảo sát (`N = 66` lượt phản hồi) qua trình duyệt: tích hợp phân tích tỷ lệ học sinh bị "ngợp" công thức (57,6%), bối rối với bài toán biến đổi nhiều đại lượng (33,8%), mơ hồ (12,3%) và lỗi dấu (+)/(-) (41,5%) kèm 3 biểu đồ (`Hình 3.1` – `Hình 3.3`) vào mục `III.1`.
+  2. Chụp và nhúng ảnh `Teacher Hub` (`Hình 4.1`) và `Admin Hub` (`Hình 4.2`) từ `https://lceduvn.web.app` vào mục `IV.2.5`.
+  3. Xóa toàn bộ `[PENDING BROWSER CAPTURE: ...]` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`, `Teacher_Hub.png`, `Admin_Hub.png` (mới)
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%, không còn placeholder.
+
+### 📌 [2026-11-28 21:37] - Làm Sạch Chú Thích Ảnh Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Loại bỏ toàn bộ các ghi chú trong ngoặc đơn về việc làm mờ/che thông tin khỏi chú thích `Hình 5.1`, `Hình 5.2`, `Hình 5.3`, `Hình 5.5`, `Hình 5.6` trong `tools/doc_generators/build_khkt_report.py` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` (giữ nguyên toàn bộ nội dung, số liệu, hình ảnh và định dạng).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-28 21:32] - Tạo Báo Cáo KHKT Hoàn Chỉnh `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Phân tích dữ liệu điểm thực nghiệm ẩn danh hoàn toàn từ `documents/ĐIỂM TRC SAU THỰC NGHIỆM.xlsx` ($N = 35$ HS lớp 11A4: Pre-test $\bar{X} = 6{,}83$, $S = 1{,}52$; Post-test $\bar{X} = 7{,}33$, $S = 1{,}77$, Giỏi tăng từ 31,4% lên 51,4%, $t_{\text{paired}} = 2{,}32$, $p < 0{,}05$).
+  2. Biên soạn và xuất bản `documents/Báo cáo KHKT LC Edu.docx` qua script `tools/doc_generators/build_khkt_report.py` theo đúng quy chuẩn A4, lề Trái 3cm / Phải-Trên-Dưới 2cm, giãn dòng đơn (1.0), font Times New Roman 14pt, chuẩn hóa tên `LC Edu` và nhúng 6 ảnh thực nghiệm đã che mờ (`documents/images_redacted/Hinh_5_1_redacted.jpg` – `Hinh_5_6_redacted.jpg`).
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/Báo cáo KHKT LC Edu.docx` (mới)
+  - `tools/doc_generators/build_khkt_report.py` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất xuất file `.docx` (ước tính ~8–10 trang A4, đảm bảo ≤ 15 trang).
+- **Chỉ dẫn cho Agent tiếp theo**: Mở `documents/Báo cáo KHKT LC Edu.docx` bằng Microsoft Word để kiểm tra số trang chính xác và ghép thêm phần `PHỤ LỤC` khi hoàn thiện bản nộp.
+
+### 📌 [2026-11-28 21:12] - Rà Soát, Chuẩn Hóa Nội Dung & Che Mờ Ảnh Báo Cáo KHKT (`documents/MẪU.docx`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Trích xuất toàn bộ nội dung văn bản và 11 tệp ảnh từ `documents/MẪU.docx`.
+  2. Rà soát và biên tập lại toàn bộ bản thảo báo cáo KHKT (trừ phần `PHỤ LỤC`) theo chuẩn Bộ GD&ĐT và phương pháp luận nghiên cứu giáo dục: sửa lỗi chính tả tiêu đề (`DAO ĐỘNG CƯO HỌC` → `DAO ĐỘNG CƠ HỌC`), chuẩn hóa thuật ngữ (`LCEdu`, `phiếu khảo sát`), điều chỉnh văn phong khách quan, đối chiếu lại sĩ số/tên lớp (`11A4` vs `11A5`, `35` vs `42` HS), làm rõ đóng góp kỹ thuật của học sinh trên `LCEdu` và các yếu tố gây nhiễu sư phạm, chuẩn hóa tài liệu tham khảo và gắn thẻ `[NEED AUTHOR CONFIRMATION: ...]` / `[NEED SOURCE: ...]`.
+  3. Che mờ (redact) toàn bộ khuôn mặt/đầu giáo viên & học sinh, tên/biệt danh học sinh trên giao diện Quiz/Ma trận lớp và thanh trình duyệt phụ trong các ảnh `Hình 5.1` – `Hình 5.6`, lưu tại `documents/images_redacted/Hinh_5_1_redacted.jpg` đến `Hinh_5_6_redacted.jpg`.
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg` ... `Hinh_5_6_redacted.jpg` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất bản thảo nội dung và bộ ảnh đã che mờ.
+- **Chỉ dẫn cho Agent tiếp theo**: Chờ tác giả xác nhận các mục `[NEED AUTHOR CONFIRMATION: ...]` và `[NEED SOURCE: ...]` trước khi xuất bản `.docx` hoàn chỉnh (bao gồm phần `PHỤ LỤC`).
+
+### 📌 [2026-11-28 18:52] - Hiển Thị Bài Tập Củng Cố Ở Tab Tài Liệu PDF & Sửa Văn Phong Chọn Đề Thi (`ver:1.11.28.1852`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cập nhật `src/learn/LearnLessonDetailApp.tsx`: Đưa khối **Bài Tập Củng Cố Kiến Thức** (`lesson.attachedExams`) ra ngoài nhánh `viewTab === 'file'` để hiển thị đầy đủ trên cả tab Tài liệu PDF lẫn tab Bài giảng Canvas.
+  2. Cập nhật `src/learn/components/CopilotInspectorDrawer.tsx`: Sửa văn phong nút `Tìm & Chọn Đề Thi Từ /exam (Khung To)` thành `Chọn đề thi` và bỏ đường dẫn `/exam` khỏi mô tả.
+  3. Cập nhật phiên bản `ver:1.11.28.1852` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/LearnLessonDetailApp.tsx`
+  - `src/learn/components/CopilotInspectorDrawer.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 434/434.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 18:48] - Chuẩn Hóa Văn Phong Giao Diện Tạo Bài Học Giáo Viên (`ver:1.11.28.1848`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Rà soát và chuẩn hóa văn phong giao diện trong `src/learn/TeacherLearnEditorApp.tsx` theo quy chuẩn ngắn gọn, tự nhiên, loại bỏ các ghi chú trong ngoặc đơn và viết hoa tiêu đề thừa trên nhãn, nút bấm, placeholder và thông báo toast (`Đăng bài`, `Lưu nháp`, `Vẽ đồ thị`, `Tiêu đề bài giảng`, `Môn học`, `Khối lớp`, `Niên khóa`, `Chuyển đổi tài liệu bằng AI`, v.v.).
+  2. Cập nhật phiên bản `ver:1.11.28.1848` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/TeacherLearnEditorApp.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đang kiểm tra `npm run check`.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 12:54] - Cập Nhật Hướng Dẫn Sử Dụng Lên Phiên Bản `ver:1.11.28.1246`
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung các tính năng mới từ `ver:1.11.28.1225` vào [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) (`LCRichEditor` màu Alpha + ImgBB Modal lịch sử ảnh + 5 nhóm ký hiệu Toán, tùy chọn `Cho phép In / PDF` trên bài giảng số, trang Mã nguồn mở `https://lceduvn.web.app/licenses/`).
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) lên `ver:1.11.28.1246` với đầy đủ nội dung mới và 100% URL đầy đủ `https://lceduvn.web.app/<link>`.
+- **Danh sách file đã thay đổi**:
+  - `FEATURE_CATALOG.md`
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:24] - Bổ Sung Quy Tắc Danh Mục Tính Năng & Khởi Tạo `FEATURE_CATALOG.md`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thêm mục **QUY TẮC GHI NHẬN DANH MỤC TÍNH NĂNG & CẬP NHẬT HƯỚNG DẪN SỬ DỤNG** vào `.agents/AGENTS.md` (yêu cầu ghi đủ: Link `https://lceduvn.web.app/<link>`, Tên tính năng, Cách sử dụng, Lưu ý, Mã phiên bản).
+  2. Khởi tạo [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) làm nơi lưu trữ tập trung các tính năng mới và cập nhật để bổ sung vào `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx` khi được yêu cầu.
+- **Danh sách file đã thay đổi**:
+  - `.agents/AGENTS.md`: Thêm quy tắc ghi nhận danh mục tính năng.
+  - `FEATURE_CATALOG.md`: Khởi tạo bảng danh mục tính năng chuẩn 5 cột.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:25] - Nâng Cấp Learn (In/PDF, Sửa Thẻ HTML Đề Mục), LCRichEditor (Màu Alpha, ImgBB Modal, Ký Hiệu Toán) & Trang Mã Nguồn Mở (`ver:1.11.28.1225`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Tạo component khung nổi cỡ lớn dùng chung `src/components/LCFloatingModal.tsx`** và bổ sung quy chuẩn `QUY CHUẨN KHUNG NỔI CỠ LỚN DÙNG CHUNG (LCFLOATINGMODAL)` vào `.agents/AGENTS.md`.
+  2. **Sửa trang `/learn/...` & trang tạo bài học**:
+     - `src/learn/LearnLessonDetailApp.tsx`: Nút `In / Xuất PDF` chỉ hiển thị khi ở chế độ Canvas (`viewTab !== 'file'`) và giáo viên bật cho phép tải về (`lesson.allowDownload || lesson.originalDocument?.allowDownload`).
+     - `src/learn/TeacherLearnEditorApp.tsx` & `src/learn/types.ts`: Bổ sung tùy chọn `Cho phép In / PDF` (`allowDownload`) khi tạo/sửa bài học.
+     - `src/learn/components/LearnBlockRenderer.tsx`: Thêm `cleanHtmlText` loại bỏ các thẻ HTML thô (`<p>`, `</p>`, ...) khỏi đề mục và đoạn văn trước khi render qua `LatexRenderer`.
+  3. **Nâng cấp `src/components/LCRichEditor.tsx`**:
+     - Bộ chọn màu tự do (`<input type="color">`) kèm thanh trượt kênh Alpha (`rgba(...)`).
+     - Nút `Tải ảnh lên ImgBB` mở `LCFloatingModal` hỗ trợ kéo thả ảnh, chọn tệp và hiển thị lưới ảnh đã từng tải lên (lưu `lc_imgbb_history` trong `localStorage`, hiển thị hình thu nhỏ tiết kiệm tài nguyên).
+     - Mở rộng bảng ký tự toán học (`∑`) thành 5 nhóm đầy đủ chuẩn LaTeX/KaTeX (Đại số, Giải tích, Hình học, Tập hợp & Logic, Hy Lạp).
+  4. **Tạo trang Thông Tin Mã Nguồn Mở & Giấy Phép**:
+     - Tạo `src/components/OpenSourceCreditsApp.tsx` và gắn route `/credits`, `/open-source` vào `src/admin/edu/AppShell.tsx`.
+  5. **Cập nhật phiên bản**: `ver:1.11.28.1225` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Trạng thái**: `npm run check` PASS 433/433, đang build `admin-edu`.
+- **Chỉ dẫn cho Agent tiếp theo**: Kiểm tra lại trên trình duyệt các trang `/learn/86lkab`, `/learn/trtk7c`, `/credits` và các nút mới trong `LCRichEditor`.
+
+### 📌 [2026-11-28 11:52] - Sửa Lệch Toàn Bộ 23 Ảnh Chú Thích, Chuẩn Hóa Thông Số & Bổ Sung Công Cụ Dùng Chung + Phím Tắt
+- **Nhiệm vụ đã thực hiện**:
+  1. Thay toàn bộ tọa độ cứng trong `build_user_guide.py` bằng hàm tra cứu động `union_boxes` / `find_box` từ `metadata.json` để căn chuẩn xác 100% khung khoanh vùng, mũi tên và số thứ tự trên cả 23 ảnh.
+  2. Sửa thông số tốc độ Phòng Thí nghiệm Vật lý 3D thành **`0.1x – 5.0x`** (theo đúng `FloatingPlaybackDock.tsx`).
+  3. Bổ sung mục **Công cụ dùng chung: Nhập liệu LC (`LCRichEditor`) & Phím tắt hệ thống** (chi tiết toàn bộ nút thanh công cụ, `$LaTeX$`/`$$LaTeX$$`, `@lcid`, `#hashtag`, upload ảnh WebP, file 25MB, và bảng phím tắt `Ctrl+B/I/U/K/Z/Y`, `Ctrl+Shift+X`).
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hoàn chỉnh đã sửa lệch ảnh, chuẩn thông số và đầy đủ chi tiết.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-27 22:53] - Cập Nhật Tài Liệu Hướng Dẫn Sử Dụng Bản Mới Nhất (`ver:1.11.27.2241`) & Chuẩn Hóa Đường Dẫn Đầy Đủ
+- **Nhiệm vụ đã thực hiện**:
+  1. Chụp lại toàn bộ 23 ảnh màn hình thực tế từ phiên bản mới nhất (`ver:1.11.27.2241`) và chú thích lại khung khoanh vùng, mũi tên, số thứ tự từng bước.
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) phản ánh đầy đủ các nâng cấp mới nhất:
+     - Thí nghiệm Vật lý 3D (`https://lceduvn.web.app/physics-lab/`): bố cục 3 cột đều nhau, đơn vị `cm` trên cả 3 mô hình, đồ thị/vòng tròn pha HiDPI, thanh năng lượng 60fps, thanh kéo vị trí tự do `[-A, +A]`, giữ trạng thái dừng khi chỉnh thông số.
+     - Lớp học (`https://lceduvn.web.app/class` & `https://lceduvn.web.app/teacher/class`): Khung chọn tìm kiếm nổi (Searchable Picker Modal) và lưới nút bấm chọn Khối lớp.
+  3. Chuẩn hóa 100% đường dẫn trong tài liệu sang dạng đầy đủ `https://lceduvn.web.app/<link>` (không còn link rút gọn `/<link>`).
+  4. Bổ sung quy tắc **QUY CHUẨN ĐƯỜNG DẪN THẬT ĐẦY ĐỦ (FULL URL RULE)** vào `.agents/AGENTS.md` áp dụng cho toàn hệ thống.
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Bản hướng dẫn cập nhật mới nhất `ver:1.11.27.2241` với 100% URL đầy đủ.
+  - `.agents/AGENTS.md`: Thêm quy chuẩn đường dẫn thật đầy đủ.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra tự động không còn link rút gọn trong file DOCX.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục tuân thủ quy chuẩn đường dẫn đầy đủ `https://lceduvn.web.app/<link>` trên mọi tài liệu và nội dung người dùng.
 
 ### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
 - **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
@@ -2122,6 +3210,183 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 - **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục hỗ trợ người dùng theo dõi và nâng cao trải nghiệm khảo thí.
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
+- **Nhiệm vụ đã thực hiện**:
+  1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
+  2. Chuẩn hóa `TÀI LIỆU THAM KHẢO` trên trang riêng: sắp xếp A–Z theo họ tác giả/tổ chức, không đánh số, thụt lề treo (`hanging indent`).
+  3. Xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:41] - Tinh Chỉnh Làm Mờ Mịn & Gọn Cho Ảnh Lớp Học Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế bộ lọc làm mờ vuông góc bằng `gblur` (Gaussian blur mịn) với vùng chọn ôm sát khuôn mặt/đầu hơn trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg` và xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:32] - Mở Rộng Nội Dung & Nâng Tầm Văn Phong `Báo cáo KHKT LC Edu.docx` (~14–15 Trang)
+- **Nhiệm vụ đã thực hiện**: Mở rộng phân tích sư phạm, lý luận, quy trình 4 bước và diễn giải số liệu `11A4` (`N = 35`) trong `tools/doc_generators/build_khkt_report.py` với văn phong học thuật truyền cảm về `LC Edu`, đồng thời giữ nguyên cấu trúc, ẩn danh và giới hạn ≤ 15 trang phần nội dung chính.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:25] - Khôi Phục Đầy Đủ Cấu Trúc `MẪU.docx` & Chuẩn Hóa Thực Nghiệm 1 Nhóm (`11A4`, `N = 35`) Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Loại bỏ hoàn toàn nhóm đối chứng (`11A5`, `42` HS, `84` HS), chuẩn hóa toàn bộ báo cáo theo thiết kế thực nghiệm một nhóm Pre-test / Post-test trên lớp `11A4` (`N = 35` HS) với số liệu thực tế từ `ĐIỂM TRC SAU THỰC NGHIỆM.xlsx`.
+  2. Khôi phục đầy đủ cấu trúc 6 phần từ `documents/MẪU.docx` (`I. Lí do chọn đề tài`, `II. Khái quát...` 1–3, `III. Phương pháp...` 1–3, `IV. Tiến hành...` 1–4, `V. Phân tích kết quả` 1–5, `VI. Kết luận` 1–3) và `TÀI LIỆU THAM KHẢO` trên trang riêng không đánh số.
+  3. Bổ sung thống kê câu hỏi cuối Google Form (`N = 65`) về nhu cầu giải pháp/công cụ hỗ trợ học tập.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:14] - Thay Thế Biểu Đồ Sắc Nét Cho `Hình 3.1` – `Hình 3.3` Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế 3 ảnh chụp toàn trình duyệt bằng ảnh chụp gọn từng thẻ biểu đồ sắc nét (`Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`) từ Google Form và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:05] - Tích Hợp Số Liệu Google Form & Ảnh Teacher/Admin Hub Vào `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thu thập số liệu và biểu đồ thực tế từ Google Form khảo sát (`N = 66` lượt phản hồi) qua trình duyệt: tích hợp phân tích tỷ lệ học sinh bị "ngợp" công thức (57,6%), bối rối với bài toán biến đổi nhiều đại lượng (33,8%), mơ hồ (12,3%) và lỗi dấu (+)/(-) (41,5%) kèm 3 biểu đồ (`Hình 3.1` – `Hình 3.3`) vào mục `III.1`.
+  2. Chụp và nhúng ảnh `Teacher Hub` (`Hình 4.1`) và `Admin Hub` (`Hình 4.2`) từ `https://lceduvn.web.app` vào mục `IV.2.5`.
+  3. Xóa toàn bộ `[PENDING BROWSER CAPTURE: ...]` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`, `Teacher_Hub.png`, `Admin_Hub.png` (mới)
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%, không còn placeholder.
+
+### 📌 [2026-11-28 21:37] - Làm Sạch Chú Thích Ảnh Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Loại bỏ toàn bộ các ghi chú trong ngoặc đơn về việc làm mờ/che thông tin khỏi chú thích `Hình 5.1`, `Hình 5.2`, `Hình 5.3`, `Hình 5.5`, `Hình 5.6` trong `tools/doc_generators/build_khkt_report.py` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` (giữ nguyên toàn bộ nội dung, số liệu, hình ảnh và định dạng).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-28 21:32] - Tạo Báo Cáo KHKT Hoàn Chỉnh `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Phân tích dữ liệu điểm thực nghiệm ẩn danh hoàn toàn từ `documents/ĐIỂM TRC SAU THỰC NGHIỆM.xlsx` ($N = 35$ HS lớp 11A4: Pre-test $\bar{X} = 6{,}83$, $S = 1{,}52$; Post-test $\bar{X} = 7{,}33$, $S = 1{,}77$, Giỏi tăng từ 31,4% lên 51,4%, $t_{\text{paired}} = 2{,}32$, $p < 0{,}05$).
+  2. Biên soạn và xuất bản `documents/Báo cáo KHKT LC Edu.docx` qua script `tools/doc_generators/build_khkt_report.py` theo đúng quy chuẩn A4, lề Trái 3cm / Phải-Trên-Dưới 2cm, giãn dòng đơn (1.0), font Times New Roman 14pt, chuẩn hóa tên `LC Edu` và nhúng 6 ảnh thực nghiệm đã che mờ (`documents/images_redacted/Hinh_5_1_redacted.jpg` – `Hinh_5_6_redacted.jpg`).
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/Báo cáo KHKT LC Edu.docx` (mới)
+  - `tools/doc_generators/build_khkt_report.py` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất xuất file `.docx` (ước tính ~8–10 trang A4, đảm bảo ≤ 15 trang).
+- **Chỉ dẫn cho Agent tiếp theo**: Mở `documents/Báo cáo KHKT LC Edu.docx` bằng Microsoft Word để kiểm tra số trang chính xác và ghép thêm phần `PHỤ LỤC` khi hoàn thiện bản nộp.
+
+### 📌 [2026-11-28 21:12] - Rà Soát, Chuẩn Hóa Nội Dung & Che Mờ Ảnh Báo Cáo KHKT (`documents/MẪU.docx`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Trích xuất toàn bộ nội dung văn bản và 11 tệp ảnh từ `documents/MẪU.docx`.
+  2. Rà soát và biên tập lại toàn bộ bản thảo báo cáo KHKT (trừ phần `PHỤ LỤC`) theo chuẩn Bộ GD&ĐT và phương pháp luận nghiên cứu giáo dục: sửa lỗi chính tả tiêu đề (`DAO ĐỘNG CƯO HỌC` → `DAO ĐỘNG CƠ HỌC`), chuẩn hóa thuật ngữ (`LCEdu`, `phiếu khảo sát`), điều chỉnh văn phong khách quan, đối chiếu lại sĩ số/tên lớp (`11A4` vs `11A5`, `35` vs `42` HS), làm rõ đóng góp kỹ thuật của học sinh trên `LCEdu` và các yếu tố gây nhiễu sư phạm, chuẩn hóa tài liệu tham khảo và gắn thẻ `[NEED AUTHOR CONFIRMATION: ...]` / `[NEED SOURCE: ...]`.
+  3. Che mờ (redact) toàn bộ khuôn mặt/đầu giáo viên & học sinh, tên/biệt danh học sinh trên giao diện Quiz/Ma trận lớp và thanh trình duyệt phụ trong các ảnh `Hình 5.1` – `Hình 5.6`, lưu tại `documents/images_redacted/Hinh_5_1_redacted.jpg` đến `Hinh_5_6_redacted.jpg`.
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg` ... `Hinh_5_6_redacted.jpg` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất bản thảo nội dung và bộ ảnh đã che mờ.
+- **Chỉ dẫn cho Agent tiếp theo**: Chờ tác giả xác nhận các mục `[NEED AUTHOR CONFIRMATION: ...]` và `[NEED SOURCE: ...]` trước khi xuất bản `.docx` hoàn chỉnh (bao gồm phần `PHỤ LỤC`).
+
+### 📌 [2026-11-28 18:52] - Hiển Thị Bài Tập Củng Cố Ở Tab Tài Liệu PDF & Sửa Văn Phong Chọn Đề Thi (`ver:1.11.28.1852`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cập nhật `src/learn/LearnLessonDetailApp.tsx`: Đưa khối **Bài Tập Củng Cố Kiến Thức** (`lesson.attachedExams`) ra ngoài nhánh `viewTab === 'file'` để hiển thị đầy đủ trên cả tab Tài liệu PDF lẫn tab Bài giảng Canvas.
+  2. Cập nhật `src/learn/components/CopilotInspectorDrawer.tsx`: Sửa văn phong nút `Tìm & Chọn Đề Thi Từ /exam (Khung To)` thành `Chọn đề thi` và bỏ đường dẫn `/exam` khỏi mô tả.
+  3. Cập nhật phiên bản `ver:1.11.28.1852` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/LearnLessonDetailApp.tsx`
+  - `src/learn/components/CopilotInspectorDrawer.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 434/434.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 18:48] - Chuẩn Hóa Văn Phong Giao Diện Tạo Bài Học Giáo Viên (`ver:1.11.28.1848`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Rà soát và chuẩn hóa văn phong giao diện trong `src/learn/TeacherLearnEditorApp.tsx` theo quy chuẩn ngắn gọn, tự nhiên, loại bỏ các ghi chú trong ngoặc đơn và viết hoa tiêu đề thừa trên nhãn, nút bấm, placeholder và thông báo toast (`Đăng bài`, `Lưu nháp`, `Vẽ đồ thị`, `Tiêu đề bài giảng`, `Môn học`, `Khối lớp`, `Niên khóa`, `Chuyển đổi tài liệu bằng AI`, v.v.).
+  2. Cập nhật phiên bản `ver:1.11.28.1848` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/TeacherLearnEditorApp.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đang kiểm tra `npm run check`.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 12:54] - Cập Nhật Hướng Dẫn Sử Dụng Lên Phiên Bản `ver:1.11.28.1246`
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung các tính năng mới từ `ver:1.11.28.1225` vào [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) (`LCRichEditor` màu Alpha + ImgBB Modal lịch sử ảnh + 5 nhóm ký hiệu Toán, tùy chọn `Cho phép In / PDF` trên bài giảng số, trang Mã nguồn mở `https://lceduvn.web.app/licenses/`).
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) lên `ver:1.11.28.1246` với đầy đủ nội dung mới và 100% URL đầy đủ `https://lceduvn.web.app/<link>`.
+- **Danh sách file đã thay đổi**:
+  - `FEATURE_CATALOG.md`
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:24] - Bổ Sung Quy Tắc Danh Mục Tính Năng & Khởi Tạo `FEATURE_CATALOG.md`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thêm mục **QUY TẮC GHI NHẬN DANH MỤC TÍNH NĂNG & CẬP NHẬT HƯỚNG DẪN SỬ DỤNG** vào `.agents/AGENTS.md` (yêu cầu ghi đủ: Link `https://lceduvn.web.app/<link>`, Tên tính năng, Cách sử dụng, Lưu ý, Mã phiên bản).
+  2. Khởi tạo [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) làm nơi lưu trữ tập trung các tính năng mới và cập nhật để bổ sung vào `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx` khi được yêu cầu.
+- **Danh sách file đã thay đổi**:
+  - `.agents/AGENTS.md`: Thêm quy tắc ghi nhận danh mục tính năng.
+  - `FEATURE_CATALOG.md`: Khởi tạo bảng danh mục tính năng chuẩn 5 cột.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:25] - Nâng Cấp Learn (In/PDF, Sửa Thẻ HTML Đề Mục), LCRichEditor (Màu Alpha, ImgBB Modal, Ký Hiệu Toán) & Trang Mã Nguồn Mở (`ver:1.11.28.1225`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Tạo component khung nổi cỡ lớn dùng chung `src/components/LCFloatingModal.tsx`** và bổ sung quy chuẩn `QUY CHUẨN KHUNG NỔI CỠ LỚN DÙNG CHUNG (LCFLOATINGMODAL)` vào `.agents/AGENTS.md`.
+  2. **Sửa trang `/learn/...` & trang tạo bài học**:
+     - `src/learn/LearnLessonDetailApp.tsx`: Nút `In / Xuất PDF` chỉ hiển thị khi ở chế độ Canvas (`viewTab !== 'file'`) và giáo viên bật cho phép tải về (`lesson.allowDownload || lesson.originalDocument?.allowDownload`).
+     - `src/learn/TeacherLearnEditorApp.tsx` & `src/learn/types.ts`: Bổ sung tùy chọn `Cho phép In / PDF` (`allowDownload`) khi tạo/sửa bài học.
+     - `src/learn/components/LearnBlockRenderer.tsx`: Thêm `cleanHtmlText` loại bỏ các thẻ HTML thô (`<p>`, `</p>`, ...) khỏi đề mục và đoạn văn trước khi render qua `LatexRenderer`.
+  3. **Nâng cấp `src/components/LCRichEditor.tsx`**:
+     - Bộ chọn màu tự do (`<input type="color">`) kèm thanh trượt kênh Alpha (`rgba(...)`).
+     - Nút `Tải ảnh lên ImgBB` mở `LCFloatingModal` hỗ trợ kéo thả ảnh, chọn tệp và hiển thị lưới ảnh đã từng tải lên (lưu `lc_imgbb_history` trong `localStorage`, hiển thị hình thu nhỏ tiết kiệm tài nguyên).
+     - Mở rộng bảng ký tự toán học (`∑`) thành 5 nhóm đầy đủ chuẩn LaTeX/KaTeX (Đại số, Giải tích, Hình học, Tập hợp & Logic, Hy Lạp).
+  4. **Tạo trang Thông Tin Mã Nguồn Mở & Giấy Phép**:
+     - Tạo `src/components/OpenSourceCreditsApp.tsx` và gắn route `/credits`, `/open-source` vào `src/admin/edu/AppShell.tsx`.
+  5. **Cập nhật phiên bản**: `ver:1.11.28.1225` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Trạng thái**: `npm run check` PASS 433/433, đang build `admin-edu`.
+- **Chỉ dẫn cho Agent tiếp theo**: Kiểm tra lại trên trình duyệt các trang `/learn/86lkab`, `/learn/trtk7c`, `/credits` và các nút mới trong `LCRichEditor`.
+
+### 📌 [2026-11-28 11:52] - Sửa Lệch Toàn Bộ 23 Ảnh Chú Thích, Chuẩn Hóa Thông Số & Bổ Sung Công Cụ Dùng Chung + Phím Tắt
+- **Nhiệm vụ đã thực hiện**:
+  1. Thay toàn bộ tọa độ cứng trong `build_user_guide.py` bằng hàm tra cứu động `union_boxes` / `find_box` từ `metadata.json` để căn chuẩn xác 100% khung khoanh vùng, mũi tên và số thứ tự trên cả 23 ảnh.
+  2. Sửa thông số tốc độ Phòng Thí nghiệm Vật lý 3D thành **`0.1x – 5.0x`** (theo đúng `FloatingPlaybackDock.tsx`).
+  3. Bổ sung mục **Công cụ dùng chung: Nhập liệu LC (`LCRichEditor`) & Phím tắt hệ thống** (chi tiết toàn bộ nút thanh công cụ, `$LaTeX$`/`$$LaTeX$$`, `@lcid`, `#hashtag`, upload ảnh WebP, file 25MB, và bảng phím tắt `Ctrl+B/I/U/K/Z/Y`, `Ctrl+Shift+X`).
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hoàn chỉnh đã sửa lệch ảnh, chuẩn thông số và đầy đủ chi tiết.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-27 22:53] - Cập Nhật Tài Liệu Hướng Dẫn Sử Dụng Bản Mới Nhất (`ver:1.11.27.2241`) & Chuẩn Hóa Đường Dẫn Đầy Đủ
+- **Nhiệm vụ đã thực hiện**:
+  1. Chụp lại toàn bộ 23 ảnh màn hình thực tế từ phiên bản mới nhất (`ver:1.11.27.2241`) và chú thích lại khung khoanh vùng, mũi tên, số thứ tự từng bước.
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) phản ánh đầy đủ các nâng cấp mới nhất:
+     - Thí nghiệm Vật lý 3D (`https://lceduvn.web.app/physics-lab/`): bố cục 3 cột đều nhau, đơn vị `cm` trên cả 3 mô hình, đồ thị/vòng tròn pha HiDPI, thanh năng lượng 60fps, thanh kéo vị trí tự do `[-A, +A]`, giữ trạng thái dừng khi chỉnh thông số.
+     - Lớp học (`https://lceduvn.web.app/class` & `https://lceduvn.web.app/teacher/class`): Khung chọn tìm kiếm nổi (Searchable Picker Modal) và lưới nút bấm chọn Khối lớp.
+  3. Chuẩn hóa 100% đường dẫn trong tài liệu sang dạng đầy đủ `https://lceduvn.web.app/<link>` (không còn link rút gọn `/<link>`).
+  4. Bổ sung quy tắc **QUY CHUẨN ĐƯỜNG DẪN THẬT ĐẦY ĐỦ (FULL URL RULE)** vào `.agents/AGENTS.md` áp dụng cho toàn hệ thống.
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Bản hướng dẫn cập nhật mới nhất `ver:1.11.27.2241` với 100% URL đầy đủ.
+  - `.agents/AGENTS.md`: Thêm quy chuẩn đường dẫn thật đầy đủ.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra tự động không còn link rút gọn trong file DOCX.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục tuân thủ quy chuẩn đường dẫn đầy đủ `https://lceduvn.web.app/<link>` trên mọi tài liệu và nội dung người dùng.
 
 ### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
 - **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
@@ -2920,6 +4185,183 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
+- **Nhiệm vụ đã thực hiện**:
+  1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
+  2. Chuẩn hóa `TÀI LIỆU THAM KHẢO` trên trang riêng: sắp xếp A–Z theo họ tác giả/tổ chức, không đánh số, thụt lề treo (`hanging indent`).
+  3. Xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:41] - Tinh Chỉnh Làm Mờ Mịn & Gọn Cho Ảnh Lớp Học Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế bộ lọc làm mờ vuông góc bằng `gblur` (Gaussian blur mịn) với vùng chọn ôm sát khuôn mặt/đầu hơn trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg` và xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:32] - Mở Rộng Nội Dung & Nâng Tầm Văn Phong `Báo cáo KHKT LC Edu.docx` (~14–15 Trang)
+- **Nhiệm vụ đã thực hiện**: Mở rộng phân tích sư phạm, lý luận, quy trình 4 bước và diễn giải số liệu `11A4` (`N = 35`) trong `tools/doc_generators/build_khkt_report.py` với văn phong học thuật truyền cảm về `LC Edu`, đồng thời giữ nguyên cấu trúc, ẩn danh và giới hạn ≤ 15 trang phần nội dung chính.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:25] - Khôi Phục Đầy Đủ Cấu Trúc `MẪU.docx` & Chuẩn Hóa Thực Nghiệm 1 Nhóm (`11A4`, `N = 35`) Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Loại bỏ hoàn toàn nhóm đối chứng (`11A5`, `42` HS, `84` HS), chuẩn hóa toàn bộ báo cáo theo thiết kế thực nghiệm một nhóm Pre-test / Post-test trên lớp `11A4` (`N = 35` HS) với số liệu thực tế từ `ĐIỂM TRC SAU THỰC NGHIỆM.xlsx`.
+  2. Khôi phục đầy đủ cấu trúc 6 phần từ `documents/MẪU.docx` (`I. Lí do chọn đề tài`, `II. Khái quát...` 1–3, `III. Phương pháp...` 1–3, `IV. Tiến hành...` 1–4, `V. Phân tích kết quả` 1–5, `VI. Kết luận` 1–3) và `TÀI LIỆU THAM KHẢO` trên trang riêng không đánh số.
+  3. Bổ sung thống kê câu hỏi cuối Google Form (`N = 65`) về nhu cầu giải pháp/công cụ hỗ trợ học tập.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:14] - Thay Thế Biểu Đồ Sắc Nét Cho `Hình 3.1` – `Hình 3.3` Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế 3 ảnh chụp toàn trình duyệt bằng ảnh chụp gọn từng thẻ biểu đồ sắc nét (`Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`) từ Google Form và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:05] - Tích Hợp Số Liệu Google Form & Ảnh Teacher/Admin Hub Vào `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thu thập số liệu và biểu đồ thực tế từ Google Form khảo sát (`N = 66` lượt phản hồi) qua trình duyệt: tích hợp phân tích tỷ lệ học sinh bị "ngợp" công thức (57,6%), bối rối với bài toán biến đổi nhiều đại lượng (33,8%), mơ hồ (12,3%) và lỗi dấu (+)/(-) (41,5%) kèm 3 biểu đồ (`Hình 3.1` – `Hình 3.3`) vào mục `III.1`.
+  2. Chụp và nhúng ảnh `Teacher Hub` (`Hình 4.1`) và `Admin Hub` (`Hình 4.2`) từ `https://lceduvn.web.app` vào mục `IV.2.5`.
+  3. Xóa toàn bộ `[PENDING BROWSER CAPTURE: ...]` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`, `Teacher_Hub.png`, `Admin_Hub.png` (mới)
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%, không còn placeholder.
+
+### 📌 [2026-11-28 21:37] - Làm Sạch Chú Thích Ảnh Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Loại bỏ toàn bộ các ghi chú trong ngoặc đơn về việc làm mờ/che thông tin khỏi chú thích `Hình 5.1`, `Hình 5.2`, `Hình 5.3`, `Hình 5.5`, `Hình 5.6` trong `tools/doc_generators/build_khkt_report.py` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` (giữ nguyên toàn bộ nội dung, số liệu, hình ảnh và định dạng).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-28 21:32] - Tạo Báo Cáo KHKT Hoàn Chỉnh `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Phân tích dữ liệu điểm thực nghiệm ẩn danh hoàn toàn từ `documents/ĐIỂM TRC SAU THỰC NGHIỆM.xlsx` ($N = 35$ HS lớp 11A4: Pre-test $\bar{X} = 6{,}83$, $S = 1{,}52$; Post-test $\bar{X} = 7{,}33$, $S = 1{,}77$, Giỏi tăng từ 31,4% lên 51,4%, $t_{\text{paired}} = 2{,}32$, $p < 0{,}05$).
+  2. Biên soạn và xuất bản `documents/Báo cáo KHKT LC Edu.docx` qua script `tools/doc_generators/build_khkt_report.py` theo đúng quy chuẩn A4, lề Trái 3cm / Phải-Trên-Dưới 2cm, giãn dòng đơn (1.0), font Times New Roman 14pt, chuẩn hóa tên `LC Edu` và nhúng 6 ảnh thực nghiệm đã che mờ (`documents/images_redacted/Hinh_5_1_redacted.jpg` – `Hinh_5_6_redacted.jpg`).
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/Báo cáo KHKT LC Edu.docx` (mới)
+  - `tools/doc_generators/build_khkt_report.py` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất xuất file `.docx` (ước tính ~8–10 trang A4, đảm bảo ≤ 15 trang).
+- **Chỉ dẫn cho Agent tiếp theo**: Mở `documents/Báo cáo KHKT LC Edu.docx` bằng Microsoft Word để kiểm tra số trang chính xác và ghép thêm phần `PHỤ LỤC` khi hoàn thiện bản nộp.
+
+### 📌 [2026-11-28 21:12] - Rà Soát, Chuẩn Hóa Nội Dung & Che Mờ Ảnh Báo Cáo KHKT (`documents/MẪU.docx`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Trích xuất toàn bộ nội dung văn bản và 11 tệp ảnh từ `documents/MẪU.docx`.
+  2. Rà soát và biên tập lại toàn bộ bản thảo báo cáo KHKT (trừ phần `PHỤ LỤC`) theo chuẩn Bộ GD&ĐT và phương pháp luận nghiên cứu giáo dục: sửa lỗi chính tả tiêu đề (`DAO ĐỘNG CƯO HỌC` → `DAO ĐỘNG CƠ HỌC`), chuẩn hóa thuật ngữ (`LCEdu`, `phiếu khảo sát`), điều chỉnh văn phong khách quan, đối chiếu lại sĩ số/tên lớp (`11A4` vs `11A5`, `35` vs `42` HS), làm rõ đóng góp kỹ thuật của học sinh trên `LCEdu` và các yếu tố gây nhiễu sư phạm, chuẩn hóa tài liệu tham khảo và gắn thẻ `[NEED AUTHOR CONFIRMATION: ...]` / `[NEED SOURCE: ...]`.
+  3. Che mờ (redact) toàn bộ khuôn mặt/đầu giáo viên & học sinh, tên/biệt danh học sinh trên giao diện Quiz/Ma trận lớp và thanh trình duyệt phụ trong các ảnh `Hình 5.1` – `Hình 5.6`, lưu tại `documents/images_redacted/Hinh_5_1_redacted.jpg` đến `Hinh_5_6_redacted.jpg`.
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg` ... `Hinh_5_6_redacted.jpg` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất bản thảo nội dung và bộ ảnh đã che mờ.
+- **Chỉ dẫn cho Agent tiếp theo**: Chờ tác giả xác nhận các mục `[NEED AUTHOR CONFIRMATION: ...]` và `[NEED SOURCE: ...]` trước khi xuất bản `.docx` hoàn chỉnh (bao gồm phần `PHỤ LỤC`).
+
+### 📌 [2026-11-28 18:52] - Hiển Thị Bài Tập Củng Cố Ở Tab Tài Liệu PDF & Sửa Văn Phong Chọn Đề Thi (`ver:1.11.28.1852`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cập nhật `src/learn/LearnLessonDetailApp.tsx`: Đưa khối **Bài Tập Củng Cố Kiến Thức** (`lesson.attachedExams`) ra ngoài nhánh `viewTab === 'file'` để hiển thị đầy đủ trên cả tab Tài liệu PDF lẫn tab Bài giảng Canvas.
+  2. Cập nhật `src/learn/components/CopilotInspectorDrawer.tsx`: Sửa văn phong nút `Tìm & Chọn Đề Thi Từ /exam (Khung To)` thành `Chọn đề thi` và bỏ đường dẫn `/exam` khỏi mô tả.
+  3. Cập nhật phiên bản `ver:1.11.28.1852` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/LearnLessonDetailApp.tsx`
+  - `src/learn/components/CopilotInspectorDrawer.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 434/434.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 18:48] - Chuẩn Hóa Văn Phong Giao Diện Tạo Bài Học Giáo Viên (`ver:1.11.28.1848`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Rà soát và chuẩn hóa văn phong giao diện trong `src/learn/TeacherLearnEditorApp.tsx` theo quy chuẩn ngắn gọn, tự nhiên, loại bỏ các ghi chú trong ngoặc đơn và viết hoa tiêu đề thừa trên nhãn, nút bấm, placeholder và thông báo toast (`Đăng bài`, `Lưu nháp`, `Vẽ đồ thị`, `Tiêu đề bài giảng`, `Môn học`, `Khối lớp`, `Niên khóa`, `Chuyển đổi tài liệu bằng AI`, v.v.).
+  2. Cập nhật phiên bản `ver:1.11.28.1848` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/TeacherLearnEditorApp.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đang kiểm tra `npm run check`.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 12:54] - Cập Nhật Hướng Dẫn Sử Dụng Lên Phiên Bản `ver:1.11.28.1246`
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung các tính năng mới từ `ver:1.11.28.1225` vào [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) (`LCRichEditor` màu Alpha + ImgBB Modal lịch sử ảnh + 5 nhóm ký hiệu Toán, tùy chọn `Cho phép In / PDF` trên bài giảng số, trang Mã nguồn mở `https://lceduvn.web.app/licenses/`).
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) lên `ver:1.11.28.1246` với đầy đủ nội dung mới và 100% URL đầy đủ `https://lceduvn.web.app/<link>`.
+- **Danh sách file đã thay đổi**:
+  - `FEATURE_CATALOG.md`
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:24] - Bổ Sung Quy Tắc Danh Mục Tính Năng & Khởi Tạo `FEATURE_CATALOG.md`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thêm mục **QUY TẮC GHI NHẬN DANH MỤC TÍNH NĂNG & CẬP NHẬT HƯỚNG DẪN SỬ DỤNG** vào `.agents/AGENTS.md` (yêu cầu ghi đủ: Link `https://lceduvn.web.app/<link>`, Tên tính năng, Cách sử dụng, Lưu ý, Mã phiên bản).
+  2. Khởi tạo [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) làm nơi lưu trữ tập trung các tính năng mới và cập nhật để bổ sung vào `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx` khi được yêu cầu.
+- **Danh sách file đã thay đổi**:
+  - `.agents/AGENTS.md`: Thêm quy tắc ghi nhận danh mục tính năng.
+  - `FEATURE_CATALOG.md`: Khởi tạo bảng danh mục tính năng chuẩn 5 cột.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:25] - Nâng Cấp Learn (In/PDF, Sửa Thẻ HTML Đề Mục), LCRichEditor (Màu Alpha, ImgBB Modal, Ký Hiệu Toán) & Trang Mã Nguồn Mở (`ver:1.11.28.1225`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Tạo component khung nổi cỡ lớn dùng chung `src/components/LCFloatingModal.tsx`** và bổ sung quy chuẩn `QUY CHUẨN KHUNG NỔI CỠ LỚN DÙNG CHUNG (LCFLOATINGMODAL)` vào `.agents/AGENTS.md`.
+  2. **Sửa trang `/learn/...` & trang tạo bài học**:
+     - `src/learn/LearnLessonDetailApp.tsx`: Nút `In / Xuất PDF` chỉ hiển thị khi ở chế độ Canvas (`viewTab !== 'file'`) và giáo viên bật cho phép tải về (`lesson.allowDownload || lesson.originalDocument?.allowDownload`).
+     - `src/learn/TeacherLearnEditorApp.tsx` & `src/learn/types.ts`: Bổ sung tùy chọn `Cho phép In / PDF` (`allowDownload`) khi tạo/sửa bài học.
+     - `src/learn/components/LearnBlockRenderer.tsx`: Thêm `cleanHtmlText` loại bỏ các thẻ HTML thô (`<p>`, `</p>`, ...) khỏi đề mục và đoạn văn trước khi render qua `LatexRenderer`.
+  3. **Nâng cấp `src/components/LCRichEditor.tsx`**:
+     - Bộ chọn màu tự do (`<input type="color">`) kèm thanh trượt kênh Alpha (`rgba(...)`).
+     - Nút `Tải ảnh lên ImgBB` mở `LCFloatingModal` hỗ trợ kéo thả ảnh, chọn tệp và hiển thị lưới ảnh đã từng tải lên (lưu `lc_imgbb_history` trong `localStorage`, hiển thị hình thu nhỏ tiết kiệm tài nguyên).
+     - Mở rộng bảng ký tự toán học (`∑`) thành 5 nhóm đầy đủ chuẩn LaTeX/KaTeX (Đại số, Giải tích, Hình học, Tập hợp & Logic, Hy Lạp).
+  4. **Tạo trang Thông Tin Mã Nguồn Mở & Giấy Phép**:
+     - Tạo `src/components/OpenSourceCreditsApp.tsx` và gắn route `/credits`, `/open-source` vào `src/admin/edu/AppShell.tsx`.
+  5. **Cập nhật phiên bản**: `ver:1.11.28.1225` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Trạng thái**: `npm run check` PASS 433/433, đang build `admin-edu`.
+- **Chỉ dẫn cho Agent tiếp theo**: Kiểm tra lại trên trình duyệt các trang `/learn/86lkab`, `/learn/trtk7c`, `/credits` và các nút mới trong `LCRichEditor`.
+
+### 📌 [2026-11-28 11:52] - Sửa Lệch Toàn Bộ 23 Ảnh Chú Thích, Chuẩn Hóa Thông Số & Bổ Sung Công Cụ Dùng Chung + Phím Tắt
+- **Nhiệm vụ đã thực hiện**:
+  1. Thay toàn bộ tọa độ cứng trong `build_user_guide.py` bằng hàm tra cứu động `union_boxes` / `find_box` từ `metadata.json` để căn chuẩn xác 100% khung khoanh vùng, mũi tên và số thứ tự trên cả 23 ảnh.
+  2. Sửa thông số tốc độ Phòng Thí nghiệm Vật lý 3D thành **`0.1x – 5.0x`** (theo đúng `FloatingPlaybackDock.tsx`).
+  3. Bổ sung mục **Công cụ dùng chung: Nhập liệu LC (`LCRichEditor`) & Phím tắt hệ thống** (chi tiết toàn bộ nút thanh công cụ, `$LaTeX$`/`$$LaTeX$$`, `@lcid`, `#hashtag`, upload ảnh WebP, file 25MB, và bảng phím tắt `Ctrl+B/I/U/K/Z/Y`, `Ctrl+Shift+X`).
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hoàn chỉnh đã sửa lệch ảnh, chuẩn thông số và đầy đủ chi tiết.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-27 22:53] - Cập Nhật Tài Liệu Hướng Dẫn Sử Dụng Bản Mới Nhất (`ver:1.11.27.2241`) & Chuẩn Hóa Đường Dẫn Đầy Đủ
+- **Nhiệm vụ đã thực hiện**:
+  1. Chụp lại toàn bộ 23 ảnh màn hình thực tế từ phiên bản mới nhất (`ver:1.11.27.2241`) và chú thích lại khung khoanh vùng, mũi tên, số thứ tự từng bước.
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) phản ánh đầy đủ các nâng cấp mới nhất:
+     - Thí nghiệm Vật lý 3D (`https://lceduvn.web.app/physics-lab/`): bố cục 3 cột đều nhau, đơn vị `cm` trên cả 3 mô hình, đồ thị/vòng tròn pha HiDPI, thanh năng lượng 60fps, thanh kéo vị trí tự do `[-A, +A]`, giữ trạng thái dừng khi chỉnh thông số.
+     - Lớp học (`https://lceduvn.web.app/class` & `https://lceduvn.web.app/teacher/class`): Khung chọn tìm kiếm nổi (Searchable Picker Modal) và lưới nút bấm chọn Khối lớp.
+  3. Chuẩn hóa 100% đường dẫn trong tài liệu sang dạng đầy đủ `https://lceduvn.web.app/<link>` (không còn link rút gọn `/<link>`).
+  4. Bổ sung quy tắc **QUY CHUẨN ĐƯỜNG DẪN THẬT ĐẦY ĐỦ (FULL URL RULE)** vào `.agents/AGENTS.md` áp dụng cho toàn hệ thống.
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Bản hướng dẫn cập nhật mới nhất `ver:1.11.27.2241` với 100% URL đầy đủ.
+  - `.agents/AGENTS.md`: Thêm quy chuẩn đường dẫn thật đầy đủ.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra tự động không còn link rút gọn trong file DOCX.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục tuân thủ quy chuẩn đường dẫn đầy đủ `https://lceduvn.web.app/<link>` trên mọi tài liệu và nội dung người dùng.
+
 ### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
 - **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
 - **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
@@ -3071,6 +4513,183 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
+- **Nhiệm vụ đã thực hiện**:
+  1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
+  2. Chuẩn hóa `TÀI LIỆU THAM KHẢO` trên trang riêng: sắp xếp A–Z theo họ tác giả/tổ chức, không đánh số, thụt lề treo (`hanging indent`).
+  3. Xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:41] - Tinh Chỉnh Làm Mờ Mịn & Gọn Cho Ảnh Lớp Học Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế bộ lọc làm mờ vuông góc bằng `gblur` (Gaussian blur mịn) với vùng chọn ôm sát khuôn mặt/đầu hơn trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg` và xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:32] - Mở Rộng Nội Dung & Nâng Tầm Văn Phong `Báo cáo KHKT LC Edu.docx` (~14–15 Trang)
+- **Nhiệm vụ đã thực hiện**: Mở rộng phân tích sư phạm, lý luận, quy trình 4 bước và diễn giải số liệu `11A4` (`N = 35`) trong `tools/doc_generators/build_khkt_report.py` với văn phong học thuật truyền cảm về `LC Edu`, đồng thời giữ nguyên cấu trúc, ẩn danh và giới hạn ≤ 15 trang phần nội dung chính.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:25] - Khôi Phục Đầy Đủ Cấu Trúc `MẪU.docx` & Chuẩn Hóa Thực Nghiệm 1 Nhóm (`11A4`, `N = 35`) Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Loại bỏ hoàn toàn nhóm đối chứng (`11A5`, `42` HS, `84` HS), chuẩn hóa toàn bộ báo cáo theo thiết kế thực nghiệm một nhóm Pre-test / Post-test trên lớp `11A4` (`N = 35` HS) với số liệu thực tế từ `ĐIỂM TRC SAU THỰC NGHIỆM.xlsx`.
+  2. Khôi phục đầy đủ cấu trúc 6 phần từ `documents/MẪU.docx` (`I. Lí do chọn đề tài`, `II. Khái quát...` 1–3, `III. Phương pháp...` 1–3, `IV. Tiến hành...` 1–4, `V. Phân tích kết quả` 1–5, `VI. Kết luận` 1–3) và `TÀI LIỆU THAM KHẢO` trên trang riêng không đánh số.
+  3. Bổ sung thống kê câu hỏi cuối Google Form (`N = 65`) về nhu cầu giải pháp/công cụ hỗ trợ học tập.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:14] - Thay Thế Biểu Đồ Sắc Nét Cho `Hình 3.1` – `Hình 3.3` Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế 3 ảnh chụp toàn trình duyệt bằng ảnh chụp gọn từng thẻ biểu đồ sắc nét (`Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`) từ Google Form và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:05] - Tích Hợp Số Liệu Google Form & Ảnh Teacher/Admin Hub Vào `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thu thập số liệu và biểu đồ thực tế từ Google Form khảo sát (`N = 66` lượt phản hồi) qua trình duyệt: tích hợp phân tích tỷ lệ học sinh bị "ngợp" công thức (57,6%), bối rối với bài toán biến đổi nhiều đại lượng (33,8%), mơ hồ (12,3%) và lỗi dấu (+)/(-) (41,5%) kèm 3 biểu đồ (`Hình 3.1` – `Hình 3.3`) vào mục `III.1`.
+  2. Chụp và nhúng ảnh `Teacher Hub` (`Hình 4.1`) và `Admin Hub` (`Hình 4.2`) từ `https://lceduvn.web.app` vào mục `IV.2.5`.
+  3. Xóa toàn bộ `[PENDING BROWSER CAPTURE: ...]` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`, `Teacher_Hub.png`, `Admin_Hub.png` (mới)
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%, không còn placeholder.
+
+### 📌 [2026-11-28 21:37] - Làm Sạch Chú Thích Ảnh Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Loại bỏ toàn bộ các ghi chú trong ngoặc đơn về việc làm mờ/che thông tin khỏi chú thích `Hình 5.1`, `Hình 5.2`, `Hình 5.3`, `Hình 5.5`, `Hình 5.6` trong `tools/doc_generators/build_khkt_report.py` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` (giữ nguyên toàn bộ nội dung, số liệu, hình ảnh và định dạng).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-28 21:32] - Tạo Báo Cáo KHKT Hoàn Chỉnh `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Phân tích dữ liệu điểm thực nghiệm ẩn danh hoàn toàn từ `documents/ĐIỂM TRC SAU THỰC NGHIỆM.xlsx` ($N = 35$ HS lớp 11A4: Pre-test $\bar{X} = 6{,}83$, $S = 1{,}52$; Post-test $\bar{X} = 7{,}33$, $S = 1{,}77$, Giỏi tăng từ 31,4% lên 51,4%, $t_{\text{paired}} = 2{,}32$, $p < 0{,}05$).
+  2. Biên soạn và xuất bản `documents/Báo cáo KHKT LC Edu.docx` qua script `tools/doc_generators/build_khkt_report.py` theo đúng quy chuẩn A4, lề Trái 3cm / Phải-Trên-Dưới 2cm, giãn dòng đơn (1.0), font Times New Roman 14pt, chuẩn hóa tên `LC Edu` và nhúng 6 ảnh thực nghiệm đã che mờ (`documents/images_redacted/Hinh_5_1_redacted.jpg` – `Hinh_5_6_redacted.jpg`).
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/Báo cáo KHKT LC Edu.docx` (mới)
+  - `tools/doc_generators/build_khkt_report.py` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất xuất file `.docx` (ước tính ~8–10 trang A4, đảm bảo ≤ 15 trang).
+- **Chỉ dẫn cho Agent tiếp theo**: Mở `documents/Báo cáo KHKT LC Edu.docx` bằng Microsoft Word để kiểm tra số trang chính xác và ghép thêm phần `PHỤ LỤC` khi hoàn thiện bản nộp.
+
+### 📌 [2026-11-28 21:12] - Rà Soát, Chuẩn Hóa Nội Dung & Che Mờ Ảnh Báo Cáo KHKT (`documents/MẪU.docx`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Trích xuất toàn bộ nội dung văn bản và 11 tệp ảnh từ `documents/MẪU.docx`.
+  2. Rà soát và biên tập lại toàn bộ bản thảo báo cáo KHKT (trừ phần `PHỤ LỤC`) theo chuẩn Bộ GD&ĐT và phương pháp luận nghiên cứu giáo dục: sửa lỗi chính tả tiêu đề (`DAO ĐỘNG CƯO HỌC` → `DAO ĐỘNG CƠ HỌC`), chuẩn hóa thuật ngữ (`LCEdu`, `phiếu khảo sát`), điều chỉnh văn phong khách quan, đối chiếu lại sĩ số/tên lớp (`11A4` vs `11A5`, `35` vs `42` HS), làm rõ đóng góp kỹ thuật của học sinh trên `LCEdu` và các yếu tố gây nhiễu sư phạm, chuẩn hóa tài liệu tham khảo và gắn thẻ `[NEED AUTHOR CONFIRMATION: ...]` / `[NEED SOURCE: ...]`.
+  3. Che mờ (redact) toàn bộ khuôn mặt/đầu giáo viên & học sinh, tên/biệt danh học sinh trên giao diện Quiz/Ma trận lớp và thanh trình duyệt phụ trong các ảnh `Hình 5.1` – `Hình 5.6`, lưu tại `documents/images_redacted/Hinh_5_1_redacted.jpg` đến `Hinh_5_6_redacted.jpg`.
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg` ... `Hinh_5_6_redacted.jpg` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất bản thảo nội dung và bộ ảnh đã che mờ.
+- **Chỉ dẫn cho Agent tiếp theo**: Chờ tác giả xác nhận các mục `[NEED AUTHOR CONFIRMATION: ...]` và `[NEED SOURCE: ...]` trước khi xuất bản `.docx` hoàn chỉnh (bao gồm phần `PHỤ LỤC`).
+
+### 📌 [2026-11-28 18:52] - Hiển Thị Bài Tập Củng Cố Ở Tab Tài Liệu PDF & Sửa Văn Phong Chọn Đề Thi (`ver:1.11.28.1852`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cập nhật `src/learn/LearnLessonDetailApp.tsx`: Đưa khối **Bài Tập Củng Cố Kiến Thức** (`lesson.attachedExams`) ra ngoài nhánh `viewTab === 'file'` để hiển thị đầy đủ trên cả tab Tài liệu PDF lẫn tab Bài giảng Canvas.
+  2. Cập nhật `src/learn/components/CopilotInspectorDrawer.tsx`: Sửa văn phong nút `Tìm & Chọn Đề Thi Từ /exam (Khung To)` thành `Chọn đề thi` và bỏ đường dẫn `/exam` khỏi mô tả.
+  3. Cập nhật phiên bản `ver:1.11.28.1852` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/LearnLessonDetailApp.tsx`
+  - `src/learn/components/CopilotInspectorDrawer.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 434/434.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 18:48] - Chuẩn Hóa Văn Phong Giao Diện Tạo Bài Học Giáo Viên (`ver:1.11.28.1848`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Rà soát và chuẩn hóa văn phong giao diện trong `src/learn/TeacherLearnEditorApp.tsx` theo quy chuẩn ngắn gọn, tự nhiên, loại bỏ các ghi chú trong ngoặc đơn và viết hoa tiêu đề thừa trên nhãn, nút bấm, placeholder và thông báo toast (`Đăng bài`, `Lưu nháp`, `Vẽ đồ thị`, `Tiêu đề bài giảng`, `Môn học`, `Khối lớp`, `Niên khóa`, `Chuyển đổi tài liệu bằng AI`, v.v.).
+  2. Cập nhật phiên bản `ver:1.11.28.1848` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/TeacherLearnEditorApp.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đang kiểm tra `npm run check`.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 12:54] - Cập Nhật Hướng Dẫn Sử Dụng Lên Phiên Bản `ver:1.11.28.1246`
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung các tính năng mới từ `ver:1.11.28.1225` vào [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) (`LCRichEditor` màu Alpha + ImgBB Modal lịch sử ảnh + 5 nhóm ký hiệu Toán, tùy chọn `Cho phép In / PDF` trên bài giảng số, trang Mã nguồn mở `https://lceduvn.web.app/licenses/`).
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) lên `ver:1.11.28.1246` với đầy đủ nội dung mới và 100% URL đầy đủ `https://lceduvn.web.app/<link>`.
+- **Danh sách file đã thay đổi**:
+  - `FEATURE_CATALOG.md`
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:24] - Bổ Sung Quy Tắc Danh Mục Tính Năng & Khởi Tạo `FEATURE_CATALOG.md`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thêm mục **QUY TẮC GHI NHẬN DANH MỤC TÍNH NĂNG & CẬP NHẬT HƯỚNG DẪN SỬ DỤNG** vào `.agents/AGENTS.md` (yêu cầu ghi đủ: Link `https://lceduvn.web.app/<link>`, Tên tính năng, Cách sử dụng, Lưu ý, Mã phiên bản).
+  2. Khởi tạo [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) làm nơi lưu trữ tập trung các tính năng mới và cập nhật để bổ sung vào `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx` khi được yêu cầu.
+- **Danh sách file đã thay đổi**:
+  - `.agents/AGENTS.md`: Thêm quy tắc ghi nhận danh mục tính năng.
+  - `FEATURE_CATALOG.md`: Khởi tạo bảng danh mục tính năng chuẩn 5 cột.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:25] - Nâng Cấp Learn (In/PDF, Sửa Thẻ HTML Đề Mục), LCRichEditor (Màu Alpha, ImgBB Modal, Ký Hiệu Toán) & Trang Mã Nguồn Mở (`ver:1.11.28.1225`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Tạo component khung nổi cỡ lớn dùng chung `src/components/LCFloatingModal.tsx`** và bổ sung quy chuẩn `QUY CHUẨN KHUNG NỔI CỠ LỚN DÙNG CHUNG (LCFLOATINGMODAL)` vào `.agents/AGENTS.md`.
+  2. **Sửa trang `/learn/...` & trang tạo bài học**:
+     - `src/learn/LearnLessonDetailApp.tsx`: Nút `In / Xuất PDF` chỉ hiển thị khi ở chế độ Canvas (`viewTab !== 'file'`) và giáo viên bật cho phép tải về (`lesson.allowDownload || lesson.originalDocument?.allowDownload`).
+     - `src/learn/TeacherLearnEditorApp.tsx` & `src/learn/types.ts`: Bổ sung tùy chọn `Cho phép In / PDF` (`allowDownload`) khi tạo/sửa bài học.
+     - `src/learn/components/LearnBlockRenderer.tsx`: Thêm `cleanHtmlText` loại bỏ các thẻ HTML thô (`<p>`, `</p>`, ...) khỏi đề mục và đoạn văn trước khi render qua `LatexRenderer`.
+  3. **Nâng cấp `src/components/LCRichEditor.tsx`**:
+     - Bộ chọn màu tự do (`<input type="color">`) kèm thanh trượt kênh Alpha (`rgba(...)`).
+     - Nút `Tải ảnh lên ImgBB` mở `LCFloatingModal` hỗ trợ kéo thả ảnh, chọn tệp và hiển thị lưới ảnh đã từng tải lên (lưu `lc_imgbb_history` trong `localStorage`, hiển thị hình thu nhỏ tiết kiệm tài nguyên).
+     - Mở rộng bảng ký tự toán học (`∑`) thành 5 nhóm đầy đủ chuẩn LaTeX/KaTeX (Đại số, Giải tích, Hình học, Tập hợp & Logic, Hy Lạp).
+  4. **Tạo trang Thông Tin Mã Nguồn Mở & Giấy Phép**:
+     - Tạo `src/components/OpenSourceCreditsApp.tsx` và gắn route `/credits`, `/open-source` vào `src/admin/edu/AppShell.tsx`.
+  5. **Cập nhật phiên bản**: `ver:1.11.28.1225` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Trạng thái**: `npm run check` PASS 433/433, đang build `admin-edu`.
+- **Chỉ dẫn cho Agent tiếp theo**: Kiểm tra lại trên trình duyệt các trang `/learn/86lkab`, `/learn/trtk7c`, `/credits` và các nút mới trong `LCRichEditor`.
+
+### 📌 [2026-11-28 11:52] - Sửa Lệch Toàn Bộ 23 Ảnh Chú Thích, Chuẩn Hóa Thông Số & Bổ Sung Công Cụ Dùng Chung + Phím Tắt
+- **Nhiệm vụ đã thực hiện**:
+  1. Thay toàn bộ tọa độ cứng trong `build_user_guide.py` bằng hàm tra cứu động `union_boxes` / `find_box` từ `metadata.json` để căn chuẩn xác 100% khung khoanh vùng, mũi tên và số thứ tự trên cả 23 ảnh.
+  2. Sửa thông số tốc độ Phòng Thí nghiệm Vật lý 3D thành **`0.1x – 5.0x`** (theo đúng `FloatingPlaybackDock.tsx`).
+  3. Bổ sung mục **Công cụ dùng chung: Nhập liệu LC (`LCRichEditor`) & Phím tắt hệ thống** (chi tiết toàn bộ nút thanh công cụ, `$LaTeX$`/`$$LaTeX$$`, `@lcid`, `#hashtag`, upload ảnh WebP, file 25MB, và bảng phím tắt `Ctrl+B/I/U/K/Z/Y`, `Ctrl+Shift+X`).
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hoàn chỉnh đã sửa lệch ảnh, chuẩn thông số và đầy đủ chi tiết.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-27 22:53] - Cập Nhật Tài Liệu Hướng Dẫn Sử Dụng Bản Mới Nhất (`ver:1.11.27.2241`) & Chuẩn Hóa Đường Dẫn Đầy Đủ
+- **Nhiệm vụ đã thực hiện**:
+  1. Chụp lại toàn bộ 23 ảnh màn hình thực tế từ phiên bản mới nhất (`ver:1.11.27.2241`) và chú thích lại khung khoanh vùng, mũi tên, số thứ tự từng bước.
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) phản ánh đầy đủ các nâng cấp mới nhất:
+     - Thí nghiệm Vật lý 3D (`https://lceduvn.web.app/physics-lab/`): bố cục 3 cột đều nhau, đơn vị `cm` trên cả 3 mô hình, đồ thị/vòng tròn pha HiDPI, thanh năng lượng 60fps, thanh kéo vị trí tự do `[-A, +A]`, giữ trạng thái dừng khi chỉnh thông số.
+     - Lớp học (`https://lceduvn.web.app/class` & `https://lceduvn.web.app/teacher/class`): Khung chọn tìm kiếm nổi (Searchable Picker Modal) và lưới nút bấm chọn Khối lớp.
+  3. Chuẩn hóa 100% đường dẫn trong tài liệu sang dạng đầy đủ `https://lceduvn.web.app/<link>` (không còn link rút gọn `/<link>`).
+  4. Bổ sung quy tắc **QUY CHUẨN ĐƯỜNG DẪN THẬT ĐẦY ĐỦ (FULL URL RULE)** vào `.agents/AGENTS.md` áp dụng cho toàn hệ thống.
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Bản hướng dẫn cập nhật mới nhất `ver:1.11.27.2241` với 100% URL đầy đủ.
+  - `.agents/AGENTS.md`: Thêm quy chuẩn đường dẫn thật đầy đủ.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra tự động không còn link rút gọn trong file DOCX.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục tuân thủ quy chuẩn đường dẫn đầy đủ `https://lceduvn.web.app/<link>` trên mọi tài liệu và nội dung người dùng.
 
 ### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
 - **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
@@ -3255,6 +4874,183 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
+- **Nhiệm vụ đã thực hiện**:
+  1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
+  2. Chuẩn hóa `TÀI LIỆU THAM KHẢO` trên trang riêng: sắp xếp A–Z theo họ tác giả/tổ chức, không đánh số, thụt lề treo (`hanging indent`).
+  3. Xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:41] - Tinh Chỉnh Làm Mờ Mịn & Gọn Cho Ảnh Lớp Học Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế bộ lọc làm mờ vuông góc bằng `gblur` (Gaussian blur mịn) với vùng chọn ôm sát khuôn mặt/đầu hơn trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg` và xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:32] - Mở Rộng Nội Dung & Nâng Tầm Văn Phong `Báo cáo KHKT LC Edu.docx` (~14–15 Trang)
+- **Nhiệm vụ đã thực hiện**: Mở rộng phân tích sư phạm, lý luận, quy trình 4 bước và diễn giải số liệu `11A4` (`N = 35`) trong `tools/doc_generators/build_khkt_report.py` với văn phong học thuật truyền cảm về `LC Edu`, đồng thời giữ nguyên cấu trúc, ẩn danh và giới hạn ≤ 15 trang phần nội dung chính.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:25] - Khôi Phục Đầy Đủ Cấu Trúc `MẪU.docx` & Chuẩn Hóa Thực Nghiệm 1 Nhóm (`11A4`, `N = 35`) Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Loại bỏ hoàn toàn nhóm đối chứng (`11A5`, `42` HS, `84` HS), chuẩn hóa toàn bộ báo cáo theo thiết kế thực nghiệm một nhóm Pre-test / Post-test trên lớp `11A4` (`N = 35` HS) với số liệu thực tế từ `ĐIỂM TRC SAU THỰC NGHIỆM.xlsx`.
+  2. Khôi phục đầy đủ cấu trúc 6 phần từ `documents/MẪU.docx` (`I. Lí do chọn đề tài`, `II. Khái quát...` 1–3, `III. Phương pháp...` 1–3, `IV. Tiến hành...` 1–4, `V. Phân tích kết quả` 1–5, `VI. Kết luận` 1–3) và `TÀI LIỆU THAM KHẢO` trên trang riêng không đánh số.
+  3. Bổ sung thống kê câu hỏi cuối Google Form (`N = 65`) về nhu cầu giải pháp/công cụ hỗ trợ học tập.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:14] - Thay Thế Biểu Đồ Sắc Nét Cho `Hình 3.1` – `Hình 3.3` Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế 3 ảnh chụp toàn trình duyệt bằng ảnh chụp gọn từng thẻ biểu đồ sắc nét (`Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`) từ Google Form và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:05] - Tích Hợp Số Liệu Google Form & Ảnh Teacher/Admin Hub Vào `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thu thập số liệu và biểu đồ thực tế từ Google Form khảo sát (`N = 66` lượt phản hồi) qua trình duyệt: tích hợp phân tích tỷ lệ học sinh bị "ngợp" công thức (57,6%), bối rối với bài toán biến đổi nhiều đại lượng (33,8%), mơ hồ (12,3%) và lỗi dấu (+)/(-) (41,5%) kèm 3 biểu đồ (`Hình 3.1` – `Hình 3.3`) vào mục `III.1`.
+  2. Chụp và nhúng ảnh `Teacher Hub` (`Hình 4.1`) và `Admin Hub` (`Hình 4.2`) từ `https://lceduvn.web.app` vào mục `IV.2.5`.
+  3. Xóa toàn bộ `[PENDING BROWSER CAPTURE: ...]` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`, `Teacher_Hub.png`, `Admin_Hub.png` (mới)
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%, không còn placeholder.
+
+### 📌 [2026-11-28 21:37] - Làm Sạch Chú Thích Ảnh Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Loại bỏ toàn bộ các ghi chú trong ngoặc đơn về việc làm mờ/che thông tin khỏi chú thích `Hình 5.1`, `Hình 5.2`, `Hình 5.3`, `Hình 5.5`, `Hình 5.6` trong `tools/doc_generators/build_khkt_report.py` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` (giữ nguyên toàn bộ nội dung, số liệu, hình ảnh và định dạng).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-28 21:32] - Tạo Báo Cáo KHKT Hoàn Chỉnh `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Phân tích dữ liệu điểm thực nghiệm ẩn danh hoàn toàn từ `documents/ĐIỂM TRC SAU THỰC NGHIỆM.xlsx` ($N = 35$ HS lớp 11A4: Pre-test $\bar{X} = 6{,}83$, $S = 1{,}52$; Post-test $\bar{X} = 7{,}33$, $S = 1{,}77$, Giỏi tăng từ 31,4% lên 51,4%, $t_{\text{paired}} = 2{,}32$, $p < 0{,}05$).
+  2. Biên soạn và xuất bản `documents/Báo cáo KHKT LC Edu.docx` qua script `tools/doc_generators/build_khkt_report.py` theo đúng quy chuẩn A4, lề Trái 3cm / Phải-Trên-Dưới 2cm, giãn dòng đơn (1.0), font Times New Roman 14pt, chuẩn hóa tên `LC Edu` và nhúng 6 ảnh thực nghiệm đã che mờ (`documents/images_redacted/Hinh_5_1_redacted.jpg` – `Hinh_5_6_redacted.jpg`).
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/Báo cáo KHKT LC Edu.docx` (mới)
+  - `tools/doc_generators/build_khkt_report.py` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất xuất file `.docx` (ước tính ~8–10 trang A4, đảm bảo ≤ 15 trang).
+- **Chỉ dẫn cho Agent tiếp theo**: Mở `documents/Báo cáo KHKT LC Edu.docx` bằng Microsoft Word để kiểm tra số trang chính xác và ghép thêm phần `PHỤ LỤC` khi hoàn thiện bản nộp.
+
+### 📌 [2026-11-28 21:12] - Rà Soát, Chuẩn Hóa Nội Dung & Che Mờ Ảnh Báo Cáo KHKT (`documents/MẪU.docx`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Trích xuất toàn bộ nội dung văn bản và 11 tệp ảnh từ `documents/MẪU.docx`.
+  2. Rà soát và biên tập lại toàn bộ bản thảo báo cáo KHKT (trừ phần `PHỤ LỤC`) theo chuẩn Bộ GD&ĐT và phương pháp luận nghiên cứu giáo dục: sửa lỗi chính tả tiêu đề (`DAO ĐỘNG CƯO HỌC` → `DAO ĐỘNG CƠ HỌC`), chuẩn hóa thuật ngữ (`LCEdu`, `phiếu khảo sát`), điều chỉnh văn phong khách quan, đối chiếu lại sĩ số/tên lớp (`11A4` vs `11A5`, `35` vs `42` HS), làm rõ đóng góp kỹ thuật của học sinh trên `LCEdu` và các yếu tố gây nhiễu sư phạm, chuẩn hóa tài liệu tham khảo và gắn thẻ `[NEED AUTHOR CONFIRMATION: ...]` / `[NEED SOURCE: ...]`.
+  3. Che mờ (redact) toàn bộ khuôn mặt/đầu giáo viên & học sinh, tên/biệt danh học sinh trên giao diện Quiz/Ma trận lớp và thanh trình duyệt phụ trong các ảnh `Hình 5.1` – `Hình 5.6`, lưu tại `documents/images_redacted/Hinh_5_1_redacted.jpg` đến `Hinh_5_6_redacted.jpg`.
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg` ... `Hinh_5_6_redacted.jpg` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất bản thảo nội dung và bộ ảnh đã che mờ.
+- **Chỉ dẫn cho Agent tiếp theo**: Chờ tác giả xác nhận các mục `[NEED AUTHOR CONFIRMATION: ...]` và `[NEED SOURCE: ...]` trước khi xuất bản `.docx` hoàn chỉnh (bao gồm phần `PHỤ LỤC`).
+
+### 📌 [2026-11-28 18:52] - Hiển Thị Bài Tập Củng Cố Ở Tab Tài Liệu PDF & Sửa Văn Phong Chọn Đề Thi (`ver:1.11.28.1852`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cập nhật `src/learn/LearnLessonDetailApp.tsx`: Đưa khối **Bài Tập Củng Cố Kiến Thức** (`lesson.attachedExams`) ra ngoài nhánh `viewTab === 'file'` để hiển thị đầy đủ trên cả tab Tài liệu PDF lẫn tab Bài giảng Canvas.
+  2. Cập nhật `src/learn/components/CopilotInspectorDrawer.tsx`: Sửa văn phong nút `Tìm & Chọn Đề Thi Từ /exam (Khung To)` thành `Chọn đề thi` và bỏ đường dẫn `/exam` khỏi mô tả.
+  3. Cập nhật phiên bản `ver:1.11.28.1852` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/LearnLessonDetailApp.tsx`
+  - `src/learn/components/CopilotInspectorDrawer.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 434/434.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 18:48] - Chuẩn Hóa Văn Phong Giao Diện Tạo Bài Học Giáo Viên (`ver:1.11.28.1848`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Rà soát và chuẩn hóa văn phong giao diện trong `src/learn/TeacherLearnEditorApp.tsx` theo quy chuẩn ngắn gọn, tự nhiên, loại bỏ các ghi chú trong ngoặc đơn và viết hoa tiêu đề thừa trên nhãn, nút bấm, placeholder và thông báo toast (`Đăng bài`, `Lưu nháp`, `Vẽ đồ thị`, `Tiêu đề bài giảng`, `Môn học`, `Khối lớp`, `Niên khóa`, `Chuyển đổi tài liệu bằng AI`, v.v.).
+  2. Cập nhật phiên bản `ver:1.11.28.1848` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/TeacherLearnEditorApp.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đang kiểm tra `npm run check`.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 12:54] - Cập Nhật Hướng Dẫn Sử Dụng Lên Phiên Bản `ver:1.11.28.1246`
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung các tính năng mới từ `ver:1.11.28.1225` vào [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) (`LCRichEditor` màu Alpha + ImgBB Modal lịch sử ảnh + 5 nhóm ký hiệu Toán, tùy chọn `Cho phép In / PDF` trên bài giảng số, trang Mã nguồn mở `https://lceduvn.web.app/licenses/`).
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) lên `ver:1.11.28.1246` với đầy đủ nội dung mới và 100% URL đầy đủ `https://lceduvn.web.app/<link>`.
+- **Danh sách file đã thay đổi**:
+  - `FEATURE_CATALOG.md`
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:24] - Bổ Sung Quy Tắc Danh Mục Tính Năng & Khởi Tạo `FEATURE_CATALOG.md`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thêm mục **QUY TẮC GHI NHẬN DANH MỤC TÍNH NĂNG & CẬP NHẬT HƯỚNG DẪN SỬ DỤNG** vào `.agents/AGENTS.md` (yêu cầu ghi đủ: Link `https://lceduvn.web.app/<link>`, Tên tính năng, Cách sử dụng, Lưu ý, Mã phiên bản).
+  2. Khởi tạo [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) làm nơi lưu trữ tập trung các tính năng mới và cập nhật để bổ sung vào `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx` khi được yêu cầu.
+- **Danh sách file đã thay đổi**:
+  - `.agents/AGENTS.md`: Thêm quy tắc ghi nhận danh mục tính năng.
+  - `FEATURE_CATALOG.md`: Khởi tạo bảng danh mục tính năng chuẩn 5 cột.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:25] - Nâng Cấp Learn (In/PDF, Sửa Thẻ HTML Đề Mục), LCRichEditor (Màu Alpha, ImgBB Modal, Ký Hiệu Toán) & Trang Mã Nguồn Mở (`ver:1.11.28.1225`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Tạo component khung nổi cỡ lớn dùng chung `src/components/LCFloatingModal.tsx`** và bổ sung quy chuẩn `QUY CHUẨN KHUNG NỔI CỠ LỚN DÙNG CHUNG (LCFLOATINGMODAL)` vào `.agents/AGENTS.md`.
+  2. **Sửa trang `/learn/...` & trang tạo bài học**:
+     - `src/learn/LearnLessonDetailApp.tsx`: Nút `In / Xuất PDF` chỉ hiển thị khi ở chế độ Canvas (`viewTab !== 'file'`) và giáo viên bật cho phép tải về (`lesson.allowDownload || lesson.originalDocument?.allowDownload`).
+     - `src/learn/TeacherLearnEditorApp.tsx` & `src/learn/types.ts`: Bổ sung tùy chọn `Cho phép In / PDF` (`allowDownload`) khi tạo/sửa bài học.
+     - `src/learn/components/LearnBlockRenderer.tsx`: Thêm `cleanHtmlText` loại bỏ các thẻ HTML thô (`<p>`, `</p>`, ...) khỏi đề mục và đoạn văn trước khi render qua `LatexRenderer`.
+  3. **Nâng cấp `src/components/LCRichEditor.tsx`**:
+     - Bộ chọn màu tự do (`<input type="color">`) kèm thanh trượt kênh Alpha (`rgba(...)`).
+     - Nút `Tải ảnh lên ImgBB` mở `LCFloatingModal` hỗ trợ kéo thả ảnh, chọn tệp và hiển thị lưới ảnh đã từng tải lên (lưu `lc_imgbb_history` trong `localStorage`, hiển thị hình thu nhỏ tiết kiệm tài nguyên).
+     - Mở rộng bảng ký tự toán học (`∑`) thành 5 nhóm đầy đủ chuẩn LaTeX/KaTeX (Đại số, Giải tích, Hình học, Tập hợp & Logic, Hy Lạp).
+  4. **Tạo trang Thông Tin Mã Nguồn Mở & Giấy Phép**:
+     - Tạo `src/components/OpenSourceCreditsApp.tsx` và gắn route `/credits`, `/open-source` vào `src/admin/edu/AppShell.tsx`.
+  5. **Cập nhật phiên bản**: `ver:1.11.28.1225` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Trạng thái**: `npm run check` PASS 433/433, đang build `admin-edu`.
+- **Chỉ dẫn cho Agent tiếp theo**: Kiểm tra lại trên trình duyệt các trang `/learn/86lkab`, `/learn/trtk7c`, `/credits` và các nút mới trong `LCRichEditor`.
+
+### 📌 [2026-11-28 11:52] - Sửa Lệch Toàn Bộ 23 Ảnh Chú Thích, Chuẩn Hóa Thông Số & Bổ Sung Công Cụ Dùng Chung + Phím Tắt
+- **Nhiệm vụ đã thực hiện**:
+  1. Thay toàn bộ tọa độ cứng trong `build_user_guide.py` bằng hàm tra cứu động `union_boxes` / `find_box` từ `metadata.json` để căn chuẩn xác 100% khung khoanh vùng, mũi tên và số thứ tự trên cả 23 ảnh.
+  2. Sửa thông số tốc độ Phòng Thí nghiệm Vật lý 3D thành **`0.1x – 5.0x`** (theo đúng `FloatingPlaybackDock.tsx`).
+  3. Bổ sung mục **Công cụ dùng chung: Nhập liệu LC (`LCRichEditor`) & Phím tắt hệ thống** (chi tiết toàn bộ nút thanh công cụ, `$LaTeX$`/`$$LaTeX$$`, `@lcid`, `#hashtag`, upload ảnh WebP, file 25MB, và bảng phím tắt `Ctrl+B/I/U/K/Z/Y`, `Ctrl+Shift+X`).
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hoàn chỉnh đã sửa lệch ảnh, chuẩn thông số và đầy đủ chi tiết.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-27 22:53] - Cập Nhật Tài Liệu Hướng Dẫn Sử Dụng Bản Mới Nhất (`ver:1.11.27.2241`) & Chuẩn Hóa Đường Dẫn Đầy Đủ
+- **Nhiệm vụ đã thực hiện**:
+  1. Chụp lại toàn bộ 23 ảnh màn hình thực tế từ phiên bản mới nhất (`ver:1.11.27.2241`) và chú thích lại khung khoanh vùng, mũi tên, số thứ tự từng bước.
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) phản ánh đầy đủ các nâng cấp mới nhất:
+     - Thí nghiệm Vật lý 3D (`https://lceduvn.web.app/physics-lab/`): bố cục 3 cột đều nhau, đơn vị `cm` trên cả 3 mô hình, đồ thị/vòng tròn pha HiDPI, thanh năng lượng 60fps, thanh kéo vị trí tự do `[-A, +A]`, giữ trạng thái dừng khi chỉnh thông số.
+     - Lớp học (`https://lceduvn.web.app/class` & `https://lceduvn.web.app/teacher/class`): Khung chọn tìm kiếm nổi (Searchable Picker Modal) và lưới nút bấm chọn Khối lớp.
+  3. Chuẩn hóa 100% đường dẫn trong tài liệu sang dạng đầy đủ `https://lceduvn.web.app/<link>` (không còn link rút gọn `/<link>`).
+  4. Bổ sung quy tắc **QUY CHUẨN ĐƯỜNG DẪN THẬT ĐẦY ĐỦ (FULL URL RULE)** vào `.agents/AGENTS.md` áp dụng cho toàn hệ thống.
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Bản hướng dẫn cập nhật mới nhất `ver:1.11.27.2241` với 100% URL đầy đủ.
+  - `.agents/AGENTS.md`: Thêm quy chuẩn đường dẫn thật đầy đủ.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra tự động không còn link rút gọn trong file DOCX.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục tuân thủ quy chuẩn đường dẫn đầy đủ `https://lceduvn.web.app/<link>` trên mọi tài liệu và nội dung người dùng.
+
 ### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
 - **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
 - **Kết quả**: Đề xuất hiện trong /teacher/exam với mã YJ2ZN8, tiêu đề đúng, đáp án đầy đủ.
@@ -3417,6 +5213,183 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
+- **Nhiệm vụ đã thực hiện**:
+  1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
+  2. Chuẩn hóa `TÀI LIỆU THAM KHẢO` trên trang riêng: sắp xếp A–Z theo họ tác giả/tổ chức, không đánh số, thụt lề treo (`hanging indent`).
+  3. Xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:41] - Tinh Chỉnh Làm Mờ Mịn & Gọn Cho Ảnh Lớp Học Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế bộ lọc làm mờ vuông góc bằng `gblur` (Gaussian blur mịn) với vùng chọn ôm sát khuôn mặt/đầu hơn trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg` và xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:32] - Mở Rộng Nội Dung & Nâng Tầm Văn Phong `Báo cáo KHKT LC Edu.docx` (~14–15 Trang)
+- **Nhiệm vụ đã thực hiện**: Mở rộng phân tích sư phạm, lý luận, quy trình 4 bước và diễn giải số liệu `11A4` (`N = 35`) trong `tools/doc_generators/build_khkt_report.py` với văn phong học thuật truyền cảm về `LC Edu`, đồng thời giữ nguyên cấu trúc, ẩn danh và giới hạn ≤ 15 trang phần nội dung chính.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:25] - Khôi Phục Đầy Đủ Cấu Trúc `MẪU.docx` & Chuẩn Hóa Thực Nghiệm 1 Nhóm (`11A4`, `N = 35`) Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Loại bỏ hoàn toàn nhóm đối chứng (`11A5`, `42` HS, `84` HS), chuẩn hóa toàn bộ báo cáo theo thiết kế thực nghiệm một nhóm Pre-test / Post-test trên lớp `11A4` (`N = 35` HS) với số liệu thực tế từ `ĐIỂM TRC SAU THỰC NGHIỆM.xlsx`.
+  2. Khôi phục đầy đủ cấu trúc 6 phần từ `documents/MẪU.docx` (`I. Lí do chọn đề tài`, `II. Khái quát...` 1–3, `III. Phương pháp...` 1–3, `IV. Tiến hành...` 1–4, `V. Phân tích kết quả` 1–5, `VI. Kết luận` 1–3) và `TÀI LIỆU THAM KHẢO` trên trang riêng không đánh số.
+  3. Bổ sung thống kê câu hỏi cuối Google Form (`N = 65`) về nhu cầu giải pháp/công cụ hỗ trợ học tập.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:14] - Thay Thế Biểu Đồ Sắc Nét Cho `Hình 3.1` – `Hình 3.3` Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế 3 ảnh chụp toàn trình duyệt bằng ảnh chụp gọn từng thẻ biểu đồ sắc nét (`Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`) từ Google Form và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:05] - Tích Hợp Số Liệu Google Form & Ảnh Teacher/Admin Hub Vào `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thu thập số liệu và biểu đồ thực tế từ Google Form khảo sát (`N = 66` lượt phản hồi) qua trình duyệt: tích hợp phân tích tỷ lệ học sinh bị "ngợp" công thức (57,6%), bối rối với bài toán biến đổi nhiều đại lượng (33,8%), mơ hồ (12,3%) và lỗi dấu (+)/(-) (41,5%) kèm 3 biểu đồ (`Hình 3.1` – `Hình 3.3`) vào mục `III.1`.
+  2. Chụp và nhúng ảnh `Teacher Hub` (`Hình 4.1`) và `Admin Hub` (`Hình 4.2`) từ `https://lceduvn.web.app` vào mục `IV.2.5`.
+  3. Xóa toàn bộ `[PENDING BROWSER CAPTURE: ...]` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`, `Teacher_Hub.png`, `Admin_Hub.png` (mới)
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%, không còn placeholder.
+
+### 📌 [2026-11-28 21:37] - Làm Sạch Chú Thích Ảnh Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Loại bỏ toàn bộ các ghi chú trong ngoặc đơn về việc làm mờ/che thông tin khỏi chú thích `Hình 5.1`, `Hình 5.2`, `Hình 5.3`, `Hình 5.5`, `Hình 5.6` trong `tools/doc_generators/build_khkt_report.py` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` (giữ nguyên toàn bộ nội dung, số liệu, hình ảnh và định dạng).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-28 21:32] - Tạo Báo Cáo KHKT Hoàn Chỉnh `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Phân tích dữ liệu điểm thực nghiệm ẩn danh hoàn toàn từ `documents/ĐIỂM TRC SAU THỰC NGHIỆM.xlsx` ($N = 35$ HS lớp 11A4: Pre-test $\bar{X} = 6{,}83$, $S = 1{,}52$; Post-test $\bar{X} = 7{,}33$, $S = 1{,}77$, Giỏi tăng từ 31,4% lên 51,4%, $t_{\text{paired}} = 2{,}32$, $p < 0{,}05$).
+  2. Biên soạn và xuất bản `documents/Báo cáo KHKT LC Edu.docx` qua script `tools/doc_generators/build_khkt_report.py` theo đúng quy chuẩn A4, lề Trái 3cm / Phải-Trên-Dưới 2cm, giãn dòng đơn (1.0), font Times New Roman 14pt, chuẩn hóa tên `LC Edu` và nhúng 6 ảnh thực nghiệm đã che mờ (`documents/images_redacted/Hinh_5_1_redacted.jpg` – `Hinh_5_6_redacted.jpg`).
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/Báo cáo KHKT LC Edu.docx` (mới)
+  - `tools/doc_generators/build_khkt_report.py` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất xuất file `.docx` (ước tính ~8–10 trang A4, đảm bảo ≤ 15 trang).
+- **Chỉ dẫn cho Agent tiếp theo**: Mở `documents/Báo cáo KHKT LC Edu.docx` bằng Microsoft Word để kiểm tra số trang chính xác và ghép thêm phần `PHỤ LỤC` khi hoàn thiện bản nộp.
+
+### 📌 [2026-11-28 21:12] - Rà Soát, Chuẩn Hóa Nội Dung & Che Mờ Ảnh Báo Cáo KHKT (`documents/MẪU.docx`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Trích xuất toàn bộ nội dung văn bản và 11 tệp ảnh từ `documents/MẪU.docx`.
+  2. Rà soát và biên tập lại toàn bộ bản thảo báo cáo KHKT (trừ phần `PHỤ LỤC`) theo chuẩn Bộ GD&ĐT và phương pháp luận nghiên cứu giáo dục: sửa lỗi chính tả tiêu đề (`DAO ĐỘNG CƯO HỌC` → `DAO ĐỘNG CƠ HỌC`), chuẩn hóa thuật ngữ (`LCEdu`, `phiếu khảo sát`), điều chỉnh văn phong khách quan, đối chiếu lại sĩ số/tên lớp (`11A4` vs `11A5`, `35` vs `42` HS), làm rõ đóng góp kỹ thuật của học sinh trên `LCEdu` và các yếu tố gây nhiễu sư phạm, chuẩn hóa tài liệu tham khảo và gắn thẻ `[NEED AUTHOR CONFIRMATION: ...]` / `[NEED SOURCE: ...]`.
+  3. Che mờ (redact) toàn bộ khuôn mặt/đầu giáo viên & học sinh, tên/biệt danh học sinh trên giao diện Quiz/Ma trận lớp và thanh trình duyệt phụ trong các ảnh `Hình 5.1` – `Hình 5.6`, lưu tại `documents/images_redacted/Hinh_5_1_redacted.jpg` đến `Hinh_5_6_redacted.jpg`.
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg` ... `Hinh_5_6_redacted.jpg` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất bản thảo nội dung và bộ ảnh đã che mờ.
+- **Chỉ dẫn cho Agent tiếp theo**: Chờ tác giả xác nhận các mục `[NEED AUTHOR CONFIRMATION: ...]` và `[NEED SOURCE: ...]` trước khi xuất bản `.docx` hoàn chỉnh (bao gồm phần `PHỤ LỤC`).
+
+### 📌 [2026-11-28 18:52] - Hiển Thị Bài Tập Củng Cố Ở Tab Tài Liệu PDF & Sửa Văn Phong Chọn Đề Thi (`ver:1.11.28.1852`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cập nhật `src/learn/LearnLessonDetailApp.tsx`: Đưa khối **Bài Tập Củng Cố Kiến Thức** (`lesson.attachedExams`) ra ngoài nhánh `viewTab === 'file'` để hiển thị đầy đủ trên cả tab Tài liệu PDF lẫn tab Bài giảng Canvas.
+  2. Cập nhật `src/learn/components/CopilotInspectorDrawer.tsx`: Sửa văn phong nút `Tìm & Chọn Đề Thi Từ /exam (Khung To)` thành `Chọn đề thi` và bỏ đường dẫn `/exam` khỏi mô tả.
+  3. Cập nhật phiên bản `ver:1.11.28.1852` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/LearnLessonDetailApp.tsx`
+  - `src/learn/components/CopilotInspectorDrawer.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 434/434.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 18:48] - Chuẩn Hóa Văn Phong Giao Diện Tạo Bài Học Giáo Viên (`ver:1.11.28.1848`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Rà soát và chuẩn hóa văn phong giao diện trong `src/learn/TeacherLearnEditorApp.tsx` theo quy chuẩn ngắn gọn, tự nhiên, loại bỏ các ghi chú trong ngoặc đơn và viết hoa tiêu đề thừa trên nhãn, nút bấm, placeholder và thông báo toast (`Đăng bài`, `Lưu nháp`, `Vẽ đồ thị`, `Tiêu đề bài giảng`, `Môn học`, `Khối lớp`, `Niên khóa`, `Chuyển đổi tài liệu bằng AI`, v.v.).
+  2. Cập nhật phiên bản `ver:1.11.28.1848` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/TeacherLearnEditorApp.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đang kiểm tra `npm run check`.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 12:54] - Cập Nhật Hướng Dẫn Sử Dụng Lên Phiên Bản `ver:1.11.28.1246`
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung các tính năng mới từ `ver:1.11.28.1225` vào [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) (`LCRichEditor` màu Alpha + ImgBB Modal lịch sử ảnh + 5 nhóm ký hiệu Toán, tùy chọn `Cho phép In / PDF` trên bài giảng số, trang Mã nguồn mở `https://lceduvn.web.app/licenses/`).
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) lên `ver:1.11.28.1246` với đầy đủ nội dung mới và 100% URL đầy đủ `https://lceduvn.web.app/<link>`.
+- **Danh sách file đã thay đổi**:
+  - `FEATURE_CATALOG.md`
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:24] - Bổ Sung Quy Tắc Danh Mục Tính Năng & Khởi Tạo `FEATURE_CATALOG.md`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thêm mục **QUY TẮC GHI NHẬN DANH MỤC TÍNH NĂNG & CẬP NHẬT HƯỚNG DẪN SỬ DỤNG** vào `.agents/AGENTS.md` (yêu cầu ghi đủ: Link `https://lceduvn.web.app/<link>`, Tên tính năng, Cách sử dụng, Lưu ý, Mã phiên bản).
+  2. Khởi tạo [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) làm nơi lưu trữ tập trung các tính năng mới và cập nhật để bổ sung vào `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx` khi được yêu cầu.
+- **Danh sách file đã thay đổi**:
+  - `.agents/AGENTS.md`: Thêm quy tắc ghi nhận danh mục tính năng.
+  - `FEATURE_CATALOG.md`: Khởi tạo bảng danh mục tính năng chuẩn 5 cột.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:25] - Nâng Cấp Learn (In/PDF, Sửa Thẻ HTML Đề Mục), LCRichEditor (Màu Alpha, ImgBB Modal, Ký Hiệu Toán) & Trang Mã Nguồn Mở (`ver:1.11.28.1225`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Tạo component khung nổi cỡ lớn dùng chung `src/components/LCFloatingModal.tsx`** và bổ sung quy chuẩn `QUY CHUẨN KHUNG NỔI CỠ LỚN DÙNG CHUNG (LCFLOATINGMODAL)` vào `.agents/AGENTS.md`.
+  2. **Sửa trang `/learn/...` & trang tạo bài học**:
+     - `src/learn/LearnLessonDetailApp.tsx`: Nút `In / Xuất PDF` chỉ hiển thị khi ở chế độ Canvas (`viewTab !== 'file'`) và giáo viên bật cho phép tải về (`lesson.allowDownload || lesson.originalDocument?.allowDownload`).
+     - `src/learn/TeacherLearnEditorApp.tsx` & `src/learn/types.ts`: Bổ sung tùy chọn `Cho phép In / PDF` (`allowDownload`) khi tạo/sửa bài học.
+     - `src/learn/components/LearnBlockRenderer.tsx`: Thêm `cleanHtmlText` loại bỏ các thẻ HTML thô (`<p>`, `</p>`, ...) khỏi đề mục và đoạn văn trước khi render qua `LatexRenderer`.
+  3. **Nâng cấp `src/components/LCRichEditor.tsx`**:
+     - Bộ chọn màu tự do (`<input type="color">`) kèm thanh trượt kênh Alpha (`rgba(...)`).
+     - Nút `Tải ảnh lên ImgBB` mở `LCFloatingModal` hỗ trợ kéo thả ảnh, chọn tệp và hiển thị lưới ảnh đã từng tải lên (lưu `lc_imgbb_history` trong `localStorage`, hiển thị hình thu nhỏ tiết kiệm tài nguyên).
+     - Mở rộng bảng ký tự toán học (`∑`) thành 5 nhóm đầy đủ chuẩn LaTeX/KaTeX (Đại số, Giải tích, Hình học, Tập hợp & Logic, Hy Lạp).
+  4. **Tạo trang Thông Tin Mã Nguồn Mở & Giấy Phép**:
+     - Tạo `src/components/OpenSourceCreditsApp.tsx` và gắn route `/credits`, `/open-source` vào `src/admin/edu/AppShell.tsx`.
+  5. **Cập nhật phiên bản**: `ver:1.11.28.1225` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Trạng thái**: `npm run check` PASS 433/433, đang build `admin-edu`.
+- **Chỉ dẫn cho Agent tiếp theo**: Kiểm tra lại trên trình duyệt các trang `/learn/86lkab`, `/learn/trtk7c`, `/credits` và các nút mới trong `LCRichEditor`.
+
+### 📌 [2026-11-28 11:52] - Sửa Lệch Toàn Bộ 23 Ảnh Chú Thích, Chuẩn Hóa Thông Số & Bổ Sung Công Cụ Dùng Chung + Phím Tắt
+- **Nhiệm vụ đã thực hiện**:
+  1. Thay toàn bộ tọa độ cứng trong `build_user_guide.py` bằng hàm tra cứu động `union_boxes` / `find_box` từ `metadata.json` để căn chuẩn xác 100% khung khoanh vùng, mũi tên và số thứ tự trên cả 23 ảnh.
+  2. Sửa thông số tốc độ Phòng Thí nghiệm Vật lý 3D thành **`0.1x – 5.0x`** (theo đúng `FloatingPlaybackDock.tsx`).
+  3. Bổ sung mục **Công cụ dùng chung: Nhập liệu LC (`LCRichEditor`) & Phím tắt hệ thống** (chi tiết toàn bộ nút thanh công cụ, `$LaTeX$`/`$$LaTeX$$`, `@lcid`, `#hashtag`, upload ảnh WebP, file 25MB, và bảng phím tắt `Ctrl+B/I/U/K/Z/Y`, `Ctrl+Shift+X`).
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hoàn chỉnh đã sửa lệch ảnh, chuẩn thông số và đầy đủ chi tiết.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-27 22:53] - Cập Nhật Tài Liệu Hướng Dẫn Sử Dụng Bản Mới Nhất (`ver:1.11.27.2241`) & Chuẩn Hóa Đường Dẫn Đầy Đủ
+- **Nhiệm vụ đã thực hiện**:
+  1. Chụp lại toàn bộ 23 ảnh màn hình thực tế từ phiên bản mới nhất (`ver:1.11.27.2241`) và chú thích lại khung khoanh vùng, mũi tên, số thứ tự từng bước.
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) phản ánh đầy đủ các nâng cấp mới nhất:
+     - Thí nghiệm Vật lý 3D (`https://lceduvn.web.app/physics-lab/`): bố cục 3 cột đều nhau, đơn vị `cm` trên cả 3 mô hình, đồ thị/vòng tròn pha HiDPI, thanh năng lượng 60fps, thanh kéo vị trí tự do `[-A, +A]`, giữ trạng thái dừng khi chỉnh thông số.
+     - Lớp học (`https://lceduvn.web.app/class` & `https://lceduvn.web.app/teacher/class`): Khung chọn tìm kiếm nổi (Searchable Picker Modal) và lưới nút bấm chọn Khối lớp.
+  3. Chuẩn hóa 100% đường dẫn trong tài liệu sang dạng đầy đủ `https://lceduvn.web.app/<link>` (không còn link rút gọn `/<link>`).
+  4. Bổ sung quy tắc **QUY CHUẨN ĐƯỜNG DẪN THẬT ĐẦY ĐỦ (FULL URL RULE)** vào `.agents/AGENTS.md` áp dụng cho toàn hệ thống.
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Bản hướng dẫn cập nhật mới nhất `ver:1.11.27.2241` với 100% URL đầy đủ.
+  - `.agents/AGENTS.md`: Thêm quy chuẩn đường dẫn thật đầy đủ.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra tự động không còn link rút gọn trong file DOCX.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục tuân thủ quy chuẩn đường dẫn đầy đủ `https://lceduvn.web.app/<link>` trên mọi tài liệu và nội dung người dùng.
 
 ### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
 - **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
@@ -3974,6 +5947,183 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
+- **Nhiệm vụ đã thực hiện**:
+  1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
+  2. Chuẩn hóa `TÀI LIỆU THAM KHẢO` trên trang riêng: sắp xếp A–Z theo họ tác giả/tổ chức, không đánh số, thụt lề treo (`hanging indent`).
+  3. Xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:41] - Tinh Chỉnh Làm Mờ Mịn & Gọn Cho Ảnh Lớp Học Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế bộ lọc làm mờ vuông góc bằng `gblur` (Gaussian blur mịn) với vùng chọn ôm sát khuôn mặt/đầu hơn trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg` và xuất lại `documents/Báo cáo KHKT LC Edu.docx`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:32] - Mở Rộng Nội Dung & Nâng Tầm Văn Phong `Báo cáo KHKT LC Edu.docx` (~14–15 Trang)
+- **Nhiệm vụ đã thực hiện**: Mở rộng phân tích sư phạm, lý luận, quy trình 4 bước và diễn giải số liệu `11A4` (`N = 35`) trong `tools/doc_generators/build_khkt_report.py` với văn phong học thuật truyền cảm về `LC Edu`, đồng thời giữ nguyên cấu trúc, ẩn danh và giới hạn ≤ 15 trang phần nội dung chính.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:25] - Khôi Phục Đầy Đủ Cấu Trúc `MẪU.docx` & Chuẩn Hóa Thực Nghiệm 1 Nhóm (`11A4`, `N = 35`) Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Loại bỏ hoàn toàn nhóm đối chứng (`11A5`, `42` HS, `84` HS), chuẩn hóa toàn bộ báo cáo theo thiết kế thực nghiệm một nhóm Pre-test / Post-test trên lớp `11A4` (`N = 35` HS) với số liệu thực tế từ `ĐIỂM TRC SAU THỰC NGHIỆM.xlsx`.
+  2. Khôi phục đầy đủ cấu trúc 6 phần từ `documents/MẪU.docx` (`I. Lí do chọn đề tài`, `II. Khái quát...` 1–3, `III. Phương pháp...` 1–3, `IV. Tiến hành...` 1–4, `V. Phân tích kết quả` 1–5, `VI. Kết luận` 1–3) và `TÀI LIỆU THAM KHẢO` trên trang riêng không đánh số.
+  3. Bổ sung thống kê câu hỏi cuối Google Form (`N = 65`) về nhu cầu giải pháp/công cụ hỗ trợ học tập.
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:14] - Thay Thế Biểu Đồ Sắc Nét Cho `Hình 3.1` – `Hình 3.3` Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Thay thế 3 ảnh chụp toàn trình duyệt bằng ảnh chụp gọn từng thẻ biểu đồ sắc nét (`Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`) từ Google Form và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-29 00:05] - Tích Hợp Số Liệu Google Form & Ảnh Teacher/Admin Hub Vào `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thu thập số liệu và biểu đồ thực tế từ Google Form khảo sát (`N = 66` lượt phản hồi) qua trình duyệt: tích hợp phân tích tỷ lệ học sinh bị "ngợp" công thức (57,6%), bối rối với bài toán biến đổi nhiều đại lượng (33,8%), mơ hồ (12,3%) và lỗi dấu (+)/(-) (41,5%) kèm 3 biểu đồ (`Hình 3.1` – `Hình 3.3`) vào mục `III.1`.
+  2. Chụp và nhúng ảnh `Teacher Hub` (`Hình 4.1`) và `Admin Hub` (`Hình 4.2`) từ `https://lceduvn.web.app` vào mục `IV.2.5`.
+  3. Xóa toàn bộ `[PENDING BROWSER CAPTURE: ...]` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` qua `tools/doc_generators/build_khkt_report.py`.
+- **Danh sách file đã thay đổi**:
+  - `documents/images_redacted/Form_Cau2.png`, `Form_Cau3.png`, `Form_Cau5.png`, `Teacher_Hub.png`, `Admin_Hub.png` (mới)
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%, không còn placeholder.
+
+### 📌 [2026-11-28 21:37] - Làm Sạch Chú Thích Ảnh Trong `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**: Loại bỏ toàn bộ các ghi chú trong ngoặc đơn về việc làm mờ/che thông tin khỏi chú thích `Hình 5.1`, `Hình 5.2`, `Hình 5.3`, `Hình 5.5`, `Hình 5.6` trong `tools/doc_generators/build_khkt_report.py` và xuất lại `documents/Báo cáo KHKT LC Edu.docx` (giữ nguyên toàn bộ nội dung, số liệu, hình ảnh và định dạng).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_khkt_report.py`
+  - `documents/Báo cáo KHKT LC Edu.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất.
+
+### 📌 [2026-11-28 21:32] - Tạo Báo Cáo KHKT Hoàn Chỉnh `Báo cáo KHKT LC Edu.docx`
+- **Nhiệm vụ đã thực hiện**:
+  1. Phân tích dữ liệu điểm thực nghiệm ẩn danh hoàn toàn từ `documents/ĐIỂM TRC SAU THỰC NGHIỆM.xlsx` ($N = 35$ HS lớp 11A4: Pre-test $\bar{X} = 6{,}83$, $S = 1{,}52$; Post-test $\bar{X} = 7{,}33$, $S = 1{,}77$, Giỏi tăng từ 31,4% lên 51,4%, $t_{\text{paired}} = 2{,}32$, $p < 0{,}05$).
+  2. Biên soạn và xuất bản `documents/Báo cáo KHKT LC Edu.docx` qua script `tools/doc_generators/build_khkt_report.py` theo đúng quy chuẩn A4, lề Trái 3cm / Phải-Trên-Dưới 2cm, giãn dòng đơn (1.0), font Times New Roman 14pt, chuẩn hóa tên `LC Edu` và nhúng 6 ảnh thực nghiệm đã che mờ (`documents/images_redacted/Hinh_5_1_redacted.jpg` – `Hinh_5_6_redacted.jpg`).
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/Báo cáo KHKT LC Edu.docx` (mới)
+  - `tools/doc_generators/build_khkt_report.py` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất xuất file `.docx` (ước tính ~8–10 trang A4, đảm bảo ≤ 15 trang).
+- **Chỉ dẫn cho Agent tiếp theo**: Mở `documents/Báo cáo KHKT LC Edu.docx` bằng Microsoft Word để kiểm tra số trang chính xác và ghép thêm phần `PHỤ LỤC` khi hoàn thiện bản nộp.
+
+### 📌 [2026-11-28 21:12] - Rà Soát, Chuẩn Hóa Nội Dung & Che Mờ Ảnh Báo Cáo KHKT (`documents/MẪU.docx`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Trích xuất toàn bộ nội dung văn bản và 11 tệp ảnh từ `documents/MẪU.docx`.
+  2. Rà soát và biên tập lại toàn bộ bản thảo báo cáo KHKT (trừ phần `PHỤ LỤC`) theo chuẩn Bộ GD&ĐT và phương pháp luận nghiên cứu giáo dục: sửa lỗi chính tả tiêu đề (`DAO ĐỘNG CƯO HỌC` → `DAO ĐỘNG CƠ HỌC`), chuẩn hóa thuật ngữ (`LCEdu`, `phiếu khảo sát`), điều chỉnh văn phong khách quan, đối chiếu lại sĩ số/tên lớp (`11A4` vs `11A5`, `35` vs `42` HS), làm rõ đóng góp kỹ thuật của học sinh trên `LCEdu` và các yếu tố gây nhiễu sư phạm, chuẩn hóa tài liệu tham khảo và gắn thẻ `[NEED AUTHOR CONFIRMATION: ...]` / `[NEED SOURCE: ...]`.
+  3. Che mờ (redact) toàn bộ khuôn mặt/đầu giáo viên & học sinh, tên/biệt danh học sinh trên giao diện Quiz/Ma trận lớp và thanh trình duyệt phụ trong các ảnh `Hình 5.1` – `Hình 5.6`, lưu tại `documents/images_redacted/Hinh_5_1_redacted.jpg` đến `Hinh_5_6_redacted.jpg`.
+- **Danh sách file đã thay đổi / tạo mới**:
+  - `documents/images_redacted/Hinh_5_1_redacted.jpg` ... `Hinh_5_6_redacted.jpg` (mới)
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất bản thảo nội dung và bộ ảnh đã che mờ.
+- **Chỉ dẫn cho Agent tiếp theo**: Chờ tác giả xác nhận các mục `[NEED AUTHOR CONFIRMATION: ...]` và `[NEED SOURCE: ...]` trước khi xuất bản `.docx` hoàn chỉnh (bao gồm phần `PHỤ LỤC`).
+
+### 📌 [2026-11-28 18:52] - Hiển Thị Bài Tập Củng Cố Ở Tab Tài Liệu PDF & Sửa Văn Phong Chọn Đề Thi (`ver:1.11.28.1852`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Cập nhật `src/learn/LearnLessonDetailApp.tsx`: Đưa khối **Bài Tập Củng Cố Kiến Thức** (`lesson.attachedExams`) ra ngoài nhánh `viewTab === 'file'` để hiển thị đầy đủ trên cả tab Tài liệu PDF lẫn tab Bài giảng Canvas.
+  2. Cập nhật `src/learn/components/CopilotInspectorDrawer.tsx`: Sửa văn phong nút `Tìm & Chọn Đề Thi Từ /exam (Khung To)` thành `Chọn đề thi` và bỏ đường dẫn `/exam` khỏi mô tả.
+  3. Cập nhật phiên bản `ver:1.11.28.1852` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/LearnLessonDetailApp.tsx`
+  - `src/learn/components/CopilotInspectorDrawer.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đã kiểm tra `npm run check` PASS 434/434.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 18:48] - Chuẩn Hóa Văn Phong Giao Diện Tạo Bài Học Giáo Viên (`ver:1.11.28.1848`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Rà soát và chuẩn hóa văn phong giao diện trong `src/learn/TeacherLearnEditorApp.tsx` theo quy chuẩn ngắn gọn, tự nhiên, loại bỏ các ghi chú trong ngoặc đơn và viết hoa tiêu đề thừa trên nhãn, nút bấm, placeholder và thông báo toast (`Đăng bài`, `Lưu nháp`, `Vẽ đồ thị`, `Tiêu đề bài giảng`, `Môn học`, `Khối lớp`, `Niên khóa`, `Chuyển đổi tài liệu bằng AI`, v.v.).
+  2. Cập nhật phiên bản `ver:1.11.28.1848` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Danh sách file đã thay đổi**:
+  - `src/learn/TeacherLearnEditorApp.tsx`
+  - `src/config/version.ts`
+  - `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: Đang kiểm tra `npm run check`.
+- **Chỉ dẫn cho Agent tiếp theo**: Build lại phân hệ `admin-edu` hoặc triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-11-28 12:54] - Cập Nhật Hướng Dẫn Sử Dụng Lên Phiên Bản `ver:1.11.28.1246`
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung các tính năng mới từ `ver:1.11.28.1225` vào [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) (`LCRichEditor` màu Alpha + ImgBB Modal lịch sử ảnh + 5 nhóm ký hiệu Toán, tùy chọn `Cho phép In / PDF` trên bài giảng số, trang Mã nguồn mở `https://lceduvn.web.app/licenses/`).
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) lên `ver:1.11.28.1246` với đầy đủ nội dung mới và 100% URL đầy đủ `https://lceduvn.web.app/<link>`.
+- **Danh sách file đã thay đổi**:
+  - `FEATURE_CATALOG.md`
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`
+  - `PROGRESS.md`
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:24] - Bổ Sung Quy Tắc Danh Mục Tính Năng & Khởi Tạo `FEATURE_CATALOG.md`
+- **Nhiệm vụ đã thực hiện**:
+  1. Thêm mục **QUY TẮC GHI NHẬN DANH MỤC TÍNH NĂNG & CẬP NHẬT HƯỚNG DẪN SỬ DỤNG** vào `.agents/AGENTS.md` (yêu cầu ghi đủ: Link `https://lceduvn.web.app/<link>`, Tên tính năng, Cách sử dụng, Lưu ý, Mã phiên bản).
+  2. Khởi tạo [FEATURE_CATALOG.md](file:///d:/Project/WebSite/LCEdu/FEATURE_CATALOG.md) làm nơi lưu trữ tập trung các tính năng mới và cập nhật để bổ sung vào `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx` khi được yêu cầu.
+- **Danh sách file đã thay đổi**:
+  - `.agents/AGENTS.md`: Thêm quy tắc ghi nhận danh mục tính năng.
+  - `FEATURE_CATALOG.md`: Khởi tạo bảng danh mục tính năng chuẩn 5 cột.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-28 12:25] - Nâng Cấp Learn (In/PDF, Sửa Thẻ HTML Đề Mục), LCRichEditor (Màu Alpha, ImgBB Modal, Ký Hiệu Toán) & Trang Mã Nguồn Mở (`ver:1.11.28.1225`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Tạo component khung nổi cỡ lớn dùng chung `src/components/LCFloatingModal.tsx`** và bổ sung quy chuẩn `QUY CHUẨN KHUNG NỔI CỠ LỚN DÙNG CHUNG (LCFLOATINGMODAL)` vào `.agents/AGENTS.md`.
+  2. **Sửa trang `/learn/...` & trang tạo bài học**:
+     - `src/learn/LearnLessonDetailApp.tsx`: Nút `In / Xuất PDF` chỉ hiển thị khi ở chế độ Canvas (`viewTab !== 'file'`) và giáo viên bật cho phép tải về (`lesson.allowDownload || lesson.originalDocument?.allowDownload`).
+     - `src/learn/TeacherLearnEditorApp.tsx` & `src/learn/types.ts`: Bổ sung tùy chọn `Cho phép In / PDF` (`allowDownload`) khi tạo/sửa bài học.
+     - `src/learn/components/LearnBlockRenderer.tsx`: Thêm `cleanHtmlText` loại bỏ các thẻ HTML thô (`<p>`, `</p>`, ...) khỏi đề mục và đoạn văn trước khi render qua `LatexRenderer`.
+  3. **Nâng cấp `src/components/LCRichEditor.tsx`**:
+     - Bộ chọn màu tự do (`<input type="color">`) kèm thanh trượt kênh Alpha (`rgba(...)`).
+     - Nút `Tải ảnh lên ImgBB` mở `LCFloatingModal` hỗ trợ kéo thả ảnh, chọn tệp và hiển thị lưới ảnh đã từng tải lên (lưu `lc_imgbb_history` trong `localStorage`, hiển thị hình thu nhỏ tiết kiệm tài nguyên).
+     - Mở rộng bảng ký tự toán học (`∑`) thành 5 nhóm đầy đủ chuẩn LaTeX/KaTeX (Đại số, Giải tích, Hình học, Tập hợp & Logic, Hy Lạp).
+  4. **Tạo trang Thông Tin Mã Nguồn Mở & Giấy Phép**:
+     - Tạo `src/components/OpenSourceCreditsApp.tsx` và gắn route `/credits`, `/open-source` vào `src/admin/edu/AppShell.tsx`.
+  5. **Cập nhật phiên bản**: `ver:1.11.28.1225` trong `src/config/version.ts` và `assets/js/version.js`.
+- **Trạng thái**: `npm run check` PASS 433/433, đang build `admin-edu`.
+- **Chỉ dẫn cho Agent tiếp theo**: Kiểm tra lại trên trình duyệt các trang `/learn/86lkab`, `/learn/trtk7c`, `/credits` và các nút mới trong `LCRichEditor`.
+
+### 📌 [2026-11-28 11:52] - Sửa Lệch Toàn Bộ 23 Ảnh Chú Thích, Chuẩn Hóa Thông Số & Bổ Sung Công Cụ Dùng Chung + Phím Tắt
+- **Nhiệm vụ đã thực hiện**:
+  1. Thay toàn bộ tọa độ cứng trong `build_user_guide.py` bằng hàm tra cứu động `union_boxes` / `find_box` từ `metadata.json` để căn chuẩn xác 100% khung khoanh vùng, mũi tên và số thứ tự trên cả 23 ảnh.
+  2. Sửa thông số tốc độ Phòng Thí nghiệm Vật lý 3D thành **`0.1x – 5.0x`** (theo đúng `FloatingPlaybackDock.tsx`).
+  3. Bổ sung mục **Công cụ dùng chung: Nhập liệu LC (`LCRichEditor`) & Phím tắt hệ thống** (chi tiết toàn bộ nút thanh công cụ, `$LaTeX$`/`$$LaTeX$$`, `@lcid`, `#hashtag`, upload ảnh WebP, file 25MB, và bảng phím tắt `Ctrl+B/I/U/K/Z/Y`, `Ctrl+Shift+X`).
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Tài liệu hoàn chỉnh đã sửa lệch ảnh, chuẩn thông số và đầy đủ chi tiết.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%.
+
+### 📌 [2026-11-27 22:53] - Cập Nhật Tài Liệu Hướng Dẫn Sử Dụng Bản Mới Nhất (`ver:1.11.27.2241`) & Chuẩn Hóa Đường Dẫn Đầy Đủ
+- **Nhiệm vụ đã thực hiện**:
+  1. Chụp lại toàn bộ 23 ảnh màn hình thực tế từ phiên bản mới nhất (`ver:1.11.27.2241`) và chú thích lại khung khoanh vùng, mũi tên, số thứ tự từng bước.
+  2. Cập nhật [documents/HUONG_DAN_SU_DUNG_LC_EDU.docx](file:///d:/Project/WebSite/LCEdu/documents/HUONG_DAN_SU_DUNG_LC_EDU.docx) phản ánh đầy đủ các nâng cấp mới nhất:
+     - Thí nghiệm Vật lý 3D (`https://lceduvn.web.app/physics-lab/`): bố cục 3 cột đều nhau, đơn vị `cm` trên cả 3 mô hình, đồ thị/vòng tròn pha HiDPI, thanh năng lượng 60fps, thanh kéo vị trí tự do `[-A, +A]`, giữ trạng thái dừng khi chỉnh thông số.
+     - Lớp học (`https://lceduvn.web.app/class` & `https://lceduvn.web.app/teacher/class`): Khung chọn tìm kiếm nổi (Searchable Picker Modal) và lưới nút bấm chọn Khối lớp.
+  3. Chuẩn hóa 100% đường dẫn trong tài liệu sang dạng đầy đủ `https://lceduvn.web.app/<link>` (không còn link rút gọn `/<link>`).
+  4. Bổ sung quy tắc **QUY CHUẨN ĐƯỜNG DẪN THẬT ĐẦY ĐỦ (FULL URL RULE)** vào `.agents/AGENTS.md` áp dụng cho toàn hệ thống.
+- **Danh sách file đã thay đổi**:
+  - `documents/HUONG_DAN_SU_DUNG_LC_EDU.docx`: Bản hướng dẫn cập nhật mới nhất `ver:1.11.27.2241` với 100% URL đầy đủ.
+  - `.agents/AGENTS.md`: Thêm quy chuẩn đường dẫn thật đầy đủ.
+  - `PROGRESS.md`: Cập nhật nhật ký bàn giao.
+- **Trạng thái**: Hoàn tất 100%, đã kiểm tra tự động không còn link rút gọn trong file DOCX.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục tuân thủ quy chuẩn đường dẫn đầy đủ `https://lceduvn.web.app/<link>` trên mọi tài liệu và nội dung người dùng.
 
 ### 📌 [2026-11-27 21:14] - Đăng đề GV Chủ đề 4 lên LC Edu (ver:1.11.27.1930)
 - **Nhiệm vụ**: Tạo đề GV Chủ đề 4, upload PDF, điền đáp án 50 câu, và công bố.
