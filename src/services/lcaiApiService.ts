@@ -30,6 +30,133 @@ export interface LCAICallPayload {
   context?: string;
   model?: string;
   generationConfig?: LCAIGenerationConfig;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
+
+export class LCAIRateLimitError extends Error {
+  retryAfterMs: number;
+  constructor(message: string, retryAfterMs: number = 1000) {
+    super(message);
+    this.name = 'LCAIRateLimitError';
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
+export const DEFAULT_GEMINI_PROXY_URL = 'https://proxy.lcedu-vn.workers.dev';
+
+export function getGeminiProxyUrl(): string {
+  const envUrl = (import.meta as any)?.env?.VITE_GEMINI_PROXY_URL;
+  return (typeof envUrl === 'string' && envUrl.trim()) ? envUrl.trim().replace(/\/+$/, '') : DEFAULT_GEMINI_PROXY_URL;
+}
+
+export async function callGeminiProxy(params: {
+  model?: string;
+  apiVersion?: string;
+  contents: LCAIContent[];
+  generationConfig?: LCAIGenerationConfig | null;
+  safetySettings?: any[];
+  autoSelectModel?: boolean;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}): Promise<string> {
+  const {
+    model = 'gemini-2.5-flash',
+    apiVersion = 'v1beta',
+    contents,
+    generationConfig,
+    safetySettings,
+    autoSelectModel = true,
+    signal,
+    timeoutMs = 60_000,
+  } = params;
+
+  if (signal?.aborted) {
+    throw new DOMException('Request aborted', 'AbortError');
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(new Error('Gemini proxy timeout')), timeoutMs);
+  const onExternalAbort = () => controller.abort(signal?.reason);
+  signal?.addEventListener('abort', onExternalAbort, { once: true });
+
+  try {
+    const response = await fetch(getGeminiProxyUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model,
+        apiVersion,
+        contents,
+        ...(generationConfig ? { generationConfig } : {}),
+        ...(safetySettings ? { safetySettings } : {}),
+        autoSelectModel,
+      }),
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (response.status === 429) {
+      throw new LCAIRateLimitError(
+        data?.error?.message || 'Hệ thống AI đang quá tải (429). Vui lòng thử lại sau.',
+        5000
+      );
+    }
+
+    if (!response.ok) {
+      throw new Error(data?.error?.message || `Lỗi Proxy AI (HTTP ${response.status})`);
+    }
+
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || data?.text;
+    if (!text) {
+      throw new Error('Proxy AI không trả về nội dung hợp lệ.');
+    }
+    return text;
+  } finally {
+    clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', onExternalAbort);
+  }
+}
+
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const MAX_REQUESTS_PER_WINDOW = 10;
+const MAX_CONCURRENT_REQUESTS = 3;
+
+let _requestTimestamps: number[] = [];
+let _inFlightCount = 0;
+
+export function resetLCAIRateLimiter(): void {
+  _requestTimestamps = [];
+  _inFlightCount = 0;
+}
+
+function acquireRateLimitSlot(): void {
+  const now = Date.now();
+  _requestTimestamps = _requestTimestamps.filter((ts) => now - ts < RATE_LIMIT_WINDOW_MS);
+
+  if (_inFlightCount >= MAX_CONCURRENT_REQUESTS) {
+    throw new LCAIRateLimitError(
+      'Hệ thống đang xử lý quá nhiều yêu cầu AI cùng lúc. Vui lòng chờ giây lát.',
+      2000
+    );
+  }
+
+  if (_requestTimestamps.length >= MAX_REQUESTS_PER_WINDOW) {
+    const oldest = _requestTimestamps[0];
+    const retryAfterMs = Math.max(500, RATE_LIMIT_WINDOW_MS - (now - oldest));
+    throw new LCAIRateLimitError(
+      `Bạn đã gửi quá nhiều yêu cầu AI. Vui lòng thử lại sau ${Math.ceil(retryAfterMs / 1000)} giây.`,
+      retryAfterMs
+    );
+  }
+
+  _requestTimestamps.push(now);
+  _inFlightCount++;
+}
+
+function releaseRateLimitSlot(): void {
+  _inFlightCount = Math.max(0, _inFlightCount - 1);
 }
 
 interface DiscoveredModelsCache {
@@ -121,7 +248,12 @@ export async function discoverLCAIModels(apiKey: string): Promise<string[]> {
   for (const ver of ['v1beta', 'v1']) {
     try {
       const r = await fetch(
-        `https://generativelanguage.googleapis.com/${ver}/models?key=${apiKey}`
+        `https://generativelanguage.googleapis.com/${ver}/models`,
+        {
+          headers: {
+            'x-goog-api-key': apiKey,
+          },
+        }
       );
       if (!r.ok) continue;
       const d = await r.json();
@@ -142,21 +274,44 @@ export async function callLCAIDirect(
   apiKey: string,
   contents: LCAIContent[],
   modelName: string,
-  generationConfig?: LCAIGenerationConfig | null
+  generationConfig?: LCAIGenerationConfig | null,
+  options?: { signal?: AbortSignal; timeoutMs?: number }
 ): Promise<string | null> {
+  const signal = options?.signal;
+  const timeoutMs = options?.timeoutMs ?? 60_000;
+
+  if (signal?.aborted) {
+    throw new DOMException('Request aborted', 'AbortError');
+  }
+
   for (const ver of ['v1beta', 'v1']) {
     try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/${ver}/models/${modelName}:generateContent?key=${apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents,
-            ...(generationConfig ? { generationConfig } : {}),
-          }),
-        }
-      );
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(new Error('LCAI request timeout')), timeoutMs);
+      const onExternalAbort = () => controller.abort(signal?.reason);
+      signal?.addEventListener('abort', onExternalAbort, { once: true });
+
+      let response: Response;
+      try {
+        response = await fetch(
+          `https://generativelanguage.googleapis.com/${ver}/models/${modelName}:generateContent`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+            },
+            signal: controller.signal,
+            body: JSON.stringify({
+              contents,
+              ...(generationConfig ? { generationConfig } : {}),
+            }),
+          }
+        );
+      } finally {
+        clearTimeout(timeoutId);
+        signal?.removeEventListener('abort', onExternalAbort);
+      }
 
       if (response.status === 404) continue;
 
@@ -171,6 +326,7 @@ export async function callLCAIDirect(
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (text) return text;
     } catch (e: any) {
+      if (signal?.aborted || e?.name === 'AbortError') throw e;
       if (e.isKeyError) throw e;
     }
   }
@@ -208,6 +364,25 @@ QUY TẮC PHONG CÁCH & GIAO TIẾP (BẮT BUỘC TUÂN THỦ TUYỆT ĐỐI):
  */
 export async function executeLCAIApiCall(
   payload: LCAICallPayload | string
+): Promise<string> {
+  const signal = typeof payload === 'object' ? payload.signal : undefined;
+  const timeoutMs = typeof payload === 'object' ? payload.timeoutMs : undefined;
+
+  if (signal?.aborted) {
+    throw new DOMException('Request aborted', 'AbortError');
+  }
+
+  acquireRateLimitSlot();
+  try {
+    return await executeLCAIApiCallInternal(payload, { signal, timeoutMs });
+  } finally {
+    releaseRateLimitSlot();
+  }
+}
+
+async function executeLCAIApiCallInternal(
+  payload: LCAICallPayload | string,
+  options: { signal?: AbortSignal; timeoutMs?: number }
 ): Promise<string> {
   let contents: LCAIContent[] = [];
 
@@ -277,7 +452,8 @@ export async function executeLCAIApiCall(
             customApiKey.trim(),
             contents,
             mdl,
-            generationConfig
+            generationConfig,
+            options
           );
           if (text !== null) return text;
         } catch (e: any) {
@@ -293,63 +469,15 @@ export async function executeLCAIApiCall(
     }
   }
 
-  // TẦNG 1: Khóa tĩnh, Firestore system_config hoặc Database
-  let apiKey: string | null = await (window as any).getGeminiApiKey?.();
-  if (!apiKey || apiKey.includes('PLACEHOLDER')) {
-    try {
-      const db = (window as any).firebaseFirestore || (window as any).firestoreDb;
-      if (db) {
-        const { doc, getDoc } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any);
-        const snap = await getDoc(doc(db, 'system_config', 'ai_config'));
-        if (snap && snap.exists && snap.exists()) {
-          const aiData = snap.data();
-          if (aiData?.geminiApiKey && aiData.geminiApiKey.trim()) {
-            apiKey = aiData.geminiApiKey.trim();
-          }
-        }
-      }
-    } catch (_) {}
-  }
-
-  if (!apiKey || apiKey.includes('PLACEHOLDER')) {
-    try {
-      const keys = await (window as any).getEduKeys?.();
-      if (keys?.fbDatabaseURL && (window as any).firebaseAuth?.currentUser) {
-        const token = await (window as any).firebaseAuth.currentUser.getIdToken();
-        const r = await fetch(`${keys.fbDatabaseURL}/config/geminiKey.json?auth=${token}`);
-        if (r.ok) {
-          apiKey = (await r.json()) || null;
-        }
-      }
-    } catch (_) {}
-  }
-
-  if (!apiKey) {
-    throw new Error('Thiếu API Key cho LCAI. Vui lòng liên hệ quản trị viên.');
-  }
-
-  const rawModels = await discoverLCAIModels(apiKey);
-  const models = [
-    preferredModel,
-    ...rawModels.filter((m) => m !== preferredModel && !m.includes('2.5')),
-  ];
-  let lastErr: any = null;
-
-  for (const mdl of models) {
-    try {
-      const text = await callLCAIDirect(apiKey, contents, mdl, generationConfig);
-      if (text !== null) return text;
-    } catch (e: any) {
-      if (e.isKeyError) {
-        _cachedModels = null;
-        localStorage.removeItem('edu_models_v3');
-        throw new Error('API Key lỗi: ' + e.message);
-      }
-      lastErr = e;
-    }
-  }
-
-  throw lastErr || new Error('Không thể kết nối LCAI. Vui lòng thử lại sau.');
+  // TẦNG 1: Cloudflare Worker Proxy (không lộ secret key ở client)
+  return await callGeminiProxy({
+    model: preferredModel,
+    contents,
+    generationConfig,
+    autoSelectModel: true,
+    signal: options.signal,
+    timeoutMs: options.timeoutMs,
+  });
 }
 
 // Khởi tạo và gắn trực tiếp vào window object cho TypeScript app

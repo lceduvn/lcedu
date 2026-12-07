@@ -15,11 +15,198 @@
      - **HiDPI / Retina Canvas & Thanh năng lượng 60fps**: Vòng tròn pha và Đồ thị dùng `devicePixelRatio`; gỡ bỏ `transition-all duration-75` trên thanh `Wt`/`Wd` để di chuyển tức thời theo thực tế.
      - **Mốc vị trí tự do & giữ trạng thái dừng**: Thanh kéo vị trí tự do `[-A, +A]` kèm ô nhập số `cm`, giữ nguyên trạng thái dừng khi chỉnh thông số lúc đang tạm dừng.
      - **Kiểm soát chất lượng**: `npm run check` (430/430 PASS), `npm test` (4 files / 7 tests PASS), `npm run build:home` & `npm run build:admin-edu` PASS.
-  2. **Phiên bản hệ thống**: `ver:1.11.28.1930`.
+  2. **Phiên bản hệ thống**: `ver:1.12.7.2035`.
 
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
+     - Không lưu file video trên máy học sinh (`flushSessionMediaToServer` thay cho tải file về máy khi nộp bài).
+     - Ghi hình từng đoạn WebM độc lập 45 giây bằng codec nén hiệu suất cao (`VP9 + Opus` ưu tiên, fallback `VP8 + Opus`) với 3 mức nén (`ultra_light` 420×315@3fps ~0.5MB/phút, `balanced` 480×360@4fps ~0.7MB/phút, `sharp` 640×480@5fps ~1.1MB/phút), kèm thủy vân visual barcode `LCEV` trên khung hình.
+     - Đẩy thẳng lên Firebase Storage (`/proctoring-evidence/...`), ảnh snapshot vi phạm cũng được đẩy lên Storage (chỉ fallback thumbnail WebP siêu nhẹ khi mất mạng) để tránh tràn giới hạn 1MB của Firestore. IndexedDB chỉ đệm tạm khi ngoại tuyến và tự xóa ngay sau khi server xác nhận.
+  2. **Chống can thiệp hệ thống & đóng kẽ hở gian lận (`SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`, `firebaseService.ts`)**:
+     - Khóa `copy`, `cut`, `paste`, chuột phải, kéo thả, phím tắt `PrintScreen`/`DevTools`, phát hiện mở DevTools dạng docked (`outerWidth - innerWidth`), phát hiện màn hình phụ (`screen.isExtended`), theo dõi toàn vẹn DOM phần tử camera qua `MutationObserver`, và chặn camera ảo (`OBS Virtual Camera`, `ManyCam`, `Snap Camera`...).
+     - Đóng kẽ hở ngắt Wi-Fi câu giờ: đồng hồ vẫn chạy theo thời gian thực khi mất mạng trong chế độ thi có giám sát (vẫn khóa thao tác chọn đáp án).
+     - Lưu trạng thái đình chỉ thi (`recordExamBanStatus` / `checkExamBanStatus`) lên Firestore để chặn tải lại trang (`F5`) làm tiếp.
+  3. **Cải thiện phân tích âm thanh & hình ảnh nhẹ tài nguyên (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Âm thanh: Bộ lọc VAD dải thoại 300–3400Hz + lọc xung gõ phím (`crestFactor`) + ngưỡng nền thích nghi EMA + phát hiện tắt mic cứng (`MIC_MUTED`); tự resample PCM 44.1/48kHz xuống 16kHz chuẩn cho YAMNet và giảm >90% lượt chạy ML thừa.
+     - Hình ảnh: Phân tích liveness siêu nhẹ (`analyzeFrameLiveness`) phát hiện che cam tối/ảnh in tĩnh/lặp video; mở rộng BlazeFace phát hiện quay trái/phải/cúi/ngước/lệch khung và tạm dừng AI khi tab ẩn.
+  4. **Mục riêng Giám sát phòng thi trong Cổng Giáo viên (`TeacherProctoringApp.tsx`, `TeacherHubApp.tsx`, `AppShell.tsx`, `StudentTelemetryModal.tsx`, `PostsTab.tsx`, `ClassManagementTab.tsx`)**:
+     - Thêm thẻ `Giám sát phòng thi` tại `/teacher` trỏ tới route độc lập `/teacher/proctoring` (có rewrite Vite & Firebase Hosting).
+     - Giao diện theo dõi thời gian thực, chọn đề qua `LCFloatingModal` (không dùng `<select>`), phát lại video máy chủ ngay trong trình duyệt (kể cả trong `StudentTelemetryModal`), và gửi lệnh coi thi từ xa (`Nhắc nhở`, `Thu bài ngay`, `Đình chỉ`, `Mở khóa`).
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `storage.rules`, `vite.config.ts`
+  - `src/admin/edu/services/firebaseService.ts`, `proctoringMediaStore.ts`, `onDeviceProctoringModels.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`
+  - `src/admin/edu/components/modals/ProctoringConfigModal.tsx`, `StudentTelemetryModal.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx` (mới), `TeacherHubApp.tsx`, `AppShell.tsx`, `components/PostsTab.tsx`, `components/ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts` (mới), `silentProctoring.test.tsx`
+  - `FEATURE_CATALOG.md`, `PROJECT_OVERVIEW.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (452/452 PASS), `npm test -- --run` (13 files / 44 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer trên `http://localhost:3000/teacher`, `http://localhost:3000/teacher/proctoring`, và `http://localhost:3000/exam?id=B9LMP3` (`ver:1.12.7.2035`, `pageErrors: []`, `rawSelectCount: 0`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy cả Hosting + `storage.rules` (`npx firebase deploy --only hosting:lcedu-vn,storage`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:20] - Build Toàn Bộ Hệ Thống & Triển Khai Lên Beta (`ver:1.12.7.1922`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Chạy `npm run check`: toàn bộ 450 hạng mục (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version) đều đạt chuẩn.
+  2. Chạy `npm run build` đóng gói toàn bộ các phân hệ (`api/dist/eduspace.mjs`, `home`, `auth`, `timetable`, `admin-edu`, `settings`, `admin`).
+  3. Triển khai bản build lên Firebase Hosting beta (`npx firebase deploy --only hosting:lcedu-vn --non-interactive`) thành công tại `https://lcedu-vn.web.app` (1303 files, 19 new files uploaded).
+- **Danh sách file đã thay đổi**:
+  - Các bundle build đầu ra (`api/dist/eduspace.mjs`, `assets/*-dist/*`)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm tra sức khỏe hệ thống, build sạch toàn bộ phân hệ và triển khai hoàn tất lên `https://lcedu-vn.web.app` (`ver:1.12.7.1922`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Kiểm thử các luồng mới trên `https://lcedu-vn.web.app` hoặc triển khai lên production (`lceduvn`) khi người dùng yêu cầu.
+
+### 📌 [2026-12-07 19:22] - Kiểm Toán & Gia Cố Vòng Đời Giám Sát Thi (`SilentProctoring`, `ProctoringManager`) Và Fullscreen Trên `/exam` (`ver:1.12.7.1922`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Xác định nguyên nhân gốc lỗi `snapshotTimerRef is not defined`**:
+     - Ảnh báo lỗi trên `https://lceduvn.web.app/exam?id=B9LMP3` đang chạy bản build production cũ `ver:1.11.28.1852` (trước phiên `ver:1.11.28.1930` vốn đã bổ sung `const snapshotTimerRef = useRef<...>(null)` vào `SilentProctoring.tsx`).
+  2. **Gia cố toàn diện vòng đời giám sát & toàn màn hình (`SilentProctoring.tsx`, `ProctoringManager.tsx`, `StudentExamApp.tsx`)**:
+     - Bọc `document.documentElement.requestFullscreen?.()` và `navigator.keyboard?.lock?.()` qua helper an toàn (`safeRequestFullscreen`, `safeLockKeyboard`, `safeUnlockKeyboard`) để tránh `TypeError` trên môi trường thiếu API hoặc khi Promise bị từ chối.
+     - Chuyển cập nhật vi phạm fullscreen (`fullscreenExitCountRef`), gọi `addLog`, mở modal cảnh báo và `onAutoSubmitExamRef.current` ra ngoài updater function của `setFullscreenExitCount`, giữ ref đồng bộ cho `isSubmitted` và các callback để tránh closure cũ.
+     - Dọn dẹp triệt để `snapshotTimerRef`, `drawInterval`, `audioWatch`, `fullRecorderRef`, `canvasStream`, `AudioContext`, `audioInterval`/`audioRestartTimeout` (trước đây `return () => clearInterval(audioInterval)` nằm kẹt trong `async initDevices` của `ProctoringManager.tsx`), `srcObject`, và `AbortController` (`aiAbortRef`) khi unmount hoặc nộp bài; dừng luồng camera mới nếu component unmount giữa chừng `getUserMedia`.
+     - Bọc `try/catch/finally` trong `runVisionLoop` để lỗi WebGL/video không làm sập module `/exam`.
+  3. **Kiểm thử tự động**:
+     - Thêm `src/admin/edu/__tests__/silentProctoring.test.tsx` kiểm tra mount với `randomSnapshots` + `recordScreenLog`, lỗi `requestFullscreen`/`mediaDevices`, thoát/vào lại toàn màn hình đến mức đình chỉ thi, nộp bài (`isSubmitted`), và unmount không rò rỉ timer.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/components/SilentProctoring.tsx`
+  - `src/admin/edu/components/ProctoringManager.tsx`
+  - `src/admin/edu/StudentExamApp.tsx`
+  - `src/admin/edu/__tests__/silentProctoring.test.tsx` (mới)
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (450/450 PASS), `npm test -- --run` (12 files / 38 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer trên `http://localhost:3000/exam?id=B9LMP3` với tài khoản `lcedu` (`ver:1.12.7.1922`, vào phòng thi giám sát & toàn màn hình thành công, không lỗi trang). Lưu ý: cần deploy bản mới lên `lceduvn` / `lcedu-vn` khi người dùng yêu cầu để cập nhật bản production đang chạy `ver:1.11.28.1852`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy lên `lcedu-vn` / `lceduvn` khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 11:52] - Kiểm Toán Toàn Diện, Sửa Lỗi Đồng Bộ, Cuộn Trang, Markdown & Mobile Trên `/quiz` (`ver:1.12.7.1152`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Đồng bộ Giáo viên – Học sinh (`quizRealtimeService.ts`, `types.ts`, `TeacherQuizApp.tsx`, `StudentQuizApp.tsx`)**:
+     - Hiệu chuẩn độ lệch đồng hồ server qua `serverTimestamp()`, đồng bộ màn hình đếm ngược `3-2-1` (`QUIZ_START_COUNTDOWN_MS = 3000`) trên cả Giáo viên & Học sinh (loại bỏ hoàn toàn flash 1 frame Câu 1 trước đếm ngược).
+     - Lưu `hostQuestionEndsAt`, `hostPausedRemainingMs`, `hostPausedCountdownMs` để giữ chính xác từng giây khi Giáo viên bấm `Tạm Dừng` / `Tiếp Tục` / `+10s`.
+     - Hỗ trợ đủ 4 dạng câu hỏi (`single`, `multiple`, `true_false`, `short`), xáo trộn câu hỏi/đáp án theo hạt giống cố định, lưu phiên làm bài trong `sessionStorage` để khôi phục khi tải lại trang hoặc vào muộn, và giữ học sinh ở chế độ Đồng bộ GV trên màn hình phản hồi câu cuối đến khi GV kết thúc trận đấu.
+     - Sửa race condition trong `TeacherQuizApp.tsx` (`loadedStudioKeyRef`) khiến danh sách `quizzes` tải xong ghi đè dữ liệu đang soạn trên `/teacher/quiz/taode`.
+  2. **Sửa lỗi khóa cuộn & hiển thị đáp án dài trên Mobile**:
+     - Loại bỏ `overflow-hidden` / `max-h-[36vh]` / `h-[72px]` / `line-clamp-2` / `line-clamp-4` gây cắt cụt nội dung và khóa cuộn trên `StudentQuizApp.tsx` (Form tham gia, Phòng chờ, Đang thi đấu, Feedback Overlay, Tổng kết) và `TeacherQuizApp.tsx` (Sảnh chờ, Đang thi đấu, Bục vinh danh + Bảng xếp hạng đầy đủ + Thống kê từng câu).
+  3. **Sửa lỗi render Markdown & QR Offline (`LatexRenderer.tsx`, `QuizRunnerSection.tsx`, `qrService.ts`)**:
+     - Hỗ trợ code block ```` ``` ````, blockquote `&gt;`, `_nghiêng_`, giữ `text-inherit` cho tiêu đề và chữ in đậm trên nền tối, bỏ khoảng trắng `<br/>` thừa, và áp dụng `<LatexRenderer />` đầy đủ cho màn hình xem lại kết quả và `QuizRunnerSection.tsx`.
+     - Sinh mã QR SVG offline tức thì bằng thư viện `qrcode` trong `qrService.ts` thay vì phụ thuộc ảnh ngoài; sửa `quiz/index.html` bỏ 2 script không tồn tại (`api-service.js`, `edu_ai.js`) và bổ sung rewrite `/quiz`, `/teacher/quiz` trong `vite.config.ts`.
+  4. **Kiểm thử tự động & trình duyệt E2E**:
+     - Bổ sung unit tests tại `src/admin/edu/__tests__/quizSync.test.ts` và mở rộng `src/admin/edu/__tests__/latexRenderer.test.tsx`.
+     - Chạy kiểm thử E2E 2 ngữ cảnh tách biệt (Giáo viên `lcedu` + Học sinh khách `HS Kiểm Thử`) trên `http://localhost:3000` qua 4 kích thước màn hình (`1440x900`, `1280x720`, `390x844`, `844x390`), xác minh trực quan ảnh chụp màn hình và dọn sạch dữ liệu test.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/components/quiz/types.ts`, `quizRealtimeService.ts`, `StudentQuizApp.tsx`, `TeacherQuizApp.tsx`, `QuizRunnerSection.tsx`, `qrService.ts`
+  - `src/admin/edu/components/LatexRenderer.tsx`
+  - `src/admin/edu/__tests__/quizSync.test.ts` (mới), `src/admin/edu/__tests__/latexRenderer.test.tsx`
+  - `quiz/index.html`, `vite.config.ts`, `FEATURE_CATALOG.md`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã sửa triệt để và xác minh E2E 2 luồng GV–HS cục bộ; đang hoàn tất `npm run check`, `npm test` và `npm run build:admin-edu` ở phiên bản `ver:1.12.7.1152` (chưa deploy lên hosting theo yêu cầu người dùng).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và `npx firebase deploy --only hosting:lcedu-vn` khi người dùng yêu cầu triển khai bản thử nghiệm.
+
+### 📌 [2026-12-05 07:48] - Build Toàn Bộ Hệ Thống & Triển Khai Lên Beta (`ver:1.12.4.1916`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Chạy `npm run check`: toàn bộ 449 hạng mục (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version) đều đạt chuẩn.
+  2. Chạy `npm run build` đóng gói toàn bộ các phân hệ (`api/dist/eduspace.mjs`, `home`, `auth`, `timetable`, `admin-edu`, `settings`, `admin-hub`, `admin-owner`, `admin-dash`).
+  3. Triển khai bản build lên Firebase Hosting beta (`npx firebase deploy --only hosting:lcedu-vn --non-interactive`) thành công tại `https://lcedu-vn.web.app` (1303 files, 134 new files uploaded).
+- **Danh sách file đã thay đổi**:
+  - Các bundle build đầu ra (`api/dist/eduspace.mjs`, `assets/*-dist/*`)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm tra sức khỏe hệ thống, build sạch toàn bộ phân hệ và triển khai hoàn tất lên `https://lcedu-vn.web.app` (`ver:1.12.4.1916`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Kiểm thử các luồng mới trên `https://lcedu-vn.web.app` hoặc triển khai lên production (`lceduvn`) khi người dùng yêu cầu.
+
+### 📌 [2026-12-04 19:12] - Sửa Toàn Diện 7 Lỗi UI/UX & Logic Ngân Hàng Câu Hỏi Trên Beta Exam Builder (`ver:1.12.4.1912`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Tận dụng tối đa màn hình & cuộn độc lập**: Ẩn header trùng lặp và gỡ giới hạn `max-w-7xl` / `pb-16` trên `TeacherEduApp.tsx` khi chạy Beta Studio, để `BetaExamEditor` tràn full-width/full-height (`overflow-hidden` bên ngoài, `overflow-y-auto` độc lập giữa `BetaQuestionRail` và vùng soạn thảo/xem trước).
+  2. **Mức độ nhận thức & nhập điểm trực tiếp**: Cải thiện cụm nút `Mức độ` (`Nhận biết / Thông hiểu / Vận dụng / Vận dụng cao`) và ô nhập `Điểm` trực tiếp từng câu kèm nút chọn nhanh (`0.25 / 0.5 / 1 / 2`) và cập nhật tổng điểm tức thì.
+  3. **Tách bộ lọc loại câu hỏi ở cột trái**: Thêm thanh lọc `Tất cả` (mặc định), `TN`, `Đ/S`, `Ngắn`, `TL` kèm số lượng câu hỏi trong `BetaQuestionRail.tsx`, tách biệt hoàn toàn với nút `+ Thêm`.
+  4. **Sửa lỗi `Lưu kho` & Kho câu hỏi cá nhân**: Sửa chữ ký gọi `saveQuestionToBank` trong `BetaExamEditor.tsx`, chuẩn hóa `explanation ?? ''` và lọc đệ quy `undefined` qua `sanitizeForFirestore` trong `firebaseService.ts`; đồng thời hỗ trợ `personalOnly` trên `QuestionBankModal.tsx` để giáo viên chỉ thấy câu hỏi do chính mình lưu.
+  5. **Sửa lệch con trỏ & nhãn/placeholder gọn sạch**: Đổi CSS `.is-editor-empty:first-child::before` trong `LCRichEditor.tsx` sang `float: left; height: 0;` để caret nằm đúng dòng đầu, rút gọn placeholder thành `"Nhập nội dung..."` và đổi nhãn thành `"Nội dung câu hỏi"`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/TeacherEduApp.tsx`, `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`
+  - `src/admin/edu/components/beta/BetaExamEditor.tsx`, `src/admin/edu/components/beta/BetaQuestionRail.tsx`, `src/admin/edu/components/beta/BetaQuestionEditor.tsx`, `src/admin/edu/components/beta/BetaHubPage.tsx`
+  - `src/admin/edu/components/modals/QuestionBankModal.tsx`, `src/admin/edu/components/InlineMathMarkdownEditor.tsx`, `src/components/LCRichEditor.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái**: Chạy `npm run check`, `npm test`, `npm run build:admin-edu` và xác minh lại 7 hạng mục trên trình duyệt.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục theo dõi phản hồi và đồng bộ với các trang liên quan nếu mở rộng thêm tính năng mới.
+
+### 📌 [2026-12-04 16:33] - Ẩn Bộ Chọn Loại Đề / Định Dạng GDPT 2018 Trên Giao Diện Beta (`ver:1.12.4.1633`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Ẩn khối chọn mẫu định dạng đề thi (`GDPT 2018 (50p)`, `ĐGNL HSA (75p)`, `HSG / Olympic (120p)`) trong khung nổi `Thông tin & Ma trận` của `BetaExamEditor.tsx` và tinh gọn tiêu đề `Chọn dạng câu hỏi`, `AI Thẩm định` (`BetaRibbonBar.tsx`).
+  2. Bổ sung prop `hideExamTypeSelector` vào `ExamSettingsSection.tsx` và truyền `isBetaExamRoute()` từ `TeacherEduApp.tsx` để ẩn bộ chọn `Hình thức kiểm tra` trên giao diện `/beta/...`, giữ nguyên toàn bộ state `examType`, `ExamStructure`, lưu/xuất bản, thẩm định, PDF và làm bài thi.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/components/beta/BetaExamEditor.tsx`, `src/admin/edu/components/beta/BetaRibbonBar.tsx`, `src/admin/edu/components/beta/BetaHubPage.tsx`
+  - `src/admin/edu/components/ExamSettingsSection.tsx`, `src/admin/edu/TeacherEduApp.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái**: Chạy `npm run check`, `npm test`, `npm run build:admin-edu` và kiểm thử E2E trên trình duyệt.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục theo dõi phản hồi người dùng về giao diện `/beta`.
+
+### 📌 [2026-12-03 22:12] - Nâng Cấp Beta Exam Builder v2: Ribbon Tab Word/Excel, Floating Panels, CaroLC & Realtime LaTeX/Markdown (`ver:1.12.3.2212`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Lập thư viện công cụ dùng chung [SHARED_TOOLS_CATALOG.md](file:///d:/Project/WebSite/LCEdu/SHARED_TOOLS_CATALOG.md) và bổ sung quy chuẩn bắt buộc tái sử dụng công cụ dùng chung vào `.agents/AGENTS.md`.
+  2. Mở rộng `LCRichEditor` (`src/components/LCRichEditor.tsx`) với cầu nối Markdown+LaTeX hai chiều `src/utils/richMarkdownBridge.ts` (`outputFormat="markdown"`), `MarkdownAutoConvert` + `MathAutoConvert` realtime ngay khi gõ không cần nút chuyển chế độ, popup chỉnh công thức inline và định danh `editorId` tránh chồng lặp modal ImgBB.
+  3. Cập nhật `LCFloatingModal.tsx` render qua `createPortal(..., document.body)` để không bao giờ bị che khuất bởi sticky header hay `backdrop-blur`.
+  4. Nâng cấp `BetaRibbonBar.tsx` (5 tab chuẩn Word/Excel), tích hợp `CaroLC` (`AmbientCaroBackground`), hỗ trợ đủ 10 dạng câu hỏi GDPT 2018 và toàn bộ modal nổi của hệ thống.
+- **Danh sách file đã thay đổi**:
+  - `SHARED_TOOLS_CATALOG.md` (mới), `.agents/AGENTS.md`
+  - `src/utils/richMarkdownBridge.ts` (mới), `src/utils/__tests__/richMarkdownBridge.test.ts` (mới), `vitest.config.ts`
+  - `src/components/LCRichEditor.tsx`, `src/components/LCFloatingModal.tsx`
+  - `src/admin/edu/components/beta/BetaRibbonBar.tsx` (mới)
+  - `src/admin/edu/components/beta/BetaQuestionEditor.tsx`, `src/admin/edu/components/beta/BetaExamEditor.tsx`, `src/admin/edu/components/beta/BetaHubPage.tsx`
+  - `src/admin/edu/components/EditorTab.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái**: Hoàn tất nâng cấp, kiểm tra `npm run check`, `npm test`, `npm run build:admin-edu` và xác minh lại bằng trình duyệt.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục mở rộng các trang thử nghiệm khác vào `BETA_PAGES_REGISTRY` trong `BetaHubPage.tsx` khi có yêu cầu.
+
+### 📌 [2026-12-03 21:09] - Xây Dựng Trang `/beta` Hub & Trình Soạn Đề Thi Beta 3 Vùng (`ver:1.12.3.2109`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Xây dựng `/beta` Hub (`BetaHubPage.tsx`) và bộ định tuyến giữ nguyên tiền tố `/beta/<original-path>` (`betaRouting.ts`, `AppShell.tsx`, `TeacherEduApp.tsx`, `firebase.json` rewrites) không gây lỗi 404 khi truy cập trực tiếp hoặc tải lại trang.
+  2. Xây dựng giao diện Beta 3 vùng (`BetaExamEditor.tsx`, `BetaTopCommandBar.tsx`, `BetaQuestionRail.tsx`, `BetaQuestionEditor.tsx`) đồng bộ hoàn toàn kiểu dữ liệu `Question` / `ExamStructure` trong `src/admin/edu/types.ts`, tích hợp KaTeX (`LatexRenderer`), `ExamLivePreview`, `JsonCodeEditor`, Xem trước & Xuất PDF (`LCFloatingModal` + `printElementInIframe`), Lưu nháp, Xuất bản, Cài đặt, Thẩm định AI và Làm thử.
+  3. Kiểm thử E2E trên trình duyệt thật (tài khoản `lcedu`) qua `/beta` → `/beta/teacher/exam` → `/beta/teacher/exam/taode` → Cài đặt → Thẩm định → PDF → Lưu/Xuất bản → `/exam/?id=...` thành công.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/components/beta/betaRouting.ts` (mới)
+  - `src/admin/edu/components/beta/BetaHubPage.tsx` (mới)
+  - `src/admin/edu/components/beta/BetaTopCommandBar.tsx` (mới)
+  - `src/admin/edu/components/beta/BetaQuestionRail.tsx` (mới)
+  - `src/admin/edu/components/beta/BetaQuestionEditor.tsx` (mới)
+  - `src/admin/edu/components/beta/BetaExamEditor.tsx` (mới)
+  - `src/admin/edu/components/EditorTab.tsx`, `src/admin/edu/TeacherEduApp.tsx`, `src/admin/edu/AppShell.tsx`, `firebase.json`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái**: Hoàn tất; chạy `npm run check`, `npm test`, `npm run build:admin-edu` và kiểm thử lại lần cuối trên trình duyệt.
+- **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục mở rộng các trang thử nghiệm khác vào `BETA_PAGES_REGISTRY` trong `BetaHubPage.tsx` khi có yêu cầu.
+
+### 📌 [2026-12-03 19:10] - Bảo Mật API Key Header, Rate-Limiting & Hỗ Trợ Đa Phương Thức AI (`ver:1.12.3.1910`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Loại bỏ hoàn toàn `?key=${apiKey}` khỏi URL query string trong `src/services/lcaiApiService.ts` (`discoverLCAIModels`, `callLCAIDirect`) và `src/admin/edu/services/aiService.ts` (`callGeminiApiDirect`), chuyển sang header `x-goog-api-key`.
+  2. Bổ sung rate-limiting (`MAX_REQUESTS_PER_WINDOW = 10` / 60s, `MAX_CONCURRENT_REQUESTS = 3`, `LCAIRateLimitError`), `AbortSignal` và `timeoutMs` cho `executeLCAIApiCall` và `callLCAIDirect`.
+  3. Bổ sung hỗ trợ đính kèm PDF/ảnh đa phương thức (`attachedMedia` + `inlineData`) trong `AIGenModal.tsx`.
+  4. Thêm Vitest tests tại `src/services/__tests__/lcaiApiService.test.ts` và `src/admin/edu/__tests__/aiImportPipeline.test.ts`.
+- **Danh sách file đã thay đổi**:
+  - `src/services/lcaiApiService.ts`
+  - `src/admin/edu/services/aiService.ts`
+  - `src/admin/edu/components/modals/AIGenModal.tsx`
+  - `src/services/__tests__/lcaiApiService.test.ts` (mới)
+  - `src/admin/edu/__tests__/aiImportPipeline.test.ts`
+  - `vitest.config.ts`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái**: `npm run check` PASS, Vitest `src/services/__tests__` & `src/admin/edu/__tests__` PASS.
+- **Chỉ dẫn cho Agent tiếp theo**: Build `npm run build:admin-edu` và triển khai lên `lcedu-vn` khi người dùng yêu cầu.
+
+### 📌 [2026-12-03 18:42] - Sửa Lỗi Pipeline Thẩm Định Đề Thi AI, KaTeX & Bổ Sung Vitest (`ver:1.12.3.1842`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung `AbortSignal` và `timeoutMs` (mặc định `60_000ms`) cho `callGeminiApiDirect` và `auditExamOnline` trong `src/admin/edu/services/aiService.ts`; thêm `auditRequestIdRef` + `AbortController` trong `src/admin/edu/components/modals/AIReviewModal.tsx` để hủy request khi đóng/unmount hoặc chạy thẩm định mới, tránh race condition.
+  2. Hỗ trợ tải và mã hóa base64 PDF từ `attachedPdfUrl` (khi chưa có `attachedPdfBase64`) hoặc bỏ qua yêu cầu đối chiếu PDF nếu không có dữ liệu nhị phân; chuẩn hóa đọc `q.cognitiveLevel || q.level || 'nhan_biet'`; không tự động chấm `10/10 passed` cho câu bị AI bỏ sót (chuyển thành `warning`, `score: 0`); thống nhất công thức tính điểm giữa full audit và re-audit.
+  3. Cập nhật `src/admin/edu/components/LatexRenderer.tsx`: tách placeholder công thức KaTeX trước `processMarkdownTables` để ký tự `|` trong công thức không làm vỡ cột bảng, giới hạn `$...$` trên một dòng không có khoảng trắng sát dấu `$` để tránh tiền tệ `$10` nuốt văn bản, và escape HTML trong ô bảng.
+  4. Bổ sung `src/admin/edu/__tests__/aiAuditPipeline.test.ts` và `src/admin/edu/__tests__/latexRenderer.test.tsx`, cập nhật `vitest.config.ts`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/services/aiService.ts`
+  - `src/admin/edu/components/modals/AIReviewModal.tsx`
+  - `src/admin/edu/components/LatexRenderer.tsx`
+  - `src/admin/edu/__tests__/aiAuditPipeline.test.ts` (mới)
+  - `src/admin/edu/__tests__/latexRenderer.test.tsx` (mới)
+  - `vitest.config.ts`
+  - `src/config/version.ts`, `assets/js/version.js`
+  - `PROGRESS.md`
+- **Trạng thái**: `npm run check` PASS (436/436). Đang hoàn tất chạy Vitest cho `src/admin/edu/__tests__`.
+- **Chỉ dẫn cho Agent tiếp theo**: Build `npm run build:admin-edu` và triển khai lên `lcedu-vn` khi người dùng yêu cầu.
 
 ### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
 - **Nhiệm vụ đã thực hiện**:
@@ -627,6 +814,44 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
+     - Không lưu file video trên máy học sinh (`flushSessionMediaToServer` thay cho tải file về máy khi nộp bài).
+     - Ghi hình từng đoạn WebM độc lập 45 giây bằng codec nén hiệu suất cao (`VP9 + Opus` ưu tiên, fallback `VP8 + Opus`) với 3 mức nén (`ultra_light` 420×315@3fps ~0.5MB/phút, `balanced` 480×360@4fps ~0.7MB/phút, `sharp` 640×480@5fps ~1.1MB/phút), kèm thủy vân visual barcode `LCEV` trên khung hình.
+     - Đẩy thẳng lên Firebase Storage (`/proctoring-evidence/...`), ảnh snapshot vi phạm cũng được đẩy lên Storage (chỉ fallback thumbnail WebP siêu nhẹ khi mất mạng) để tránh tràn giới hạn 1MB của Firestore. IndexedDB chỉ đệm tạm khi ngoại tuyến và tự xóa ngay sau khi server xác nhận.
+  2. **Chống can thiệp hệ thống & đóng kẽ hở gian lận (`SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`, `firebaseService.ts`)**:
+     - Khóa `copy`, `cut`, `paste`, chuột phải, kéo thả, phím tắt `PrintScreen`/`DevTools`, phát hiện mở DevTools dạng docked (`outerWidth - innerWidth`), phát hiện màn hình phụ (`screen.isExtended`), theo dõi toàn vẹn DOM phần tử camera qua `MutationObserver`, và chặn camera ảo (`OBS Virtual Camera`, `ManyCam`, `Snap Camera`...).
+     - Đóng kẽ hở ngắt Wi-Fi câu giờ: đồng hồ vẫn chạy theo thời gian thực khi mất mạng trong chế độ thi có giám sát (vẫn khóa thao tác chọn đáp án).
+     - Lưu trạng thái đình chỉ thi (`recordExamBanStatus` / `checkExamBanStatus`) lên Firestore để chặn tải lại trang (`F5`) làm tiếp.
+  3. **Cải thiện phân tích âm thanh & hình ảnh nhẹ tài nguyên (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Âm thanh: Bộ lọc VAD dải thoại 300–3400Hz + lọc xung gõ phím (`crestFactor`) + ngưỡng nền thích nghi EMA + phát hiện tắt mic cứng (`MIC_MUTED`); tự resample PCM 44.1/48kHz xuống 16kHz chuẩn cho YAMNet và giảm >90% lượt chạy ML thừa.
+     - Hình ảnh: Phân tích liveness siêu nhẹ (`analyzeFrameLiveness`) phát hiện che cam tối/ảnh in tĩnh/lặp video; mở rộng BlazeFace phát hiện quay trái/phải/cúi/ngước/lệch khung và tạm dừng AI khi tab ẩn.
+  4. **Mục riêng Giám sát phòng thi trong Cổng Giáo viên (`TeacherProctoringApp.tsx`, `TeacherHubApp.tsx`, `AppShell.tsx`, `StudentTelemetryModal.tsx`, `PostsTab.tsx`, `ClassManagementTab.tsx`)**:
+     - Thêm thẻ `Giám sát phòng thi` tại `/teacher` trỏ tới route độc lập `/teacher/proctoring` (có rewrite Vite & Firebase Hosting).
+     - Giao diện theo dõi thời gian thực, chọn đề qua `LCFloatingModal` (không dùng `<select>`), phát lại video máy chủ ngay trong trình duyệt (kể cả trong `StudentTelemetryModal`), và gửi lệnh coi thi từ xa (`Nhắc nhở`, `Thu bài ngay`, `Đình chỉ`, `Mở khóa`).
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `storage.rules`, `vite.config.ts`
+  - `src/admin/edu/services/firebaseService.ts`, `proctoringMediaStore.ts`, `onDeviceProctoringModels.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`
+  - `src/admin/edu/components/modals/ProctoringConfigModal.tsx`, `StudentTelemetryModal.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx` (mới), `TeacherHubApp.tsx`, `AppShell.tsx`, `components/PostsTab.tsx`, `components/ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts` (mới), `silentProctoring.test.tsx`
+  - `FEATURE_CATALOG.md`, `PROJECT_OVERVIEW.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (452/452 PASS), `npm test -- --run` (13 files / 44 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer trên `http://localhost:3000/teacher`, `http://localhost:3000/teacher/proctoring`, và `http://localhost:3000/exam?id=B9LMP3` (`ver:1.12.7.2035`, `pageErrors: []`, `rawSelectCount: 0`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy cả Hosting + `storage.rules` (`npx firebase deploy --only hosting:lcedu-vn,storage`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:20] - Build Toàn Bộ Hệ Thống & Triển Khai Lên Beta (`ver:1.12.7.1922`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Chạy `npm run check`: toàn bộ 450 hạng mục (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version) đều đạt chuẩn.
+  2. Chạy `npm run build` đóng gói toàn bộ các phân hệ (`api/dist/eduspace.mjs`, `home`, `auth`, `timetable`, `admin-edu`, `settings`, `admin`).
+  3. Triển khai bản build lên Firebase Hosting beta (`npx firebase deploy --only hosting:lcedu-vn --non-interactive`) thành công tại `https://lcedu-vn.web.app` (1303 files, 19 new files uploaded).
+- **Danh sách file đã thay đổi**:
+  - Các bundle build đầu ra (`api/dist/eduspace.mjs`, `assets/*-dist/*`)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm tra sức khỏe hệ thống, build sạch toàn bộ phân hệ và triển khai hoàn tất lên `https://lcedu-vn.web.app` (`ver:1.12.7.1922`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Kiểm thử các luồng mới trên `https://lcedu-vn.web.app` hoặc triển khai lên production (`lceduvn`) khi người dùng yêu cầu.
+
 ### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
 - **Nhiệm vụ đã thực hiện**:
   1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
@@ -991,6 +1216,44 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
+     - Không lưu file video trên máy học sinh (`flushSessionMediaToServer` thay cho tải file về máy khi nộp bài).
+     - Ghi hình từng đoạn WebM độc lập 45 giây bằng codec nén hiệu suất cao (`VP9 + Opus` ưu tiên, fallback `VP8 + Opus`) với 3 mức nén (`ultra_light` 420×315@3fps ~0.5MB/phút, `balanced` 480×360@4fps ~0.7MB/phút, `sharp` 640×480@5fps ~1.1MB/phút), kèm thủy vân visual barcode `LCEV` trên khung hình.
+     - Đẩy thẳng lên Firebase Storage (`/proctoring-evidence/...`), ảnh snapshot vi phạm cũng được đẩy lên Storage (chỉ fallback thumbnail WebP siêu nhẹ khi mất mạng) để tránh tràn giới hạn 1MB của Firestore. IndexedDB chỉ đệm tạm khi ngoại tuyến và tự xóa ngay sau khi server xác nhận.
+  2. **Chống can thiệp hệ thống & đóng kẽ hở gian lận (`SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`, `firebaseService.ts`)**:
+     - Khóa `copy`, `cut`, `paste`, chuột phải, kéo thả, phím tắt `PrintScreen`/`DevTools`, phát hiện mở DevTools dạng docked (`outerWidth - innerWidth`), phát hiện màn hình phụ (`screen.isExtended`), theo dõi toàn vẹn DOM phần tử camera qua `MutationObserver`, và chặn camera ảo (`OBS Virtual Camera`, `ManyCam`, `Snap Camera`...).
+     - Đóng kẽ hở ngắt Wi-Fi câu giờ: đồng hồ vẫn chạy theo thời gian thực khi mất mạng trong chế độ thi có giám sát (vẫn khóa thao tác chọn đáp án).
+     - Lưu trạng thái đình chỉ thi (`recordExamBanStatus` / `checkExamBanStatus`) lên Firestore để chặn tải lại trang (`F5`) làm tiếp.
+  3. **Cải thiện phân tích âm thanh & hình ảnh nhẹ tài nguyên (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Âm thanh: Bộ lọc VAD dải thoại 300–3400Hz + lọc xung gõ phím (`crestFactor`) + ngưỡng nền thích nghi EMA + phát hiện tắt mic cứng (`MIC_MUTED`); tự resample PCM 44.1/48kHz xuống 16kHz chuẩn cho YAMNet và giảm >90% lượt chạy ML thừa.
+     - Hình ảnh: Phân tích liveness siêu nhẹ (`analyzeFrameLiveness`) phát hiện che cam tối/ảnh in tĩnh/lặp video; mở rộng BlazeFace phát hiện quay trái/phải/cúi/ngước/lệch khung và tạm dừng AI khi tab ẩn.
+  4. **Mục riêng Giám sát phòng thi trong Cổng Giáo viên (`TeacherProctoringApp.tsx`, `TeacherHubApp.tsx`, `AppShell.tsx`, `StudentTelemetryModal.tsx`, `PostsTab.tsx`, `ClassManagementTab.tsx`)**:
+     - Thêm thẻ `Giám sát phòng thi` tại `/teacher` trỏ tới route độc lập `/teacher/proctoring` (có rewrite Vite & Firebase Hosting).
+     - Giao diện theo dõi thời gian thực, chọn đề qua `LCFloatingModal` (không dùng `<select>`), phát lại video máy chủ ngay trong trình duyệt (kể cả trong `StudentTelemetryModal`), và gửi lệnh coi thi từ xa (`Nhắc nhở`, `Thu bài ngay`, `Đình chỉ`, `Mở khóa`).
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `storage.rules`, `vite.config.ts`
+  - `src/admin/edu/services/firebaseService.ts`, `proctoringMediaStore.ts`, `onDeviceProctoringModels.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`
+  - `src/admin/edu/components/modals/ProctoringConfigModal.tsx`, `StudentTelemetryModal.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx` (mới), `TeacherHubApp.tsx`, `AppShell.tsx`, `components/PostsTab.tsx`, `components/ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts` (mới), `silentProctoring.test.tsx`
+  - `FEATURE_CATALOG.md`, `PROJECT_OVERVIEW.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (452/452 PASS), `npm test -- --run` (13 files / 44 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer trên `http://localhost:3000/teacher`, `http://localhost:3000/teacher/proctoring`, và `http://localhost:3000/exam?id=B9LMP3` (`ver:1.12.7.2035`, `pageErrors: []`, `rawSelectCount: 0`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy cả Hosting + `storage.rules` (`npx firebase deploy --only hosting:lcedu-vn,storage`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:20] - Build Toàn Bộ Hệ Thống & Triển Khai Lên Beta (`ver:1.12.7.1922`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Chạy `npm run check`: toàn bộ 450 hạng mục (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version) đều đạt chuẩn.
+  2. Chạy `npm run build` đóng gói toàn bộ các phân hệ (`api/dist/eduspace.mjs`, `home`, `auth`, `timetable`, `admin-edu`, `settings`, `admin`).
+  3. Triển khai bản build lên Firebase Hosting beta (`npx firebase deploy --only hosting:lcedu-vn --non-interactive`) thành công tại `https://lcedu-vn.web.app` (1303 files, 19 new files uploaded).
+- **Danh sách file đã thay đổi**:
+  - Các bundle build đầu ra (`api/dist/eduspace.mjs`, `assets/*-dist/*`)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm tra sức khỏe hệ thống, build sạch toàn bộ phân hệ và triển khai hoàn tất lên `https://lcedu-vn.web.app` (`ver:1.12.7.1922`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Kiểm thử các luồng mới trên `https://lcedu-vn.web.app` hoặc triển khai lên production (`lceduvn`) khi người dùng yêu cầu.
 
 ### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
 - **Nhiệm vụ đã thực hiện**:
@@ -1644,6 +1907,44 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
+     - Không lưu file video trên máy học sinh (`flushSessionMediaToServer` thay cho tải file về máy khi nộp bài).
+     - Ghi hình từng đoạn WebM độc lập 45 giây bằng codec nén hiệu suất cao (`VP9 + Opus` ưu tiên, fallback `VP8 + Opus`) với 3 mức nén (`ultra_light` 420×315@3fps ~0.5MB/phút, `balanced` 480×360@4fps ~0.7MB/phút, `sharp` 640×480@5fps ~1.1MB/phút), kèm thủy vân visual barcode `LCEV` trên khung hình.
+     - Đẩy thẳng lên Firebase Storage (`/proctoring-evidence/...`), ảnh snapshot vi phạm cũng được đẩy lên Storage (chỉ fallback thumbnail WebP siêu nhẹ khi mất mạng) để tránh tràn giới hạn 1MB của Firestore. IndexedDB chỉ đệm tạm khi ngoại tuyến và tự xóa ngay sau khi server xác nhận.
+  2. **Chống can thiệp hệ thống & đóng kẽ hở gian lận (`SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`, `firebaseService.ts`)**:
+     - Khóa `copy`, `cut`, `paste`, chuột phải, kéo thả, phím tắt `PrintScreen`/`DevTools`, phát hiện mở DevTools dạng docked (`outerWidth - innerWidth`), phát hiện màn hình phụ (`screen.isExtended`), theo dõi toàn vẹn DOM phần tử camera qua `MutationObserver`, và chặn camera ảo (`OBS Virtual Camera`, `ManyCam`, `Snap Camera`...).
+     - Đóng kẽ hở ngắt Wi-Fi câu giờ: đồng hồ vẫn chạy theo thời gian thực khi mất mạng trong chế độ thi có giám sát (vẫn khóa thao tác chọn đáp án).
+     - Lưu trạng thái đình chỉ thi (`recordExamBanStatus` / `checkExamBanStatus`) lên Firestore để chặn tải lại trang (`F5`) làm tiếp.
+  3. **Cải thiện phân tích âm thanh & hình ảnh nhẹ tài nguyên (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Âm thanh: Bộ lọc VAD dải thoại 300–3400Hz + lọc xung gõ phím (`crestFactor`) + ngưỡng nền thích nghi EMA + phát hiện tắt mic cứng (`MIC_MUTED`); tự resample PCM 44.1/48kHz xuống 16kHz chuẩn cho YAMNet và giảm >90% lượt chạy ML thừa.
+     - Hình ảnh: Phân tích liveness siêu nhẹ (`analyzeFrameLiveness`) phát hiện che cam tối/ảnh in tĩnh/lặp video; mở rộng BlazeFace phát hiện quay trái/phải/cúi/ngước/lệch khung và tạm dừng AI khi tab ẩn.
+  4. **Mục riêng Giám sát phòng thi trong Cổng Giáo viên (`TeacherProctoringApp.tsx`, `TeacherHubApp.tsx`, `AppShell.tsx`, `StudentTelemetryModal.tsx`, `PostsTab.tsx`, `ClassManagementTab.tsx`)**:
+     - Thêm thẻ `Giám sát phòng thi` tại `/teacher` trỏ tới route độc lập `/teacher/proctoring` (có rewrite Vite & Firebase Hosting).
+     - Giao diện theo dõi thời gian thực, chọn đề qua `LCFloatingModal` (không dùng `<select>`), phát lại video máy chủ ngay trong trình duyệt (kể cả trong `StudentTelemetryModal`), và gửi lệnh coi thi từ xa (`Nhắc nhở`, `Thu bài ngay`, `Đình chỉ`, `Mở khóa`).
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `storage.rules`, `vite.config.ts`
+  - `src/admin/edu/services/firebaseService.ts`, `proctoringMediaStore.ts`, `onDeviceProctoringModels.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`
+  - `src/admin/edu/components/modals/ProctoringConfigModal.tsx`, `StudentTelemetryModal.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx` (mới), `TeacherHubApp.tsx`, `AppShell.tsx`, `components/PostsTab.tsx`, `components/ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts` (mới), `silentProctoring.test.tsx`
+  - `FEATURE_CATALOG.md`, `PROJECT_OVERVIEW.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (452/452 PASS), `npm test -- --run` (13 files / 44 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer trên `http://localhost:3000/teacher`, `http://localhost:3000/teacher/proctoring`, và `http://localhost:3000/exam?id=B9LMP3` (`ver:1.12.7.2035`, `pageErrors: []`, `rawSelectCount: 0`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy cả Hosting + `storage.rules` (`npx firebase deploy --only hosting:lcedu-vn,storage`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:20] - Build Toàn Bộ Hệ Thống & Triển Khai Lên Beta (`ver:1.12.7.1922`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Chạy `npm run check`: toàn bộ 450 hạng mục (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version) đều đạt chuẩn.
+  2. Chạy `npm run build` đóng gói toàn bộ các phân hệ (`api/dist/eduspace.mjs`, `home`, `auth`, `timetable`, `admin-edu`, `settings`, `admin`).
+  3. Triển khai bản build lên Firebase Hosting beta (`npx firebase deploy --only hosting:lcedu-vn --non-interactive`) thành công tại `https://lcedu-vn.web.app` (1303 files, 19 new files uploaded).
+- **Danh sách file đã thay đổi**:
+  - Các bundle build đầu ra (`api/dist/eduspace.mjs`, `assets/*-dist/*`)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm tra sức khỏe hệ thống, build sạch toàn bộ phân hệ và triển khai hoàn tất lên `https://lcedu-vn.web.app` (`ver:1.12.7.1922`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Kiểm thử các luồng mới trên `https://lcedu-vn.web.app` hoặc triển khai lên production (`lceduvn`) khi người dùng yêu cầu.
+
 ### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
 - **Nhiệm vụ đã thực hiện**:
   1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
@@ -1993,6 +2294,44 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
+     - Không lưu file video trên máy học sinh (`flushSessionMediaToServer` thay cho tải file về máy khi nộp bài).
+     - Ghi hình từng đoạn WebM độc lập 45 giây bằng codec nén hiệu suất cao (`VP9 + Opus` ưu tiên, fallback `VP8 + Opus`) với 3 mức nén (`ultra_light` 420×315@3fps ~0.5MB/phút, `balanced` 480×360@4fps ~0.7MB/phút, `sharp` 640×480@5fps ~1.1MB/phút), kèm thủy vân visual barcode `LCEV` trên khung hình.
+     - Đẩy thẳng lên Firebase Storage (`/proctoring-evidence/...`), ảnh snapshot vi phạm cũng được đẩy lên Storage (chỉ fallback thumbnail WebP siêu nhẹ khi mất mạng) để tránh tràn giới hạn 1MB của Firestore. IndexedDB chỉ đệm tạm khi ngoại tuyến và tự xóa ngay sau khi server xác nhận.
+  2. **Chống can thiệp hệ thống & đóng kẽ hở gian lận (`SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`, `firebaseService.ts`)**:
+     - Khóa `copy`, `cut`, `paste`, chuột phải, kéo thả, phím tắt `PrintScreen`/`DevTools`, phát hiện mở DevTools dạng docked (`outerWidth - innerWidth`), phát hiện màn hình phụ (`screen.isExtended`), theo dõi toàn vẹn DOM phần tử camera qua `MutationObserver`, và chặn camera ảo (`OBS Virtual Camera`, `ManyCam`, `Snap Camera`...).
+     - Đóng kẽ hở ngắt Wi-Fi câu giờ: đồng hồ vẫn chạy theo thời gian thực khi mất mạng trong chế độ thi có giám sát (vẫn khóa thao tác chọn đáp án).
+     - Lưu trạng thái đình chỉ thi (`recordExamBanStatus` / `checkExamBanStatus`) lên Firestore để chặn tải lại trang (`F5`) làm tiếp.
+  3. **Cải thiện phân tích âm thanh & hình ảnh nhẹ tài nguyên (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Âm thanh: Bộ lọc VAD dải thoại 300–3400Hz + lọc xung gõ phím (`crestFactor`) + ngưỡng nền thích nghi EMA + phát hiện tắt mic cứng (`MIC_MUTED`); tự resample PCM 44.1/48kHz xuống 16kHz chuẩn cho YAMNet và giảm >90% lượt chạy ML thừa.
+     - Hình ảnh: Phân tích liveness siêu nhẹ (`analyzeFrameLiveness`) phát hiện che cam tối/ảnh in tĩnh/lặp video; mở rộng BlazeFace phát hiện quay trái/phải/cúi/ngước/lệch khung và tạm dừng AI khi tab ẩn.
+  4. **Mục riêng Giám sát phòng thi trong Cổng Giáo viên (`TeacherProctoringApp.tsx`, `TeacherHubApp.tsx`, `AppShell.tsx`, `StudentTelemetryModal.tsx`, `PostsTab.tsx`, `ClassManagementTab.tsx`)**:
+     - Thêm thẻ `Giám sát phòng thi` tại `/teacher` trỏ tới route độc lập `/teacher/proctoring` (có rewrite Vite & Firebase Hosting).
+     - Giao diện theo dõi thời gian thực, chọn đề qua `LCFloatingModal` (không dùng `<select>`), phát lại video máy chủ ngay trong trình duyệt (kể cả trong `StudentTelemetryModal`), và gửi lệnh coi thi từ xa (`Nhắc nhở`, `Thu bài ngay`, `Đình chỉ`, `Mở khóa`).
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `storage.rules`, `vite.config.ts`
+  - `src/admin/edu/services/firebaseService.ts`, `proctoringMediaStore.ts`, `onDeviceProctoringModels.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`
+  - `src/admin/edu/components/modals/ProctoringConfigModal.tsx`, `StudentTelemetryModal.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx` (mới), `TeacherHubApp.tsx`, `AppShell.tsx`, `components/PostsTab.tsx`, `components/ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts` (mới), `silentProctoring.test.tsx`
+  - `FEATURE_CATALOG.md`, `PROJECT_OVERVIEW.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (452/452 PASS), `npm test -- --run` (13 files / 44 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer trên `http://localhost:3000/teacher`, `http://localhost:3000/teacher/proctoring`, và `http://localhost:3000/exam?id=B9LMP3` (`ver:1.12.7.2035`, `pageErrors: []`, `rawSelectCount: 0`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy cả Hosting + `storage.rules` (`npx firebase deploy --only hosting:lcedu-vn,storage`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:20] - Build Toàn Bộ Hệ Thống & Triển Khai Lên Beta (`ver:1.12.7.1922`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Chạy `npm run check`: toàn bộ 450 hạng mục (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version) đều đạt chuẩn.
+  2. Chạy `npm run build` đóng gói toàn bộ các phân hệ (`api/dist/eduspace.mjs`, `home`, `auth`, `timetable`, `admin-edu`, `settings`, `admin`).
+  3. Triển khai bản build lên Firebase Hosting beta (`npx firebase deploy --only hosting:lcedu-vn --non-interactive`) thành công tại `https://lcedu-vn.web.app` (1303 files, 19 new files uploaded).
+- **Danh sách file đã thay đổi**:
+  - Các bundle build đầu ra (`api/dist/eduspace.mjs`, `assets/*-dist/*`)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm tra sức khỏe hệ thống, build sạch toàn bộ phân hệ và triển khai hoàn tất lên `https://lcedu-vn.web.app` (`ver:1.12.7.1922`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Kiểm thử các luồng mới trên `https://lcedu-vn.web.app` hoặc triển khai lên production (`lceduvn`) khi người dùng yêu cầu.
+
 ### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
 - **Nhiệm vụ đã thực hiện**:
   1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
@@ -2285,6 +2624,44 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
+     - Không lưu file video trên máy học sinh (`flushSessionMediaToServer` thay cho tải file về máy khi nộp bài).
+     - Ghi hình từng đoạn WebM độc lập 45 giây bằng codec nén hiệu suất cao (`VP9 + Opus` ưu tiên, fallback `VP8 + Opus`) với 3 mức nén (`ultra_light` 420×315@3fps ~0.5MB/phút, `balanced` 480×360@4fps ~0.7MB/phút, `sharp` 640×480@5fps ~1.1MB/phút), kèm thủy vân visual barcode `LCEV` trên khung hình.
+     - Đẩy thẳng lên Firebase Storage (`/proctoring-evidence/...`), ảnh snapshot vi phạm cũng được đẩy lên Storage (chỉ fallback thumbnail WebP siêu nhẹ khi mất mạng) để tránh tràn giới hạn 1MB của Firestore. IndexedDB chỉ đệm tạm khi ngoại tuyến và tự xóa ngay sau khi server xác nhận.
+  2. **Chống can thiệp hệ thống & đóng kẽ hở gian lận (`SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`, `firebaseService.ts`)**:
+     - Khóa `copy`, `cut`, `paste`, chuột phải, kéo thả, phím tắt `PrintScreen`/`DevTools`, phát hiện mở DevTools dạng docked (`outerWidth - innerWidth`), phát hiện màn hình phụ (`screen.isExtended`), theo dõi toàn vẹn DOM phần tử camera qua `MutationObserver`, và chặn camera ảo (`OBS Virtual Camera`, `ManyCam`, `Snap Camera`...).
+     - Đóng kẽ hở ngắt Wi-Fi câu giờ: đồng hồ vẫn chạy theo thời gian thực khi mất mạng trong chế độ thi có giám sát (vẫn khóa thao tác chọn đáp án).
+     - Lưu trạng thái đình chỉ thi (`recordExamBanStatus` / `checkExamBanStatus`) lên Firestore để chặn tải lại trang (`F5`) làm tiếp.
+  3. **Cải thiện phân tích âm thanh & hình ảnh nhẹ tài nguyên (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Âm thanh: Bộ lọc VAD dải thoại 300–3400Hz + lọc xung gõ phím (`crestFactor`) + ngưỡng nền thích nghi EMA + phát hiện tắt mic cứng (`MIC_MUTED`); tự resample PCM 44.1/48kHz xuống 16kHz chuẩn cho YAMNet và giảm >90% lượt chạy ML thừa.
+     - Hình ảnh: Phân tích liveness siêu nhẹ (`analyzeFrameLiveness`) phát hiện che cam tối/ảnh in tĩnh/lặp video; mở rộng BlazeFace phát hiện quay trái/phải/cúi/ngước/lệch khung và tạm dừng AI khi tab ẩn.
+  4. **Mục riêng Giám sát phòng thi trong Cổng Giáo viên (`TeacherProctoringApp.tsx`, `TeacherHubApp.tsx`, `AppShell.tsx`, `StudentTelemetryModal.tsx`, `PostsTab.tsx`, `ClassManagementTab.tsx`)**:
+     - Thêm thẻ `Giám sát phòng thi` tại `/teacher` trỏ tới route độc lập `/teacher/proctoring` (có rewrite Vite & Firebase Hosting).
+     - Giao diện theo dõi thời gian thực, chọn đề qua `LCFloatingModal` (không dùng `<select>`), phát lại video máy chủ ngay trong trình duyệt (kể cả trong `StudentTelemetryModal`), và gửi lệnh coi thi từ xa (`Nhắc nhở`, `Thu bài ngay`, `Đình chỉ`, `Mở khóa`).
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `storage.rules`, `vite.config.ts`
+  - `src/admin/edu/services/firebaseService.ts`, `proctoringMediaStore.ts`, `onDeviceProctoringModels.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`
+  - `src/admin/edu/components/modals/ProctoringConfigModal.tsx`, `StudentTelemetryModal.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx` (mới), `TeacherHubApp.tsx`, `AppShell.tsx`, `components/PostsTab.tsx`, `components/ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts` (mới), `silentProctoring.test.tsx`
+  - `FEATURE_CATALOG.md`, `PROJECT_OVERVIEW.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (452/452 PASS), `npm test -- --run` (13 files / 44 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer trên `http://localhost:3000/teacher`, `http://localhost:3000/teacher/proctoring`, và `http://localhost:3000/exam?id=B9LMP3` (`ver:1.12.7.2035`, `pageErrors: []`, `rawSelectCount: 0`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy cả Hosting + `storage.rules` (`npx firebase deploy --only hosting:lcedu-vn,storage`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:20] - Build Toàn Bộ Hệ Thống & Triển Khai Lên Beta (`ver:1.12.7.1922`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Chạy `npm run check`: toàn bộ 450 hạng mục (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version) đều đạt chuẩn.
+  2. Chạy `npm run build` đóng gói toàn bộ các phân hệ (`api/dist/eduspace.mjs`, `home`, `auth`, `timetable`, `admin-edu`, `settings`, `admin`).
+  3. Triển khai bản build lên Firebase Hosting beta (`npx firebase deploy --only hosting:lcedu-vn --non-interactive`) thành công tại `https://lcedu-vn.web.app` (1303 files, 19 new files uploaded).
+- **Danh sách file đã thay đổi**:
+  - Các bundle build đầu ra (`api/dist/eduspace.mjs`, `assets/*-dist/*`)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm tra sức khỏe hệ thống, build sạch toàn bộ phân hệ và triển khai hoàn tất lên `https://lcedu-vn.web.app` (`ver:1.12.7.1922`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Kiểm thử các luồng mới trên `https://lcedu-vn.web.app` hoặc triển khai lên production (`lceduvn`) khi người dùng yêu cầu.
 
 ### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
 - **Nhiệm vụ đã thực hiện**:
@@ -3210,6 +3587,44 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 - **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục hỗ trợ người dùng theo dõi và nâng cao trải nghiệm khảo thí.
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
+     - Không lưu file video trên máy học sinh (`flushSessionMediaToServer` thay cho tải file về máy khi nộp bài).
+     - Ghi hình từng đoạn WebM độc lập 45 giây bằng codec nén hiệu suất cao (`VP9 + Opus` ưu tiên, fallback `VP8 + Opus`) với 3 mức nén (`ultra_light` 420×315@3fps ~0.5MB/phút, `balanced` 480×360@4fps ~0.7MB/phút, `sharp` 640×480@5fps ~1.1MB/phút), kèm thủy vân visual barcode `LCEV` trên khung hình.
+     - Đẩy thẳng lên Firebase Storage (`/proctoring-evidence/...`), ảnh snapshot vi phạm cũng được đẩy lên Storage (chỉ fallback thumbnail WebP siêu nhẹ khi mất mạng) để tránh tràn giới hạn 1MB của Firestore. IndexedDB chỉ đệm tạm khi ngoại tuyến và tự xóa ngay sau khi server xác nhận.
+  2. **Chống can thiệp hệ thống & đóng kẽ hở gian lận (`SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`, `firebaseService.ts`)**:
+     - Khóa `copy`, `cut`, `paste`, chuột phải, kéo thả, phím tắt `PrintScreen`/`DevTools`, phát hiện mở DevTools dạng docked (`outerWidth - innerWidth`), phát hiện màn hình phụ (`screen.isExtended`), theo dõi toàn vẹn DOM phần tử camera qua `MutationObserver`, và chặn camera ảo (`OBS Virtual Camera`, `ManyCam`, `Snap Camera`...).
+     - Đóng kẽ hở ngắt Wi-Fi câu giờ: đồng hồ vẫn chạy theo thời gian thực khi mất mạng trong chế độ thi có giám sát (vẫn khóa thao tác chọn đáp án).
+     - Lưu trạng thái đình chỉ thi (`recordExamBanStatus` / `checkExamBanStatus`) lên Firestore để chặn tải lại trang (`F5`) làm tiếp.
+  3. **Cải thiện phân tích âm thanh & hình ảnh nhẹ tài nguyên (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Âm thanh: Bộ lọc VAD dải thoại 300–3400Hz + lọc xung gõ phím (`crestFactor`) + ngưỡng nền thích nghi EMA + phát hiện tắt mic cứng (`MIC_MUTED`); tự resample PCM 44.1/48kHz xuống 16kHz chuẩn cho YAMNet và giảm >90% lượt chạy ML thừa.
+     - Hình ảnh: Phân tích liveness siêu nhẹ (`analyzeFrameLiveness`) phát hiện che cam tối/ảnh in tĩnh/lặp video; mở rộng BlazeFace phát hiện quay trái/phải/cúi/ngước/lệch khung và tạm dừng AI khi tab ẩn.
+  4. **Mục riêng Giám sát phòng thi trong Cổng Giáo viên (`TeacherProctoringApp.tsx`, `TeacherHubApp.tsx`, `AppShell.tsx`, `StudentTelemetryModal.tsx`, `PostsTab.tsx`, `ClassManagementTab.tsx`)**:
+     - Thêm thẻ `Giám sát phòng thi` tại `/teacher` trỏ tới route độc lập `/teacher/proctoring` (có rewrite Vite & Firebase Hosting).
+     - Giao diện theo dõi thời gian thực, chọn đề qua `LCFloatingModal` (không dùng `<select>`), phát lại video máy chủ ngay trong trình duyệt (kể cả trong `StudentTelemetryModal`), và gửi lệnh coi thi từ xa (`Nhắc nhở`, `Thu bài ngay`, `Đình chỉ`, `Mở khóa`).
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `storage.rules`, `vite.config.ts`
+  - `src/admin/edu/services/firebaseService.ts`, `proctoringMediaStore.ts`, `onDeviceProctoringModels.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`
+  - `src/admin/edu/components/modals/ProctoringConfigModal.tsx`, `StudentTelemetryModal.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx` (mới), `TeacherHubApp.tsx`, `AppShell.tsx`, `components/PostsTab.tsx`, `components/ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts` (mới), `silentProctoring.test.tsx`
+  - `FEATURE_CATALOG.md`, `PROJECT_OVERVIEW.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (452/452 PASS), `npm test -- --run` (13 files / 44 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer trên `http://localhost:3000/teacher`, `http://localhost:3000/teacher/proctoring`, và `http://localhost:3000/exam?id=B9LMP3` (`ver:1.12.7.2035`, `pageErrors: []`, `rawSelectCount: 0`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy cả Hosting + `storage.rules` (`npx firebase deploy --only hosting:lcedu-vn,storage`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:20] - Build Toàn Bộ Hệ Thống & Triển Khai Lên Beta (`ver:1.12.7.1922`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Chạy `npm run check`: toàn bộ 450 hạng mục (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version) đều đạt chuẩn.
+  2. Chạy `npm run build` đóng gói toàn bộ các phân hệ (`api/dist/eduspace.mjs`, `home`, `auth`, `timetable`, `admin-edu`, `settings`, `admin`).
+  3. Triển khai bản build lên Firebase Hosting beta (`npx firebase deploy --only hosting:lcedu-vn --non-interactive`) thành công tại `https://lcedu-vn.web.app` (1303 files, 19 new files uploaded).
+- **Danh sách file đã thay đổi**:
+  - Các bundle build đầu ra (`api/dist/eduspace.mjs`, `assets/*-dist/*`)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm tra sức khỏe hệ thống, build sạch toàn bộ phân hệ và triển khai hoàn tất lên `https://lcedu-vn.web.app` (`ver:1.12.7.1922`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Kiểm thử các luồng mới trên `https://lcedu-vn.web.app` hoặc triển khai lên production (`lceduvn`) khi người dùng yêu cầu.
 
 ### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
 - **Nhiệm vụ đã thực hiện**:
@@ -4185,6 +4600,44 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
+     - Không lưu file video trên máy học sinh (`flushSessionMediaToServer` thay cho tải file về máy khi nộp bài).
+     - Ghi hình từng đoạn WebM độc lập 45 giây bằng codec nén hiệu suất cao (`VP9 + Opus` ưu tiên, fallback `VP8 + Opus`) với 3 mức nén (`ultra_light` 420×315@3fps ~0.5MB/phút, `balanced` 480×360@4fps ~0.7MB/phút, `sharp` 640×480@5fps ~1.1MB/phút), kèm thủy vân visual barcode `LCEV` trên khung hình.
+     - Đẩy thẳng lên Firebase Storage (`/proctoring-evidence/...`), ảnh snapshot vi phạm cũng được đẩy lên Storage (chỉ fallback thumbnail WebP siêu nhẹ khi mất mạng) để tránh tràn giới hạn 1MB của Firestore. IndexedDB chỉ đệm tạm khi ngoại tuyến và tự xóa ngay sau khi server xác nhận.
+  2. **Chống can thiệp hệ thống & đóng kẽ hở gian lận (`SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`, `firebaseService.ts`)**:
+     - Khóa `copy`, `cut`, `paste`, chuột phải, kéo thả, phím tắt `PrintScreen`/`DevTools`, phát hiện mở DevTools dạng docked (`outerWidth - innerWidth`), phát hiện màn hình phụ (`screen.isExtended`), theo dõi toàn vẹn DOM phần tử camera qua `MutationObserver`, và chặn camera ảo (`OBS Virtual Camera`, `ManyCam`, `Snap Camera`...).
+     - Đóng kẽ hở ngắt Wi-Fi câu giờ: đồng hồ vẫn chạy theo thời gian thực khi mất mạng trong chế độ thi có giám sát (vẫn khóa thao tác chọn đáp án).
+     - Lưu trạng thái đình chỉ thi (`recordExamBanStatus` / `checkExamBanStatus`) lên Firestore để chặn tải lại trang (`F5`) làm tiếp.
+  3. **Cải thiện phân tích âm thanh & hình ảnh nhẹ tài nguyên (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Âm thanh: Bộ lọc VAD dải thoại 300–3400Hz + lọc xung gõ phím (`crestFactor`) + ngưỡng nền thích nghi EMA + phát hiện tắt mic cứng (`MIC_MUTED`); tự resample PCM 44.1/48kHz xuống 16kHz chuẩn cho YAMNet và giảm >90% lượt chạy ML thừa.
+     - Hình ảnh: Phân tích liveness siêu nhẹ (`analyzeFrameLiveness`) phát hiện che cam tối/ảnh in tĩnh/lặp video; mở rộng BlazeFace phát hiện quay trái/phải/cúi/ngước/lệch khung và tạm dừng AI khi tab ẩn.
+  4. **Mục riêng Giám sát phòng thi trong Cổng Giáo viên (`TeacherProctoringApp.tsx`, `TeacherHubApp.tsx`, `AppShell.tsx`, `StudentTelemetryModal.tsx`, `PostsTab.tsx`, `ClassManagementTab.tsx`)**:
+     - Thêm thẻ `Giám sát phòng thi` tại `/teacher` trỏ tới route độc lập `/teacher/proctoring` (có rewrite Vite & Firebase Hosting).
+     - Giao diện theo dõi thời gian thực, chọn đề qua `LCFloatingModal` (không dùng `<select>`), phát lại video máy chủ ngay trong trình duyệt (kể cả trong `StudentTelemetryModal`), và gửi lệnh coi thi từ xa (`Nhắc nhở`, `Thu bài ngay`, `Đình chỉ`, `Mở khóa`).
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `storage.rules`, `vite.config.ts`
+  - `src/admin/edu/services/firebaseService.ts`, `proctoringMediaStore.ts`, `onDeviceProctoringModels.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`
+  - `src/admin/edu/components/modals/ProctoringConfigModal.tsx`, `StudentTelemetryModal.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx` (mới), `TeacherHubApp.tsx`, `AppShell.tsx`, `components/PostsTab.tsx`, `components/ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts` (mới), `silentProctoring.test.tsx`
+  - `FEATURE_CATALOG.md`, `PROJECT_OVERVIEW.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (452/452 PASS), `npm test -- --run` (13 files / 44 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer trên `http://localhost:3000/teacher`, `http://localhost:3000/teacher/proctoring`, và `http://localhost:3000/exam?id=B9LMP3` (`ver:1.12.7.2035`, `pageErrors: []`, `rawSelectCount: 0`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy cả Hosting + `storage.rules` (`npx firebase deploy --only hosting:lcedu-vn,storage`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:20] - Build Toàn Bộ Hệ Thống & Triển Khai Lên Beta (`ver:1.12.7.1922`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Chạy `npm run check`: toàn bộ 450 hạng mục (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version) đều đạt chuẩn.
+  2. Chạy `npm run build` đóng gói toàn bộ các phân hệ (`api/dist/eduspace.mjs`, `home`, `auth`, `timetable`, `admin-edu`, `settings`, `admin`).
+  3. Triển khai bản build lên Firebase Hosting beta (`npx firebase deploy --only hosting:lcedu-vn --non-interactive`) thành công tại `https://lcedu-vn.web.app` (1303 files, 19 new files uploaded).
+- **Danh sách file đã thay đổi**:
+  - Các bundle build đầu ra (`api/dist/eduspace.mjs`, `assets/*-dist/*`)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm tra sức khỏe hệ thống, build sạch toàn bộ phân hệ và triển khai hoàn tất lên `https://lcedu-vn.web.app` (`ver:1.12.7.1922`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Kiểm thử các luồng mới trên `https://lcedu-vn.web.app` hoặc triển khai lên production (`lceduvn`) khi người dùng yêu cầu.
+
 ### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
 - **Nhiệm vụ đã thực hiện**:
   1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
@@ -4513,6 +4966,44 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
+     - Không lưu file video trên máy học sinh (`flushSessionMediaToServer` thay cho tải file về máy khi nộp bài).
+     - Ghi hình từng đoạn WebM độc lập 45 giây bằng codec nén hiệu suất cao (`VP9 + Opus` ưu tiên, fallback `VP8 + Opus`) với 3 mức nén (`ultra_light` 420×315@3fps ~0.5MB/phút, `balanced` 480×360@4fps ~0.7MB/phút, `sharp` 640×480@5fps ~1.1MB/phút), kèm thủy vân visual barcode `LCEV` trên khung hình.
+     - Đẩy thẳng lên Firebase Storage (`/proctoring-evidence/...`), ảnh snapshot vi phạm cũng được đẩy lên Storage (chỉ fallback thumbnail WebP siêu nhẹ khi mất mạng) để tránh tràn giới hạn 1MB của Firestore. IndexedDB chỉ đệm tạm khi ngoại tuyến và tự xóa ngay sau khi server xác nhận.
+  2. **Chống can thiệp hệ thống & đóng kẽ hở gian lận (`SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`, `firebaseService.ts`)**:
+     - Khóa `copy`, `cut`, `paste`, chuột phải, kéo thả, phím tắt `PrintScreen`/`DevTools`, phát hiện mở DevTools dạng docked (`outerWidth - innerWidth`), phát hiện màn hình phụ (`screen.isExtended`), theo dõi toàn vẹn DOM phần tử camera qua `MutationObserver`, và chặn camera ảo (`OBS Virtual Camera`, `ManyCam`, `Snap Camera`...).
+     - Đóng kẽ hở ngắt Wi-Fi câu giờ: đồng hồ vẫn chạy theo thời gian thực khi mất mạng trong chế độ thi có giám sát (vẫn khóa thao tác chọn đáp án).
+     - Lưu trạng thái đình chỉ thi (`recordExamBanStatus` / `checkExamBanStatus`) lên Firestore để chặn tải lại trang (`F5`) làm tiếp.
+  3. **Cải thiện phân tích âm thanh & hình ảnh nhẹ tài nguyên (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Âm thanh: Bộ lọc VAD dải thoại 300–3400Hz + lọc xung gõ phím (`crestFactor`) + ngưỡng nền thích nghi EMA + phát hiện tắt mic cứng (`MIC_MUTED`); tự resample PCM 44.1/48kHz xuống 16kHz chuẩn cho YAMNet và giảm >90% lượt chạy ML thừa.
+     - Hình ảnh: Phân tích liveness siêu nhẹ (`analyzeFrameLiveness`) phát hiện che cam tối/ảnh in tĩnh/lặp video; mở rộng BlazeFace phát hiện quay trái/phải/cúi/ngước/lệch khung và tạm dừng AI khi tab ẩn.
+  4. **Mục riêng Giám sát phòng thi trong Cổng Giáo viên (`TeacherProctoringApp.tsx`, `TeacherHubApp.tsx`, `AppShell.tsx`, `StudentTelemetryModal.tsx`, `PostsTab.tsx`, `ClassManagementTab.tsx`)**:
+     - Thêm thẻ `Giám sát phòng thi` tại `/teacher` trỏ tới route độc lập `/teacher/proctoring` (có rewrite Vite & Firebase Hosting).
+     - Giao diện theo dõi thời gian thực, chọn đề qua `LCFloatingModal` (không dùng `<select>`), phát lại video máy chủ ngay trong trình duyệt (kể cả trong `StudentTelemetryModal`), và gửi lệnh coi thi từ xa (`Nhắc nhở`, `Thu bài ngay`, `Đình chỉ`, `Mở khóa`).
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `storage.rules`, `vite.config.ts`
+  - `src/admin/edu/services/firebaseService.ts`, `proctoringMediaStore.ts`, `onDeviceProctoringModels.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`
+  - `src/admin/edu/components/modals/ProctoringConfigModal.tsx`, `StudentTelemetryModal.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx` (mới), `TeacherHubApp.tsx`, `AppShell.tsx`, `components/PostsTab.tsx`, `components/ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts` (mới), `silentProctoring.test.tsx`
+  - `FEATURE_CATALOG.md`, `PROJECT_OVERVIEW.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (452/452 PASS), `npm test -- --run` (13 files / 44 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer trên `http://localhost:3000/teacher`, `http://localhost:3000/teacher/proctoring`, và `http://localhost:3000/exam?id=B9LMP3` (`ver:1.12.7.2035`, `pageErrors: []`, `rawSelectCount: 0`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy cả Hosting + `storage.rules` (`npx firebase deploy --only hosting:lcedu-vn,storage`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:20] - Build Toàn Bộ Hệ Thống & Triển Khai Lên Beta (`ver:1.12.7.1922`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Chạy `npm run check`: toàn bộ 450 hạng mục (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version) đều đạt chuẩn.
+  2. Chạy `npm run build` đóng gói toàn bộ các phân hệ (`api/dist/eduspace.mjs`, `home`, `auth`, `timetable`, `admin-edu`, `settings`, `admin`).
+  3. Triển khai bản build lên Firebase Hosting beta (`npx firebase deploy --only hosting:lcedu-vn --non-interactive`) thành công tại `https://lcedu-vn.web.app` (1303 files, 19 new files uploaded).
+- **Danh sách file đã thay đổi**:
+  - Các bundle build đầu ra (`api/dist/eduspace.mjs`, `assets/*-dist/*`)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm tra sức khỏe hệ thống, build sạch toàn bộ phân hệ và triển khai hoàn tất lên `https://lcedu-vn.web.app` (`ver:1.12.7.1922`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Kiểm thử các luồng mới trên `https://lcedu-vn.web.app` hoặc triển khai lên production (`lceduvn`) khi người dùng yêu cầu.
 
 ### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
 - **Nhiệm vụ đã thực hiện**:
@@ -4874,6 +5365,44 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
+     - Không lưu file video trên máy học sinh (`flushSessionMediaToServer` thay cho tải file về máy khi nộp bài).
+     - Ghi hình từng đoạn WebM độc lập 45 giây bằng codec nén hiệu suất cao (`VP9 + Opus` ưu tiên, fallback `VP8 + Opus`) với 3 mức nén (`ultra_light` 420×315@3fps ~0.5MB/phút, `balanced` 480×360@4fps ~0.7MB/phút, `sharp` 640×480@5fps ~1.1MB/phút), kèm thủy vân visual barcode `LCEV` trên khung hình.
+     - Đẩy thẳng lên Firebase Storage (`/proctoring-evidence/...`), ảnh snapshot vi phạm cũng được đẩy lên Storage (chỉ fallback thumbnail WebP siêu nhẹ khi mất mạng) để tránh tràn giới hạn 1MB của Firestore. IndexedDB chỉ đệm tạm khi ngoại tuyến và tự xóa ngay sau khi server xác nhận.
+  2. **Chống can thiệp hệ thống & đóng kẽ hở gian lận (`SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`, `firebaseService.ts`)**:
+     - Khóa `copy`, `cut`, `paste`, chuột phải, kéo thả, phím tắt `PrintScreen`/`DevTools`, phát hiện mở DevTools dạng docked (`outerWidth - innerWidth`), phát hiện màn hình phụ (`screen.isExtended`), theo dõi toàn vẹn DOM phần tử camera qua `MutationObserver`, và chặn camera ảo (`OBS Virtual Camera`, `ManyCam`, `Snap Camera`...).
+     - Đóng kẽ hở ngắt Wi-Fi câu giờ: đồng hồ vẫn chạy theo thời gian thực khi mất mạng trong chế độ thi có giám sát (vẫn khóa thao tác chọn đáp án).
+     - Lưu trạng thái đình chỉ thi (`recordExamBanStatus` / `checkExamBanStatus`) lên Firestore để chặn tải lại trang (`F5`) làm tiếp.
+  3. **Cải thiện phân tích âm thanh & hình ảnh nhẹ tài nguyên (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Âm thanh: Bộ lọc VAD dải thoại 300–3400Hz + lọc xung gõ phím (`crestFactor`) + ngưỡng nền thích nghi EMA + phát hiện tắt mic cứng (`MIC_MUTED`); tự resample PCM 44.1/48kHz xuống 16kHz chuẩn cho YAMNet và giảm >90% lượt chạy ML thừa.
+     - Hình ảnh: Phân tích liveness siêu nhẹ (`analyzeFrameLiveness`) phát hiện che cam tối/ảnh in tĩnh/lặp video; mở rộng BlazeFace phát hiện quay trái/phải/cúi/ngước/lệch khung và tạm dừng AI khi tab ẩn.
+  4. **Mục riêng Giám sát phòng thi trong Cổng Giáo viên (`TeacherProctoringApp.tsx`, `TeacherHubApp.tsx`, `AppShell.tsx`, `StudentTelemetryModal.tsx`, `PostsTab.tsx`, `ClassManagementTab.tsx`)**:
+     - Thêm thẻ `Giám sát phòng thi` tại `/teacher` trỏ tới route độc lập `/teacher/proctoring` (có rewrite Vite & Firebase Hosting).
+     - Giao diện theo dõi thời gian thực, chọn đề qua `LCFloatingModal` (không dùng `<select>`), phát lại video máy chủ ngay trong trình duyệt (kể cả trong `StudentTelemetryModal`), và gửi lệnh coi thi từ xa (`Nhắc nhở`, `Thu bài ngay`, `Đình chỉ`, `Mở khóa`).
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `storage.rules`, `vite.config.ts`
+  - `src/admin/edu/services/firebaseService.ts`, `proctoringMediaStore.ts`, `onDeviceProctoringModels.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`
+  - `src/admin/edu/components/modals/ProctoringConfigModal.tsx`, `StudentTelemetryModal.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx` (mới), `TeacherHubApp.tsx`, `AppShell.tsx`, `components/PostsTab.tsx`, `components/ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts` (mới), `silentProctoring.test.tsx`
+  - `FEATURE_CATALOG.md`, `PROJECT_OVERVIEW.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (452/452 PASS), `npm test -- --run` (13 files / 44 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer trên `http://localhost:3000/teacher`, `http://localhost:3000/teacher/proctoring`, và `http://localhost:3000/exam?id=B9LMP3` (`ver:1.12.7.2035`, `pageErrors: []`, `rawSelectCount: 0`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy cả Hosting + `storage.rules` (`npx firebase deploy --only hosting:lcedu-vn,storage`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:20] - Build Toàn Bộ Hệ Thống & Triển Khai Lên Beta (`ver:1.12.7.1922`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Chạy `npm run check`: toàn bộ 450 hạng mục (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version) đều đạt chuẩn.
+  2. Chạy `npm run build` đóng gói toàn bộ các phân hệ (`api/dist/eduspace.mjs`, `home`, `auth`, `timetable`, `admin-edu`, `settings`, `admin`).
+  3. Triển khai bản build lên Firebase Hosting beta (`npx firebase deploy --only hosting:lcedu-vn --non-interactive`) thành công tại `https://lcedu-vn.web.app` (1303 files, 19 new files uploaded).
+- **Danh sách file đã thay đổi**:
+  - Các bundle build đầu ra (`api/dist/eduspace.mjs`, `assets/*-dist/*`)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm tra sức khỏe hệ thống, build sạch toàn bộ phân hệ và triển khai hoàn tất lên `https://lcedu-vn.web.app` (`ver:1.12.7.1922`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Kiểm thử các luồng mới trên `https://lcedu-vn.web.app` hoặc triển khai lên production (`lceduvn`) khi người dùng yêu cầu.
+
 ### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
 - **Nhiệm vụ đã thực hiện**:
   1. Áp dụng mặt nạ elip viền mờ mịn (`ffmpeg` `gblur` + `geq` alpha feathering) ôm sát từng khuôn mặt/đầu trên `Hinh_5_1_redacted.jpg`, `Hinh_5_3_redacted.jpg`, `Hinh_5_6_redacted.jpg`.
@@ -5213,6 +5742,44 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
+     - Không lưu file video trên máy học sinh (`flushSessionMediaToServer` thay cho tải file về máy khi nộp bài).
+     - Ghi hình từng đoạn WebM độc lập 45 giây bằng codec nén hiệu suất cao (`VP9 + Opus` ưu tiên, fallback `VP8 + Opus`) với 3 mức nén (`ultra_light` 420×315@3fps ~0.5MB/phút, `balanced` 480×360@4fps ~0.7MB/phút, `sharp` 640×480@5fps ~1.1MB/phút), kèm thủy vân visual barcode `LCEV` trên khung hình.
+     - Đẩy thẳng lên Firebase Storage (`/proctoring-evidence/...`), ảnh snapshot vi phạm cũng được đẩy lên Storage (chỉ fallback thumbnail WebP siêu nhẹ khi mất mạng) để tránh tràn giới hạn 1MB của Firestore. IndexedDB chỉ đệm tạm khi ngoại tuyến và tự xóa ngay sau khi server xác nhận.
+  2. **Chống can thiệp hệ thống & đóng kẽ hở gian lận (`SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`, `firebaseService.ts`)**:
+     - Khóa `copy`, `cut`, `paste`, chuột phải, kéo thả, phím tắt `PrintScreen`/`DevTools`, phát hiện mở DevTools dạng docked (`outerWidth - innerWidth`), phát hiện màn hình phụ (`screen.isExtended`), theo dõi toàn vẹn DOM phần tử camera qua `MutationObserver`, và chặn camera ảo (`OBS Virtual Camera`, `ManyCam`, `Snap Camera`...).
+     - Đóng kẽ hở ngắt Wi-Fi câu giờ: đồng hồ vẫn chạy theo thời gian thực khi mất mạng trong chế độ thi có giám sát (vẫn khóa thao tác chọn đáp án).
+     - Lưu trạng thái đình chỉ thi (`recordExamBanStatus` / `checkExamBanStatus`) lên Firestore để chặn tải lại trang (`F5`) làm tiếp.
+  3. **Cải thiện phân tích âm thanh & hình ảnh nhẹ tài nguyên (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Âm thanh: Bộ lọc VAD dải thoại 300–3400Hz + lọc xung gõ phím (`crestFactor`) + ngưỡng nền thích nghi EMA + phát hiện tắt mic cứng (`MIC_MUTED`); tự resample PCM 44.1/48kHz xuống 16kHz chuẩn cho YAMNet và giảm >90% lượt chạy ML thừa.
+     - Hình ảnh: Phân tích liveness siêu nhẹ (`analyzeFrameLiveness`) phát hiện che cam tối/ảnh in tĩnh/lặp video; mở rộng BlazeFace phát hiện quay trái/phải/cúi/ngước/lệch khung và tạm dừng AI khi tab ẩn.
+  4. **Mục riêng Giám sát phòng thi trong Cổng Giáo viên (`TeacherProctoringApp.tsx`, `TeacherHubApp.tsx`, `AppShell.tsx`, `StudentTelemetryModal.tsx`, `PostsTab.tsx`, `ClassManagementTab.tsx`)**:
+     - Thêm thẻ `Giám sát phòng thi` tại `/teacher` trỏ tới route độc lập `/teacher/proctoring` (có rewrite Vite & Firebase Hosting).
+     - Giao diện theo dõi thời gian thực, chọn đề qua `LCFloatingModal` (không dùng `<select>`), phát lại video máy chủ ngay trong trình duyệt (kể cả trong `StudentTelemetryModal`), và gửi lệnh coi thi từ xa (`Nhắc nhở`, `Thu bài ngay`, `Đình chỉ`, `Mở khóa`).
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `storage.rules`, `vite.config.ts`
+  - `src/admin/edu/services/firebaseService.ts`, `proctoringMediaStore.ts`, `onDeviceProctoringModels.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`
+  - `src/admin/edu/components/modals/ProctoringConfigModal.tsx`, `StudentTelemetryModal.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx` (mới), `TeacherHubApp.tsx`, `AppShell.tsx`, `components/PostsTab.tsx`, `components/ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts` (mới), `silentProctoring.test.tsx`
+  - `FEATURE_CATALOG.md`, `PROJECT_OVERVIEW.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (452/452 PASS), `npm test -- --run` (13 files / 44 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer trên `http://localhost:3000/teacher`, `http://localhost:3000/teacher/proctoring`, và `http://localhost:3000/exam?id=B9LMP3` (`ver:1.12.7.2035`, `pageErrors: []`, `rawSelectCount: 0`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy cả Hosting + `storage.rules` (`npx firebase deploy --only hosting:lcedu-vn,storage`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:20] - Build Toàn Bộ Hệ Thống & Triển Khai Lên Beta (`ver:1.12.7.1922`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Chạy `npm run check`: toàn bộ 450 hạng mục (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version) đều đạt chuẩn.
+  2. Chạy `npm run build` đóng gói toàn bộ các phân hệ (`api/dist/eduspace.mjs`, `home`, `auth`, `timetable`, `admin-edu`, `settings`, `admin`).
+  3. Triển khai bản build lên Firebase Hosting beta (`npx firebase deploy --only hosting:lcedu-vn --non-interactive`) thành công tại `https://lcedu-vn.web.app` (1303 files, 19 new files uploaded).
+- **Danh sách file đã thay đổi**:
+  - Các bundle build đầu ra (`api/dist/eduspace.mjs`, `assets/*-dist/*`)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm tra sức khỏe hệ thống, build sạch toàn bộ phân hệ và triển khai hoàn tất lên `https://lcedu-vn.web.app` (`ver:1.12.7.1922`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Kiểm thử các luồng mới trên `https://lcedu-vn.web.app` hoặc triển khai lên production (`lceduvn`) khi người dùng yêu cầu.
 
 ### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
 - **Nhiệm vụ đã thực hiện**:
@@ -5947,6 +6514,44 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
+     - Không lưu file video trên máy học sinh (`flushSessionMediaToServer` thay cho tải file về máy khi nộp bài).
+     - Ghi hình từng đoạn WebM độc lập 45 giây bằng codec nén hiệu suất cao (`VP9 + Opus` ưu tiên, fallback `VP8 + Opus`) với 3 mức nén (`ultra_light` 420×315@3fps ~0.5MB/phút, `balanced` 480×360@4fps ~0.7MB/phút, `sharp` 640×480@5fps ~1.1MB/phút), kèm thủy vân visual barcode `LCEV` trên khung hình.
+     - Đẩy thẳng lên Firebase Storage (`/proctoring-evidence/...`), ảnh snapshot vi phạm cũng được đẩy lên Storage (chỉ fallback thumbnail WebP siêu nhẹ khi mất mạng) để tránh tràn giới hạn 1MB của Firestore. IndexedDB chỉ đệm tạm khi ngoại tuyến và tự xóa ngay sau khi server xác nhận.
+  2. **Chống can thiệp hệ thống & đóng kẽ hở gian lận (`SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`, `firebaseService.ts`)**:
+     - Khóa `copy`, `cut`, `paste`, chuột phải, kéo thả, phím tắt `PrintScreen`/`DevTools`, phát hiện mở DevTools dạng docked (`outerWidth - innerWidth`), phát hiện màn hình phụ (`screen.isExtended`), theo dõi toàn vẹn DOM phần tử camera qua `MutationObserver`, và chặn camera ảo (`OBS Virtual Camera`, `ManyCam`, `Snap Camera`...).
+     - Đóng kẽ hở ngắt Wi-Fi câu giờ: đồng hồ vẫn chạy theo thời gian thực khi mất mạng trong chế độ thi có giám sát (vẫn khóa thao tác chọn đáp án).
+     - Lưu trạng thái đình chỉ thi (`recordExamBanStatus` / `checkExamBanStatus`) lên Firestore để chặn tải lại trang (`F5`) làm tiếp.
+  3. **Cải thiện phân tích âm thanh & hình ảnh nhẹ tài nguyên (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Âm thanh: Bộ lọc VAD dải thoại 300–3400Hz + lọc xung gõ phím (`crestFactor`) + ngưỡng nền thích nghi EMA + phát hiện tắt mic cứng (`MIC_MUTED`); tự resample PCM 44.1/48kHz xuống 16kHz chuẩn cho YAMNet và giảm >90% lượt chạy ML thừa.
+     - Hình ảnh: Phân tích liveness siêu nhẹ (`analyzeFrameLiveness`) phát hiện che cam tối/ảnh in tĩnh/lặp video; mở rộng BlazeFace phát hiện quay trái/phải/cúi/ngước/lệch khung và tạm dừng AI khi tab ẩn.
+  4. **Mục riêng Giám sát phòng thi trong Cổng Giáo viên (`TeacherProctoringApp.tsx`, `TeacherHubApp.tsx`, `AppShell.tsx`, `StudentTelemetryModal.tsx`, `PostsTab.tsx`, `ClassManagementTab.tsx`)**:
+     - Thêm thẻ `Giám sát phòng thi` tại `/teacher` trỏ tới route độc lập `/teacher/proctoring` (có rewrite Vite & Firebase Hosting).
+     - Giao diện theo dõi thời gian thực, chọn đề qua `LCFloatingModal` (không dùng `<select>`), phát lại video máy chủ ngay trong trình duyệt (kể cả trong `StudentTelemetryModal`), và gửi lệnh coi thi từ xa (`Nhắc nhở`, `Thu bài ngay`, `Đình chỉ`, `Mở khóa`).
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `storage.rules`, `vite.config.ts`
+  - `src/admin/edu/services/firebaseService.ts`, `proctoringMediaStore.ts`, `onDeviceProctoringModels.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `ExamReader.tsx`, `StudentExamApp.tsx`
+  - `src/admin/edu/components/modals/ProctoringConfigModal.tsx`, `StudentTelemetryModal.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx` (mới), `TeacherHubApp.tsx`, `AppShell.tsx`, `components/PostsTab.tsx`, `components/ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts` (mới), `silentProctoring.test.tsx`
+  - `FEATURE_CATALOG.md`, `PROJECT_OVERVIEW.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (452/452 PASS), `npm test -- --run` (13 files / 44 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer trên `http://localhost:3000/teacher`, `http://localhost:3000/teacher/proctoring`, và `http://localhost:3000/exam?id=B9LMP3` (`ver:1.12.7.2035`, `pageErrors: []`, `rawSelectCount: 0`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy cả Hosting + `storage.rules` (`npx firebase deploy --only hosting:lcedu-vn,storage`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:20] - Build Toàn Bộ Hệ Thống & Triển Khai Lên Beta (`ver:1.12.7.1922`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Chạy `npm run check`: toàn bộ 450 hạng mục (JS, TS, TSX, Rust, HTML, JSON, Rules, Config, Version) đều đạt chuẩn.
+  2. Chạy `npm run build` đóng gói toàn bộ các phân hệ (`api/dist/eduspace.mjs`, `home`, `auth`, `timetable`, `admin-edu`, `settings`, `admin`).
+  3. Triển khai bản build lên Firebase Hosting beta (`npx firebase deploy --only hosting:lcedu-vn --non-interactive`) thành công tại `https://lcedu-vn.web.app` (1303 files, 19 new files uploaded).
+- **Danh sách file đã thay đổi**:
+  - Các bundle build đầu ra (`api/dist/eduspace.mjs`, `assets/*-dist/*`)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm tra sức khỏe hệ thống, build sạch toàn bộ phân hệ và triển khai hoàn tất lên `https://lcedu-vn.web.app` (`ver:1.12.7.1922`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Kiểm thử các luồng mới trên `https://lcedu-vn.web.app` hoặc triển khai lên production (`lceduvn`) khi người dùng yêu cầu.
 
 ### 📌 [2026-11-29 00:48] - Mặt Nạ Elip Mịn Cho Ảnh Lớp Học & Chuẩn Hóa `TÀI LIỆU THAM KHẢO`
 - **Nhiệm vụ đã thực hiện**:

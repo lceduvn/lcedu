@@ -4,6 +4,7 @@
  * Trình quản lý ảnh ImgBB, Trợ lý AI, Bộ chọn tài nguyên, v.v.
  */
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 export interface LCFloatingModalProps {
@@ -44,7 +45,7 @@ export const LCFloatingModal: React.FC<LCFloatingModalProps> = ({
 
   if (!isOpen) return null;
 
-  return (
+  const modalNode = (
     <div
       className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200"
       onMouseDown={(e) => {
@@ -96,6 +97,11 @@ export const LCFloatingModal: React.FC<LCFloatingModalProps> = ({
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(modalNode, document.body);
+  }
+  return modalNode;
 };
 
 export default LCFloatingModal;

@@ -221,6 +221,14 @@
           "destination": "/teacher/class/index.html"
         },
         {
+          "source": "/beta",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/beta/**",
+          "destination": "/index.html"
+        },
+        {
           "source": "/teacher/**",
           "destination": "/teacher/index.html"
         },
@@ -577,6 +585,14 @@
         {
           "source": "/teacher/class/**",
           "destination": "/teacher/class/index.html"
+        },
+        {
+          "source": "/beta",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/beta/**",
+          "destination": "/index.html"
         },
         {
           "source": "/teacher/**",

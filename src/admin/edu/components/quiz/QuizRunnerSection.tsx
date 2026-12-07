@@ -21,6 +21,7 @@ import {
 import type { QuizQuestion, LCQuiz } from './types';
 import { quizSoundService } from './quizSoundService';
 import { launchConfetti } from './confettiService';
+import { LatexRenderer } from '../LatexRenderer';
 
 interface QuizRunnerSectionProps {
   quizTitle: string;
@@ -76,6 +77,8 @@ export const QuizRunnerSection: React.FC<QuizRunnerSectionProps> = ({
   const [expandedSummary, setExpandedSummary] = useState<Record<number, boolean>>({});
   const confettiCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const timerRef = useRef<any>(null);
+  const hasSubmittedRef = useRef<boolean>(false);
+  hasSubmittedRef.current = hasSubmitted;
 
   // Reset for a new question
   useEffect(() => {
@@ -85,6 +88,7 @@ export const QuizRunnerSection: React.FC<QuizRunnerSectionProps> = ({
     setShortText('');
     setTfAnswers({});
     setHasSubmitted(false);
+    hasSubmittedRef.current = false;
     setLastResult(null);
 
     if (timerRef.current) clearInterval(timerRef.current);
@@ -109,7 +113,7 @@ export const QuizRunnerSection: React.FC<QuizRunnerSectionProps> = ({
   }, [currentIdx, isFinished]);
 
   const handleTimeOut = () => {
-    if (hasSubmitted) return;
+    if (hasSubmittedRef.current) return;
     submitAnswer(false, 0, 'Hết thời gian làm câu hỏi này!');
   };
 
@@ -332,9 +336,10 @@ export const QuizRunnerSection: React.FC<QuizRunnerSectionProps> = ({
                       ) : (
                         <XCircle className="w-4 h-4 text-rose-500 shrink-0" />
                       )}
-                      <span className="font-bold text-slate-800">
-                        Câu {idx + 1}: {item.question.text.slice(0, 70)}...
-                      </span>
+                      <div className="font-bold text-slate-800 min-w-0 flex-1 break-words">
+                        <span className="mr-1">Câu {idx + 1}:</span>
+                        <LatexRenderer text={item.question.text} />
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0">
@@ -351,14 +356,14 @@ export const QuizRunnerSection: React.FC<QuizRunnerSectionProps> = ({
 
                   {isExp && (
                     <div className="p-3 bg-white border-t border-slate-100 space-y-2 text-slate-600">
-                      <div>
-                        <span className="font-bold text-slate-800">Nội dung đầy đủ: </span>
-                        {item.question.text}
+                      <div className="break-words">
+                        <span className="font-bold text-slate-800 block mb-1">Nội dung đầy đủ:</span>
+                        <LatexRenderer text={item.question.text} />
                       </div>
                       {item.question.explanation && (
-                        <div className="p-2 bg-blue-50/60 border border-blue-100 rounded-lg text-blue-900 text-[11px]">
-                          <span className="font-bold">Giải thích: </span>
-                          {item.question.explanation}
+                        <div className="p-2 bg-blue-50/60 border border-blue-100 rounded-lg text-blue-900 text-[11px] break-words">
+                          <span className="font-bold block mb-0.5">Giải thích:</span>
+                          <LatexRenderer text={item.question.explanation} />
                         </div>
                       )}
                     </div>
@@ -450,9 +455,9 @@ export const QuizRunnerSection: React.FC<QuizRunnerSectionProps> = ({
             </span>
           </div>
 
-          <h3 className="text-lg sm:text-2xl font-black text-slate-900 leading-snug">
-            {currentQ.text}
-          </h3>
+          <div className="text-lg sm:text-2xl font-black text-slate-900 leading-relaxed break-words">
+            <LatexRenderer text={currentQ.text} />
+          </div>
 
           {currentQ.image && (
             <div className="rounded-2xl overflow-hidden border border-slate-200 max-h-72 flex justify-center bg-slate-50">
@@ -511,11 +516,13 @@ export const QuizRunnerSection: React.FC<QuizRunnerSectionProps> = ({
                   }}
                   className={`p-4 sm:p-5 rounded-2xl text-white font-bold text-sm sm:text-base text-left flex items-center justify-between gap-3 shadow-md transition-all active:scale-98 cursor-pointer ${dynamicStyle}`}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
                     <span className="w-8 h-8 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center font-black font-mono shrink-0">
                       {color.symbol}
                     </span>
-                    <span className="leading-snug">{opt.text}</span>
+                    <span className="leading-relaxed break-words min-w-0 flex-1">
+                      <LatexRenderer text={opt.text} />
+                    </span>
                   </div>
 
                   {hasSubmitted && isCorrectOpt && (
@@ -560,8 +567,8 @@ export const QuizRunnerSection: React.FC<QuizRunnerSectionProps> = ({
                     <span className="w-6 h-6 rounded-md bg-blue-100 text-blue-700 font-mono font-bold text-xs flex items-center justify-center shrink-0">
                       {String.fromCharCode(65 + i)}
                     </span>
-                    <span className="text-xs sm:text-sm font-semibold text-slate-800 leading-snug">
-                      {opt.text}
+                    <span className="text-xs sm:text-sm font-semibold text-slate-800 leading-relaxed break-words min-w-0 flex-1">
+                      <LatexRenderer text={opt.text} />
                     </span>
                   </div>
 
@@ -679,9 +686,9 @@ export const QuizRunnerSection: React.FC<QuizRunnerSectionProps> = ({
                     : 'Chưa chính xác!'}
                 </div>
                 {lastResult.explanation && (
-                  <p className="text-xs mt-1 text-slate-600 leading-relaxed">
-                    {lastResult.explanation}
-                  </p>
+                  <div className="text-xs mt-1 text-slate-600 leading-relaxed break-words">
+                    <LatexRenderer text={lastResult.explanation} />
+                  </div>
                 )}
               </div>
             </div>

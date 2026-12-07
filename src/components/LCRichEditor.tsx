@@ -24,6 +24,7 @@ import { Mathematics } from '@tiptap/extension-mathematics';
 import { Link } from '@tiptap/extension-link';
 import { Image } from '@tiptap/extension-image';
 import { Extension, Mark, InputRule, mergeAttributes } from '@tiptap/core';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
 import 'katex/dist/katex.min.css';
 import { LCFloatingModal } from './LCFloatingModal';
 import {
@@ -68,6 +69,7 @@ import {
 } from 'lucide-react';
 import { fetchTagUserSuggestions } from '../status/services/statusService';
 import { uploadImageToImgBB, uploadFileToImgBB } from '../services/storageService';
+import { markdownLatexToTiptapHtml, tiptapJsonToMarkdownLatex } from '../utils/richMarkdownBridge';
 
 // ── Danh sách hashtag gợi ý phổ biến ──
 const DEFAULT_HASHTAGS = [
@@ -75,6 +77,144 @@ const DEFAULT_HASHTAGS = [
   'tienganh', 'nguvan', 'lichsu', 'dialy', 'tinhoc',
   'onthi', 'hoidap', 'chiase', 'tintuc', 'tailieu'
 ];
+
+// ── TipTap Extension: Tự động chuyển đổi Markdown inline & LaTeX realtime (kể cả khi gõ IME / paste) ──
+const MarkdownAutoConvert = Extension.create({
+  name: 'markdownAutoConvert',
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /\*\*([^*\n]+?)\*\*$/,
+        handler: ({ state, range, match }) => {
+          const text = match[1];
+          const boldMark = state.schema.marks.bold;
+          if (!text || !boldMark) return;
+          state.tr
+            .replaceWith(range.from, range.to, state.schema.text(text, [boldMark.create()]))
+            .removeStoredMark(boldMark);
+        },
+      }),
+      new InputRule({
+        find: /(?:^|[^\*])\*([^*\n]+?)\*$/,
+        handler: ({ state, range, match }) => {
+          const text = match[1];
+          const italicMark = state.schema.marks.italic;
+          if (!text || !italicMark) return;
+          const start = range.from + (match[0].startsWith('*') ? 0 : 1);
+          state.tr
+            .replaceWith(start, range.to, state.schema.text(text, [italicMark.create()]))
+            .removeStoredMark(italicMark);
+        },
+      }),
+      new InputRule({
+        find: /~~([^~\n]+?)~~$/,
+        handler: ({ state, range, match }) => {
+          const text = match[1];
+          const strikeMark = state.schema.marks.strike;
+          if (!text || !strikeMark) return;
+          state.tr
+            .replaceWith(range.from, range.to, state.schema.text(text, [strikeMark.create()]))
+            .removeStoredMark(strikeMark);
+        },
+      }),
+      new InputRule({
+        find: /`([^`\n]+?)`$/,
+        handler: ({ state, range, match }) => {
+          const text = match[1];
+          const codeMark = state.schema.marks.code;
+          if (!text || !codeMark) return;
+          state.tr
+            .replaceWith(range.from, range.to, state.schema.text(text, [codeMark.create()]))
+            .removeStoredMark(codeMark);
+        },
+      }),
+    ];
+  },
+  addProseMirrorPlugins() {
+    const key = new PluginKey('lcMarkdownMathAutoConvert');
+    return [
+      new Plugin({
+        key,
+        appendTransaction(transactions, _oldState, newState) {
+          if (!transactions.some((t) => t.docChanged)) return null;
+          let tr: any = null;
+
+          newState.doc.descendants((node, pos) => {
+            if (tr) return false;
+            if (!node.isText || !node.text) return;
+            if (node.marks.some((m) => m.type.spec.code)) return;
+
+            const txt = node.text;
+
+            // 1. Bold **...**
+            const boldMatch = /\*\*([^*\n]+?)\*\*/.exec(txt);
+            if (boldMatch && newState.schema.marks.bold) {
+              const from = pos + boldMatch.index;
+              const to = from + boldMatch[0].length;
+              const mark = newState.schema.marks.bold;
+              tr = newState.tr
+                .replaceWith(from, to, newState.schema.text(boldMatch[1], [...node.marks, mark.create()]))
+                .removeStoredMark(mark);
+              return false;
+            }
+
+            // 2. Strike ~~...~~
+            const strikeMatch = /~~([^~\n]+?)~~/.exec(txt);
+            if (strikeMatch && newState.schema.marks.strike) {
+              const from = pos + strikeMatch.index;
+              const to = from + strikeMatch[0].length;
+              const mark = newState.schema.marks.strike;
+              tr = newState.tr
+                .replaceWith(from, to, newState.schema.text(strikeMatch[1], [...node.marks, mark.create()]))
+                .removeStoredMark(mark);
+              return false;
+            }
+
+            // 3. Inline Code `...`
+            const codeMatch = /`([^`\n]+?)`/.exec(txt);
+            if (codeMatch && newState.schema.marks.code) {
+              const from = pos + codeMatch.index;
+              const to = from + codeMatch[0].length;
+              const mark = newState.schema.marks.code;
+              tr = newState.tr
+                .replaceWith(from, to, newState.schema.text(codeMatch[1], [...node.marks, mark.create()]))
+                .removeStoredMark(mark);
+              return false;
+            }
+
+            // 4. Inline/Block Math $$...$$ or $...$
+            const blockMathMatch = /\$\$([^$\n]+?)\$\$/.exec(txt);
+            const inlineMathType = newState.schema.nodes.inlineMath;
+            if (blockMathMatch && inlineMathType) {
+              const latex = blockMathMatch[1].trim();
+              if (latex) {
+                const from = pos + blockMathMatch.index;
+                const to = from + blockMathMatch[0].length;
+                tr = newState.tr.replaceWith(from, to, inlineMathType.create({ latex }));
+                return false;
+              }
+            }
+
+            const inlineMathMatch = /(?:^|[^$\\])\$([^$\n]+?)\$(?!\$)/.exec(txt);
+            if (inlineMathMatch && inlineMathType) {
+              const rawFormula = inlineMathMatch[1];
+              const latex = rawFormula.trim();
+              if (latex && !/^\s|\s$/.test(rawFormula)) {
+                const offset = inlineMathMatch[0].startsWith('$') ? 0 : 1;
+                const from = pos + inlineMathMatch.index + offset;
+                const to = pos + inlineMathMatch.index + inlineMathMatch[0].length;
+                tr = newState.tr.replaceWith(from, to, inlineMathType.create({ latex }));
+                return false;
+              }
+            }
+          });
+
+          return tr;
+        },
+      }),
+    ];
+  },
+});
 
 // ── TipTap Extension: Tự động chuyển đổi $formula$ và $$formula$$ thành KaTeX trực tiếp trong ô gõ ──
 const MathAutoConvert = Extension.create({
@@ -301,6 +441,12 @@ export interface LCRichEditorProps {
   onUploadSuccess?: (info: { type: 'image' | 'file'; url: string; name: string }) => void;
   showToast?: (msg: string, type?: 'success' | 'error' | 'info') => void;
   ariaLabel?: string;
+  /** Optional unique ID to target modal open events to a single LCRichEditor instance */
+  editorId?: string;
+  /** Output format: 'html' (default) or 'markdown' (Markdown + $LaTeX$ for exams/questions) */
+  outputFormat?: 'html' | 'markdown';
+  /** Keep toolbar visible even before focus */
+  alwaysShowToolbar?: boolean;
   /** @deprecated Không còn cần thiết — editor luôn WYSIWYG */
   plainMode?: boolean;
 }
@@ -325,8 +471,13 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
   onUploadSuccess,
   showToast,
   ariaLabel,
+  editorId,
+  outputFormat = 'html',
+  alwaysShowToolbar = false,
 }) => {
   const [focused, setFocused] = useState(false);
+  const [editingMath, setEditingMath] = useState<{ pos: number; latex: string; isBlock: boolean } | null>(null);
+  const lastEmittedRef = useRef<string>(value || '');
   const [linkPopupOpen, setLinkPopupOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [linkText, setLinkText] = useState('');
@@ -361,15 +512,25 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
 
   useEffect(() => {
     installGlobalDeletedImageHider();
-    const openImg = () => setImageModalOpen(true);
-    const openFile = () => setFileModalOpen(true);
+    const openImg = (ev: Event) => {
+      const targetId = (ev as CustomEvent<{ targetId?: string }>)?.detail?.targetId;
+      if (targetId && targetId !== editorId) return;
+      if (!targetId && editorId) return;
+      setImageModalOpen(true);
+    };
+    const openFile = (ev: Event) => {
+      const targetId = (ev as CustomEvent<{ targetId?: string }>)?.detail?.targetId;
+      if (targetId && targetId !== editorId) return;
+      if (!targetId && editorId) return;
+      setFileModalOpen(true);
+    };
     window.addEventListener('lc-editor-open-image-modal', openImg);
     window.addEventListener('lc-editor-open-file-modal', openFile);
     return () => {
       window.removeEventListener('lc-editor-open-image-modal', openImg);
       window.removeEventListener('lc-editor-open-file-modal', openFile);
     };
-  }, []);
+  }, [editorId]);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -399,8 +560,19 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
       Placeholder.configure({ placeholder }),
       Mathematics.configure({
         katexOptions: { throwOnError: false },
+        inlineOptions: {
+          onClick: (node, pos) => {
+            setEditingMath({ pos, latex: String(node.attrs?.latex || ''), isBlock: false });
+          },
+        },
+        blockOptions: {
+          onClick: (node, pos) => {
+            setEditingMath({ pos, latex: String(node.attrs?.latex || ''), isBlock: true });
+          },
+        },
       }),
       MathAutoConvert,
+      MarkdownAutoConvert,
       HashtagMark,
       Link.configure({
         openOnClick: true,
@@ -420,7 +592,7 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
         },
       }),
     ],
-    content: value || '',
+    content: outputFormat === 'markdown' ? markdownLatexToTiptapHtml(value || '') : (value || ''),
     editable: !disabled,
     editorProps: {
       attributes: {
@@ -429,8 +601,10 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
       },
     },
     onUpdate: ({ editor: ed }) => {
-      const html = ed.getHTML();
-      onChange(html);
+      const nextVal =
+        outputFormat === 'markdown' ? tiptapJsonToMarkdownLatex(ed.getJSON()) : ed.getHTML();
+      lastEmittedRef.current = nextVal;
+      onChange(nextVal);
       handleMentionTrigger();
       handleHashtagTrigger();
     },
@@ -453,10 +627,16 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
 
   // Sync external value changes
   useEffect(() => {
-    if (editor && value !== editor.getHTML()) {
+    if (!editor) return;
+    if (outputFormat === 'markdown') {
+      if ((value || '') !== lastEmittedRef.current) {
+        lastEmittedRef.current = value || '';
+        editor.commands.setContent(markdownLatexToTiptapHtml(value || ''), false);
+      }
+    } else if (value !== editor.getHTML()) {
       editor.commands.setContent(value || '', false);
     }
-  }, [value]);
+  }, [value, editor, outputFormat]);
 
   // ── Upload handlers ──
   const uploadAndInsertImage = async (file: File) => {
@@ -640,7 +820,7 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
 
   const divider = <div className={`w-px h-4 mx-0.5 ${isDark ? 'bg-slate-700' : 'bg-slate-200'}`} />;
 
-  const showBar = showToolbar && !disabled && (focused || linkPopupOpen || isUploadingImage || isUploadingFile || mathPanelOpen || colorPickerOpen || highlightPickerOpen);
+  const showBar = showToolbar && !disabled && (alwaysShowToolbar || focused || linkPopupOpen || Boolean(editingMath) || isUploadingImage || isUploadingFile || mathPanelOpen || colorPickerOpen || highlightPickerOpen);
 
   if (!editor) return null;
 
@@ -945,6 +1125,62 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
         </div>
       )}
 
+      {/* ── Inline Math Editor Popup ── */}
+      {editingMath && (
+        <div className={`flex items-center gap-1.5 px-3 py-1.5 border-b ${
+          isDark ? 'bg-slate-800 border-slate-700' : 'bg-indigo-50/70 border-indigo-100'
+        }`}>
+          <span className="text-[11px] font-bold text-indigo-700 shrink-0">LaTeX:</span>
+          <input
+            type="text"
+            value={editingMath.latex}
+            onChange={(e) => setEditingMath((prev) => (prev ? { ...prev, latex: e.target.value } : null))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                if (editingMath.isBlock) {
+                  (editor.chain().focus() as any).updateBlockMath({ pos: editingMath.pos, latex: editingMath.latex }).run();
+                } else {
+                  (editor.chain().focus() as any).updateInlineMath({ pos: editingMath.pos, latex: editingMath.latex }).run();
+                }
+                setEditingMath(null);
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                setEditingMath(null);
+              }
+            }}
+            className={`flex-1 px-2.5 py-1 rounded-lg border text-xs font-mono focus:outline-none ${
+              isDark ? 'bg-slate-900 border-slate-600 text-slate-100' : 'bg-white border-indigo-200 text-slate-800'
+            }`}
+          />
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              if (editingMath.isBlock) {
+                (editor.chain().focus() as any).updateBlockMath({ pos: editingMath.pos, latex: editingMath.latex }).run();
+              } else {
+                (editor.chain().focus() as any).updateInlineMath({ pos: editingMath.pos, latex: editingMath.latex }).run();
+              }
+              setEditingMath(null);
+            }}
+            className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer"
+          >
+            Cập nhật
+          </button>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              setEditingMath(null);
+            }}
+            className="p-1 rounded-lg cursor-pointer text-slate-400 hover:text-slate-600"
+          >
+            <X size={12} />
+          </button>
+        </div>
+      )}
+
       {/* ── EDITOR BODY ── */}
       <div className="relative">
         <EditorContent editor={editor} />
@@ -1070,12 +1306,10 @@ export const LCRichEditor: React.FC<LCRichEditorProps> = ({
         }
         .lc-editor-body .is-editor-empty:first-child::before {
           content: attr(data-placeholder);
+          float: left;
           color: #94a3b8;
           pointer-events: none;
-          display: block;
-          white-space: normal;
-          word-break: break-word;
-          overflow-wrap: break-word;
+          height: 0;
         }
         .lc-editor-body mark {
           border-radius: 2px;

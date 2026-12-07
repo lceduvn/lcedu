@@ -12,10 +12,14 @@ export const LatexRenderer: React.FC<LatexRendererProps> = ({ text, className = 
   const html = useMemo(() => {
     if (!text) return '';
     try {
-      // 1. Process markdown tables if present
-      const withTables = processMarkdownTables(text);
-      // 2. Process LaTeX math formulas
-      return renderMixed(withTables);
+      // 1. Extract code blocks & inline code first so math/table/markdown don't parse inside code
+      const { tokenized: noCode, codePlaceholders } = extractCodePlaceholders(text);
+      // 2. Tokenize LaTeX math formulas so '|' inside math isn't split by table parsing
+      const { tokenized, mathPlaceholders } = extractMathPlaceholders(noCode);
+      // 3. Process markdown tables on the placeholder-protected text
+      const withTables = processMarkdownTables(tokenized);
+      // 4. Render markdown & restore placeholders
+      return renderMixedWithPlaceholders(withTables, mathPlaceholders, codePlaceholders);
     } catch {
       return escapeHtml(text);
     }
@@ -87,7 +91,7 @@ function convertTableBufferToHtml(buffer: string[]): string {
     const headers = parseCells(headerRow);
     html += '<thead class="bg-slate-100 font-extrabold text-slate-700"><tr>';
     headers.forEach((h) => {
-      html += `<th class="px-3.5 py-2.5 border-r border-slate-200 last:border-r-0">${h}</th>`;
+      html += `<th class="px-3.5 py-2.5 border-r border-slate-200 last:border-r-0">${renderMarkdown(h)}</th>`;
     });
     html += '</tr></thead>';
   }
@@ -97,7 +101,7 @@ function convertTableBufferToHtml(buffer: string[]): string {
     const cells = parseCells(r);
     html += `<tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}">`;
     cells.forEach((c) => {
-      html += `<td class="px-3.5 py-2 border-r border-slate-100 last:border-r-0 text-slate-800">${c}</td>`;
+      html += `<td class="px-3.5 py-2 border-r border-slate-100 last:border-r-0 text-slate-800">${renderMarkdown(c)}</td>`;
     });
     html += '</tr>';
   });
@@ -106,16 +110,97 @@ function convertTableBufferToHtml(buffer: string[]): string {
   return html;
 }
 
-function renderMixed(input: string): string {
-  const tokens: Array<{ type: 'display' | 'inline' | 'text'; content: string }> = [];
+interface MathPlaceholder {
+  type: 'display' | 'inline';
+  content: string;
+}
+
+interface CodePlaceholder {
+  type: 'block' | 'inline';
+  lang?: string;
+  content: string;
+}
+
+function extractCodePlaceholders(input: string): {
+  tokenized: string;
+  codePlaceholders: CodePlaceholder[];
+} {
+  const codePlaceholders: CodePlaceholder[] = [];
+  let tokenized = '';
   let i = 0;
+
+  const pushCode = (item: CodePlaceholder) => {
+    const id = codePlaceholders.length;
+    codePlaceholders.push(item);
+    tokenized += `§§LC_CODE_${id}§§`;
+  };
+
+  while (i < input.length) {
+    // 1. Fenced code block: ```lang?\n...\n```
+    if (input.startsWith('```', i)) {
+      const closeIdx = input.indexOf('```', i + 3);
+      if (closeIdx !== -1) {
+        const inner = input.slice(i + 3, closeIdx);
+        const firstNewline = inner.indexOf('\n');
+        let lang = '';
+        let code = inner;
+        if (firstNewline !== -1) {
+          const maybeLang = inner.slice(0, firstNewline).trim();
+          if (/^[a-zA-Z0-9_+-]{0,20}$/.test(maybeLang)) {
+            lang = maybeLang;
+            code = inner.slice(firstNewline + 1);
+          }
+        }
+        pushCode({ type: 'block', lang, content: code.replace(/\n$/, '') });
+        i = closeIdx + 3;
+        continue;
+      }
+    }
+
+    // 2. Inline code: `...` (single line)
+    if (input[i] === '`' && (i === 0 || input[i - 1] !== '\\')) {
+      let closeIdx = -1;
+      for (let j = i + 1; j < input.length; j++) {
+        if (input[j] === '\n' || input[j] === '\r') break;
+        if (input[j] === '`' && input[j - 1] !== '\\') {
+          closeIdx = j;
+          break;
+        }
+      }
+      if (closeIdx !== -1) {
+        pushCode({ type: 'inline', content: input.slice(i + 1, closeIdx) });
+        i = closeIdx + 1;
+        continue;
+      }
+    }
+
+    tokenized += input[i];
+    i++;
+  }
+
+  return { tokenized, codePlaceholders };
+}
+
+function extractMathPlaceholders(input: string): {
+  tokenized: string;
+  mathPlaceholders: MathPlaceholder[];
+} {
+  const mathPlaceholders: MathPlaceholder[] = [];
+  let tokenized = '';
+  let i = 0;
+
+  const pushMath = (type: 'display' | 'inline', content: string) => {
+    const id = mathPlaceholders.length;
+    mathPlaceholders.push({ type, content });
+    tokenized += `§§LC_MATH_${id}§§`;
+  };
 
   while (i < input.length) {
     // 1. $$...$$
     if (input.startsWith('$$', i)) {
       const end = input.indexOf('$$', i + 2);
       if (end !== -1) {
-        tokens.push({ type: 'display', content: input.slice(i + 2, end) });
+        pushMath('display', input.slice(i + 2, end));
         i = end + 2;
         continue;
       }
@@ -125,7 +210,7 @@ function renderMixed(input: string): string {
     if (input.startsWith('\\[', i)) {
       const end = input.indexOf('\\]', i + 2);
       if (end !== -1) {
-        tokens.push({ type: 'display', content: input.slice(i + 2, end) });
+        pushMath('display', input.slice(i + 2, end));
         i = end + 2;
         continue;
       }
@@ -135,48 +220,83 @@ function renderMixed(input: string): string {
     if (input.startsWith('\\(', i)) {
       const end = input.indexOf('\\)', i + 2);
       if (end !== -1) {
-        tokens.push({ type: 'inline', content: input.slice(i + 2, end) });
+        pushMath('inline', input.slice(i + 2, end));
         i = end + 2;
         continue;
       }
     }
 
-    // 4. $...$ (inline math, not preceded or succeeded by another $)
-    if (input[i] === '$' && !input.startsWith('$$', i)) {
-      const end = findClosingDollar(input, i + 1);
-      if (end !== -1) {
-        tokens.push({ type: 'inline', content: input.slice(i + 1, end) });
-        i = end + 1;
-        continue;
+    // 4. $...$ (single-line inline math, not whitespace-padded)
+    if (input[i] === '$' && !input.startsWith('$$', i) && (i === 0 || input[i - 1] !== '\\')) {
+      const nextChar = input[i + 1];
+      if (nextChar !== undefined && !/\s/.test(nextChar)) {
+        const end = findClosingDollar(input, i + 1);
+        if (end !== -1 && !/\s/.test(input[end - 1])) {
+          pushMath('inline', input.slice(i + 1, end));
+          i = end + 1;
+          continue;
+        }
       }
     }
 
-    // 5. Plain text
-    const last = tokens[tokens.length - 1];
-    if (last && last.type === 'text') {
-      last.content += input[i];
-    } else {
-      tokens.push({ type: 'text', content: input[i] });
-    }
+    tokenized += input[i];
     i++;
   }
 
-  return tokens
-    .map((token) => {
-      if (token.type === 'text') {
-        return renderMarkdown(token.content);
+  return { tokenized, mathPlaceholders };
+}
+
+function renderMixedWithPlaceholders(
+  withTables: string,
+  mathPlaceholders: MathPlaceholder[],
+  codePlaceholders: CodePlaceholder[]
+): string {
+  // Split around <div class="overflow-x-auto ...">...</table></div> blocks so non-table text still gets renderMarkdown
+  const tableBlockRegex = /(<div class="overflow-x-auto my-3 rounded-xl border border-slate-200 shadow-sm"><table[\s\S]*?<\/table><\/div>)/g;
+  const parts = withTables.split(tableBlockRegex);
+
+  let html = parts
+    .map((part) => {
+      if (!part) return '';
+      if (part.startsWith('<div class="overflow-x-auto my-3 rounded-xl border border-slate-200 shadow-sm"><table')) {
+        return part;
       }
-      try {
-        return katex.renderToString(token.content.trim(), {
-          displayMode: token.type === 'display',
-          throwOnError: false,
-          output: 'htmlAndMathml',
-        });
-      } catch {
-        return escapeHtml(token.content);
-      }
+      return renderMarkdown(part);
     })
     .join('');
+
+  html = html.replace(/§§LC_MATH_(\d+)§§/g, (_, idxStr) => {
+    const token = mathPlaceholders[Number(idxStr)];
+    if (!token) return '';
+    try {
+      return katex.renderToString(token.content.trim(), {
+        displayMode: token.type === 'display',
+        throwOnError: false,
+        output: 'htmlAndMathml',
+      });
+    } catch {
+      return escapeHtml(token.content);
+    }
+  });
+
+  html = html.replace(/§§LC_CODE_(\d+)§§/g, (_, idxStr) => {
+    const token = codePlaceholders[Number(idxStr)];
+    if (!token) return '';
+    const escaped = escapeHtml(token.content);
+    if (token.type === 'block') {
+      const langBadge = token.lang
+        ? `<div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 select-none">${escapeHtml(token.lang)}</div>`
+        : '';
+      return `<pre class="my-2 p-3 rounded-xl bg-slate-900/95 text-slate-100 border border-slate-700/70 overflow-x-auto text-xs font-mono leading-relaxed text-left">${langBadge}<code>${escaped}</code></pre>`;
+    }
+    return `<code class="px-1.5 py-0.5 rounded-md bg-slate-500/20 text-inherit font-mono text-[0.88em] font-semibold border border-current/20">${escaped}</code>`;
+  });
+
+  // Clean up redundant <br/> immediately before/after block <pre> or table wrapper
+  html = html.replace(/(?:<br\s*\/?>)+(<(?:pre|div class="overflow-x-auto)\b)/g, '$1');
+  html = html.replace(/(<\/(?:pre|div)>)(?:<br\s*\/?>)+/g, '$1');
+
+  return html;
 }
 
 function renderMarkdown(rawText: string): string {
@@ -185,33 +305,33 @@ function renderMarkdown(rawText: string): string {
 
   let safe = escapeHtml(rawText);
 
-  // Headers
-  safe = safe.replace(/^### (.*$)/gim, '<h4 class="text-xs font-black text-slate-800 mt-2 mb-1">$1</h4>');
-  safe = safe.replace(/^## (.*$)/gim, '<h3 class="text-sm font-black text-slate-900 mt-2.5 mb-1">$1</h3>');
-  safe = safe.replace(/^# (.*$)/gim, '<h2 class="text-base font-black text-slate-900 mt-3 mb-1.5">$1</h2>');
+  // Headers (inherit foreground color so headings stay legible on both light & dark surfaces)
+  safe = safe.replace(/^### (.*$)/gim, '<h4 class="text-[0.95em] font-black text-inherit mt-2 mb-1 text-left">$1</h4>');
+  safe = safe.replace(/^## (.*$)/gim, '<h3 class="text-[1.05em] font-black text-inherit mt-2.5 mb-1 text-left">$1</h3>');
+  safe = safe.replace(/^# (.*$)/gim, '<h2 class="text-[1.15em] font-black text-inherit mt-3 mb-1.5 text-left">$1</h2>');
 
-  // Blockquotes
-  safe = safe.replace(/^> (.*$)/gim, '<blockquote class="border-l-4 border-blue-500 pl-3 my-1.5 italic text-slate-600 bg-slate-50/70 py-1 rounded-r">$1</blockquote>');
+  // Blockquotes (match escaped &gt; since escapeHtml ran above)
+  safe = safe.replace(/^&gt; (.*$)/gim, '<blockquote class="border-l-4 border-blue-400 pl-3 my-1.5 italic opacity-90 bg-slate-500/10 py-1 rounded-r text-left">$1</blockquote>');
 
-  // Bold & Italic
-  safe = safe.replace(/\*\*\*(.*?)\*\*\*/g, '<strong class="font-extrabold text-slate-900"><em>$1</em></strong>');
-  safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong class="font-extrabold text-slate-900">$1</strong>');
-  safe = safe.replace(/\*(.*?)\*/g, '<em class="italic">$1</em>');
+  // Bold & Italic (avoid touching math/code tokens and preserve theme contrast via text-inherit)
+  safe = safe.replace(/\*\*\*(.+?)\*\*\*/g, '<strong class="font-extrabold text-inherit"><em>$1</em></strong>');
+  safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong class="font-extrabold text-inherit">$1</strong>');
+  safe = safe.replace(/(^|[^\w*])\*([^\s*][^*]*?[^\s*]|[^\s*])\*(?=[^\w*]|$)/g, '$1<em class="italic">$2</em>');
 
   // Underline
-  safe = safe.replace(/__(.*?)__/g, '<u class="underline decoration-slate-400 decoration-1">$1</u>');
+  safe = safe.replace(/__(.+?)__/g, '<u class="underline decoration-current/50 decoration-1">$1</u>');
+
+  // Underscore italic
+  safe = safe.replace(/(^|[^\w_])_([^\s_][^_\n]*?[^\s_]|[^\s_])_(?=[^\w_]|$)/g, '$1<em class="italic">$2</em>');
 
   // Strikethrough
-  safe = safe.replace(/~~(.*?)~~/g, '<del class="line-through opacity-75">$1</del>');
-
-  // Inline code
-  safe = safe.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded-md bg-slate-100 text-rose-600 font-mono text-[11px] font-semibold border border-slate-200/60">$1</code>');
+  safe = safe.replace(/~~(.+?)~~/g, '<del class="line-through opacity-75">$1</del>');
 
   // Bullet lists
-  safe = safe.replace(/^[-*] (.*$)/gim, '<div class="flex items-start gap-2 ml-1 my-0.5"><span class="text-blue-500 font-bold leading-none select-none">•</span><span>$1</span></div>');
+  safe = safe.replace(/^\s*[-*] (.*$)/gim, '<div class="flex items-start gap-2 ml-1 my-0.5 text-left"><span class="opacity-80 font-bold leading-snug select-none">•</span><span class="flex-1">$1</span></div>');
 
   // Numbered lists (1. Item)
-  safe = safe.replace(/^(\d+)\. (.*$)/gim, '<div class="flex items-start gap-1.5 ml-1 my-0.5"><span class="text-blue-600 font-mono font-bold text-[11px] select-none">$1.</span><span>$2</span></div>');
+  safe = safe.replace(/^\s*(\d+)\. (.*$)/gim, '<div class="flex items-start gap-1.5 ml-1 my-0.5 text-left"><span class="opacity-85 font-mono font-bold text-[0.9em] leading-snug select-none">$1.</span><span class="flex-1">$2</span></div>');
 
   // Dọn dẹp URL thừa bị chèn phía sau liên kết có tên: [Tên](URL) (URL) hoặc [Tên](URL) URL -> [Tên](URL)
   safe = safe.replace(
@@ -227,10 +347,14 @@ function renderMarkdown(rawText: string): string {
   );
 
   // Links: [text](url)
-  safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-blue-700 underline font-semibold inline-flex items-center gap-0.5">$1</a>');
+  safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-blue-500 hover:text-blue-400 underline font-semibold inline-flex items-center gap-0.5">$1</a>');
 
   // Auto-link: Tự nhận diện link (https://, http://, www.) để cho phép nhấp vào
   safe = autolinkPlainText(safe);
+
+  // Remove redundant newline immediately following block-level HTML tags so lists/headings/blocks don't double-space
+  safe = safe.replace(/(<\/(?:h2|h3|h4|blockquote|div)>)\n/g, '$1');
+  safe = safe.replace(/\n(<div class="flex items-start|<h[234]\b|<blockquote\b)/g, '$1');
 
   // Line breaks
   safe = safe.replace(/\n/g, '<br/>');
@@ -240,6 +364,7 @@ function renderMarkdown(rawText: string): string {
 
 function findClosingDollar(str: string, startIndex: number): number {
   for (let idx = startIndex; idx < str.length; idx++) {
+    if (str[idx] === '\n' || str[idx] === '\r') return -1;
     if (str[idx] === '$' && str[idx - 1] !== '\\') {
       if (str[idx + 1] === '$') continue;
       return idx;

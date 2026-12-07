@@ -8,7 +8,8 @@ import {
   ArrowRight,
   X,
   CheckCircle2,
-  Sparkles
+  Sparkles,
+  ShieldAlert
 } from 'lucide-react';
 import { listenToAdminAuth } from './services/firebaseService';
 import type { AdminUser } from './types';
@@ -147,6 +148,25 @@ export const TeacherHubApp: React.FC = () => {
         'Quản lý danh sách học sinh các lớp giảng dạy chính khóa và bồi dưỡng.',
         'Giao bài tập về nhà và kiểm tra định kỳ cho từng nhóm đối tượng học sinh.',
         'Theo dõi tiến bộ học tập của từng cá nhân qua từng giai đoạn.'
+      ]
+    },
+    {
+      id: 'teacher-proctoring',
+      title: 'Giám sát phòng thi',
+      actionUrl: '/teacher/proctoring',
+      icon: ShieldAlert,
+      iconBg: 'bg-rose-50 text-rose-600 border border-rose-100',
+      btnBg: 'bg-rose-600 hover:bg-rose-700 text-white shadow-rose-500/20',
+      summary: 'Trung tâm theo dõi phòng thi trực tuyến, phát hiện bất thường theo thời gian thực, xem lại video máy chủ và gửi cảnh báo hoặc thu bài từ xa.',
+      features: [
+        'Theo dõi trực tiếp thí sinh đang thi: trạng thái kết nối, tiến độ làm bài, cảnh báo rời tab, DevTools, camera ảo hay màn hình phụ.',
+        'Xem lại các đoạn video giám sát được nén VP9/Opus và truyền thẳng lên máy chủ (không lưu tệp nặng trên máy học sinh).',
+        'Kiểm tra ảnh bằng chứng vi phạm có thủy vân định danh LCEV và công cụ đối chiếu tính nguyên vẹn.',
+        'Thao tác coi thi từ xa: gửi nhắc nhở trực tiếp, yêu cầu thu bài ngay, đình chỉ hoặc mở khóa phiên làm bài.'
+      ],
+      useCases: [
+        'Tổ chức kiểm tra 15 phút, 1 tiết hoặc thi học kỳ trực tuyến nghiêm túc cho nhiều lớp cùng lúc.',
+        'Rà soát nhanh các trường hợp có điểm nghi vấn cao và đối chiếu bằng chứng video sau khi kết thúc giờ thi.'
       ]
     },
   ];

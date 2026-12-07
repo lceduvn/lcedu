@@ -41,6 +41,8 @@ import {
   Filter,
   Download,
   Key,
+  ChevronLeft,
+  X,
 } from 'lucide-react';
 import type { LCQuiz, QuizRoom, RoomPlayer, QuizQuestion, PlayMode, RoomSettings } from './types';
 import { quizRealtimeService } from './quizRealtimeService';
@@ -48,6 +50,8 @@ import { quizSoundService } from './quizSoundService';
 import { generateQrSvgUri } from './qrService';
 import { launchConfetti } from './confettiService';
 import { LatexRenderer } from '../LatexRenderer';
+
+const TEACHER_ROOM_SESSION_KEY = 'quiz_lc_teacher_room_pin';
 
 const HOST_OPTION_THEMES = [
   { bg: 'bg-rose-600', hover: 'hover:bg-rose-500', border: 'border-rose-400', symbol: '▲', label: 'A' },
@@ -247,11 +251,18 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
     },
   ]);
 
-  // Nạp dữ liệu khi vào route studio
+  const loadedStudioKeyRef = useRef<string | null>(null);
+
+  // Nạp dữ liệu khi vào route studio (chỉ nạp 1 lần cho mỗi route/ID, tránh ghi đè khi quizzes reload)
   useEffect(() => {
-    if (!routeInfo.isStudio) return;
+    if (!routeInfo.isStudio) {
+      loadedStudioKeyRef.current = null;
+      return;
+    }
 
     if (routeInfo.isNew) {
+      if (loadedStudioKeyRef.current === 'new') return;
+      loadedStudioKeyRef.current = 'new';
       // Đề mới chưa có mã đề
       setQuizId(null);
       setQuizTitle('Bộ Quiz Trắc Nghiệm Tương Tác Mới');
@@ -281,18 +292,22 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
         },
       ]);
     } else if (routeInfo.quizId) {
+      if (loadedStudioKeyRef.current === routeInfo.quizId) return;
+      const targetId = routeInfo.quizId;
       // Sửa đề đã có mã
-      setQuizId(routeInfo.quizId);
+      setQuizId(targetId);
       // Tìm trong danh sách hiện tại hoặc fetch trực tiếp
-      const existing = quizzes.find((q) => q.id === routeInfo.quizId);
+      const existing = quizzes.find((q) => q.id === targetId);
       if (existing) {
+        loadedStudioKeyRef.current = targetId;
         populateQuizData(existing);
       } else {
-        quizRealtimeService.fetchQuizById(routeInfo.quizId).then((fetched) => {
+        quizRealtimeService.fetchQuizById(targetId).then((fetched) => {
           if (fetched) {
+            loadedStudioKeyRef.current = targetId;
             populateQuizData(fetched);
           } else {
-            addToast(`Không tìm thấy bộ Quiz #${routeInfo.quizId}`, true);
+            addToast(`Không tìm thấy bộ Quiz #${targetId}`, true);
           }
         });
       }
@@ -316,7 +331,11 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
       setSettings(q.settings);
     }
     if (q.questions && q.questions.length > 0) {
-      setQuestions(q.questions.filter((item) => (item.type as any) !== 'essay'));
+      const validQs = q.questions.filter((item) => (item.type as any) !== 'essay');
+      setQuestions(validQs);
+      if (validQs[0]?.timeLimit) {
+        setDefaultTimeLimit(validQs[0].timeLimit);
+      }
     }
   };
 
@@ -401,6 +420,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
       };
 
       await quizRealtimeService.saveQuiz(payload);
+      loadedStudioKeyRef.current = activeId;
       setIsDraft(true);
       setQuizId(activeId);
 
@@ -471,6 +491,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
       };
 
       await quizRealtimeService.saveQuiz(payload);
+      loadedStudioKeyRef.current = activeId;
       setIsDraft(false);
       setQuizId(activeId);
 
@@ -495,10 +516,31 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
   const [activeRoom, setActiveRoom] = useState<QuizRoom | null>(null);
   const [activeRoomTab, setActiveRoomTab] = useState<'question' | 'leaderboard' | 'matrix'>('question');
   const [localTimeRemaining, setLocalTimeRemaining] = useState<number>(20);
+  const [hostCountdown, setHostCountdown] = useState<number | null>(null);
+  const [classicPreviewIdx, setClassicPreviewIdx] = useState<number>(0);
   const [copiedPin, setCopiedPin] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [soundMuted, setSoundMuted] = useState(quizSoundService.isMuted());
   const confettiCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const lastCountdownBeepRef = useRef<number | null>(null);
+  const lastTickBeepRef = useRef<number | null>(null);
+  const hasCelebratedRef = useRef<boolean>(false);
+
+  // Khôi phục phòng đang điều khiển nếu giáo viên tải lại trang
+  useEffect(() => {
+    try {
+      const savedPin = sessionStorage.getItem(TEACHER_ROOM_SESSION_KEY);
+      if (savedPin && !activeRoom) {
+        quizRealtimeService.getRoom(savedPin).then((room) => {
+          if (room) {
+            setActiveRoom(room);
+          } else {
+            sessionStorage.removeItem(TEACHER_ROOM_SESSION_KEY);
+          }
+        });
+      }
+    } catch (_) {}
+  }, []);
 
   // Subscribe to Room Realtime
   useEffect(() => {
@@ -506,11 +548,16 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
     const unsub = quizRealtimeService.subscribeToRoom(activeRoom.pin, (updated) => {
       if (updated) {
         setActiveRoom(updated);
-        if (updated.status === 'ended') {
+        if (updated.status === 'ended' && !hasCelebratedRef.current) {
+          hasCelebratedRef.current = true;
           quizSoundService.playVictory();
-          if (confettiCanvasRef.current) {
-            launchConfetti(confettiCanvasRef.current, 5000);
-          }
+          setTimeout(() => {
+            if (confettiCanvasRef.current) {
+              launchConfetti(confettiCanvasRef.current, 5000);
+            }
+          }, 150);
+        } else if (updated.status !== 'ended') {
+          hasCelebratedRef.current = false;
         }
       }
     });
@@ -518,36 +565,88 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
     return () => unsub();
   }, [activeRoom?.pin]);
 
-  // Đồng hồ đếm ngược trực tiếp cho màn hình giáo viên khi câu hỏi đang diễn ra
+  // Đồng hồ đếm ngược đồng bộ (3-2-1 mở đầu + thời gian câu hỏi theo serverNow)
   useEffect(() => {
-    if (!activeRoom || activeRoom.status !== 'playing') return;
+    if (!activeRoom || activeRoom.status !== 'playing') {
+      setHostCountdown(null);
+      return;
+    }
+
     const hostQIndex = activeRoom.hostCurrentQuestionIndex || 0;
     const currentQ = activeRoom.questions?.[hostQIndex];
-    if (!currentQ) return;
-
-    const timeLimit = activeRoom.hostQuestionTimeLimit || currentQ.timeLimit || 20;
-    const startedAt = activeRoom.hostQuestionStartedAt || Date.now();
+    const limitSec = activeRoom.hostQuestionTimeLimit || currentQ?.timeLimit || 20;
 
     const updateTicker = () => {
-      if (activeRoom.hostIsPaused) return;
-      const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-      const rem = Math.max(0, timeLimit - elapsed);
-      setLocalTimeRemaining(rem);
-      if (rem <= 5 && rem > 0 && !activeRoom.hostShowAnswer) {
+      const serverNow = quizRealtimeService.getServerNow();
+
+      // Phase A: Shared 3-2-1 pre-start countdown
+      if (activeRoom.hostIsPaused && activeRoom.hostPausedCountdownMs && activeRoom.hostPausedCountdownMs > 0) {
+        const cdSec = Math.max(1, Math.min(3, Math.ceil(activeRoom.hostPausedCountdownMs / 1000)));
+        setHostCountdown(cdSec);
+        return;
+      }
+
+      if (
+        hostQIndex === 0 &&
+        activeRoom.hostQuestionStartedAt &&
+        serverNow < activeRoom.hostQuestionStartedAt
+      ) {
+        const cdMs = activeRoom.hostQuestionStartedAt - serverNow;
+        const cdSec = Math.max(1, Math.min(3, Math.ceil(cdMs / 1000)));
+        setHostCountdown(cdSec);
+        if (lastCountdownBeepRef.current !== cdSec) {
+          lastCountdownBeepRef.current = cdSec;
+          quizSoundService.playCountDown(cdSec);
+        }
+        return;
+      }
+
+      if (lastCountdownBeepRef.current !== null && lastCountdownBeepRef.current !== 0) {
+        lastCountdownBeepRef.current = 0;
+        quizSoundService.playCountDown(0);
+      }
+      setHostCountdown(null);
+
+      // Phase B: Question timer
+      let remMs: number;
+      if (activeRoom.hostIsPaused) {
+        remMs = activeRoom.hostPausedRemainingMs ?? limitSec * 1000;
+      } else {
+        const endsAt =
+          activeRoom.hostQuestionEndsAt ||
+          ((activeRoom.hostQuestionStartedAt || serverNow) + limitSec * 1000);
+        remMs = Math.max(0, endsAt - serverNow);
+      }
+
+      const remSec = Math.ceil(remMs / 1000);
+      setLocalTimeRemaining(remSec);
+      if (
+        activeRoom.mode === 'instructor' &&
+        !activeRoom.hostIsPaused &&
+        remSec <= 5 &&
+        remSec > 0 &&
+        !activeRoom.hostShowAnswer &&
+        lastTickBeepRef.current !== remSec
+      ) {
+        lastTickBeepRef.current = remSec;
         quizSoundService.playTick();
       }
     };
 
     updateTicker();
-    const timer = setInterval(updateTicker, 1000);
+    const timer = setInterval(updateTicker, 200);
     return () => clearInterval(timer);
   }, [
     activeRoom?.pin,
     activeRoom?.status,
+    activeRoom?.mode,
     activeRoom?.hostCurrentQuestionIndex,
     activeRoom?.hostQuestionStartedAt,
+    activeRoom?.hostQuestionEndsAt,
     activeRoom?.hostQuestionTimeLimit,
     activeRoom?.hostIsPaused,
+    activeRoom?.hostPausedRemainingMs,
+    activeRoom?.hostPausedCountdownMs,
     activeRoom?.hostShowAnswer,
   ]);
 
@@ -563,6 +662,13 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
         hostInfo,
         quiz.settings || settings
       );
+      try {
+        sessionStorage.setItem(TEACHER_ROOM_SESSION_KEY, room.pin);
+      } catch (_) {}
+      hasCelebratedRef.current = false;
+      lastCountdownBeepRef.current = null;
+      lastTickBeepRef.current = null;
+      setClassicPreviewIdx(0);
       setActiveRoom(room);
       setActiveRoomTab('question');
     } catch (err) {
@@ -574,17 +680,16 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
   const handleToggleRoomSetting = async (key: keyof RoomSettings, val: any) => {
     if (!activeRoom) return;
     const nextSettings = { ...activeRoom.settings, [key]: val };
-    if (key === 'mode') {
-      activeRoom.mode = val;
-    }
-    setActiveRoom({ ...activeRoom, settings: nextSettings, mode: nextSettings.mode });
+    const nextMode = key === 'mode' ? val : activeRoom.mode;
+    setActiveRoom({ ...activeRoom, settings: nextSettings, mode: nextMode });
     await quizRealtimeService.updateRoomSettings(activeRoom.pin, nextSettings);
   };
 
   const handleStartGame = async () => {
     if (!activeRoom) return;
     try {
-      quizSoundService.playCountDown(0);
+      lastCountdownBeepRef.current = null;
+      lastTickBeepRef.current = null;
       const firstQTimeLimit = activeRoom.questions?.[0]?.timeLimit || 20;
       await quizRealtimeService.startRoom(activeRoom.pin, firstQTimeLimit);
       setActiveRoomTab('question');
@@ -599,6 +704,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
     const currentIdx = activeRoom.hostCurrentQuestionIndex || 0;
     const nextIdx = currentIdx + 1;
     if (nextIdx < activeRoom.questions.length) {
+      lastTickBeepRef.current = null;
       const nextQ = activeRoom.questions[nextIdx];
       const timeLimit = nextQ?.timeLimit || 20;
       await quizRealtimeService.hostNextQuestion(activeRoom.pin, nextIdx, timeLimit);
@@ -608,6 +714,12 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
         await quizRealtimeService.endRoom(activeRoom.pin);
       }
     }
+  };
+
+  const handleKickPlayer = async (playerId: string, playerName: string) => {
+    if (!activeRoom) return;
+    if (!confirm(`Mời thí sinh "${playerName}" rời khỏi phòng?`)) return;
+    await quizRealtimeService.kickPlayer(activeRoom.pin, playerId);
   };
 
   const handleToggleShowAnswer = async () => {
@@ -638,6 +750,9 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
         return;
       }
     }
+    try {
+      sessionStorage.removeItem(TEACHER_ROOM_SESSION_KEY);
+    } catch (_) {}
     setActiveRoom(null);
   };
 
@@ -667,9 +782,12 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
   if (activeRoom) {
     const playerList = Object.values(activeRoom.players || {});
     const sortedPlayers = [...playerList].sort((a, b) => b.score - a.score);
-    const hostQIndex = activeRoom.hostCurrentQuestionIndex || 0;
-    const currentQ = activeRoom.questions ? activeRoom.questions[hostQIndex] : null;
     const totalQ = activeRoom.questions.length;
+    const hostQIndex =
+      activeRoom.mode === 'instructor'
+        ? Math.min(Math.max(0, activeRoom.hostCurrentQuestionIndex || 0), Math.max(0, totalQ - 1))
+        : Math.min(Math.max(0, classicPreviewIdx), Math.max(0, totalQ - 1));
+    const currentQ = activeRoom.questions ? activeRoom.questions[hostQIndex] : null;
     const answeredPlayers = playerList.filter(
       (p) => p.answers && p.answers[hostQIndex] !== undefined
     );
@@ -677,6 +795,23 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
     const totalPlayers = playerList.length;
     const isAllAnswered = totalPlayers > 0 && answeredCount >= totalPlayers;
     const qrUri = generateQrSvgUri(`${window.location.origin}/quiz?pin=${activeRoom.pin}`, 200);
+    const isLastHostQ = hostQIndex + 1 >= totalQ;
+    const syncHostCountdown = (() => {
+      if (activeRoom.status !== 'playing') return null;
+      if (activeRoom.hostIsPaused && activeRoom.hostPausedCountdownMs && activeRoom.hostPausedCountdownMs > 0) {
+        return Math.max(1, Math.min(3, Math.ceil(activeRoom.hostPausedCountdownMs / 1000)));
+      }
+      const serverNow = quizRealtimeService.getServerNow();
+      if (
+        (activeRoom.hostCurrentQuestionIndex ?? 0) === 0 &&
+        activeRoom.hostQuestionStartedAt &&
+        serverNow < activeRoom.hostQuestionStartedAt
+      ) {
+        return Math.max(1, Math.min(3, Math.ceil((activeRoom.hostQuestionStartedAt - serverNow) / 1000)));
+      }
+      return null;
+    })();
+    const effectiveHostCountdown = hostCountdown ?? syncHostCountdown;
 
     return (
       <div className="h-full w-full bg-slate-900 text-slate-100 flex flex-col font-sans select-none overflow-hidden min-h-0">
@@ -686,21 +821,23 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
         />
 
         {/* Top Host Bar */}
-        <header className="h-14 px-6 bg-slate-800/90 backdrop-blur border-b border-slate-700/80 flex items-center justify-between shrink-0 z-10">
-          <div className="flex items-center gap-3">
+        <header className="min-h-14 py-2 px-3 sm:px-6 bg-slate-800/90 backdrop-blur border-b border-slate-700/80 flex flex-wrap items-center justify-between gap-2 shrink-0 z-10">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <button
+              type="button"
               onClick={handleLeaveRoom}
-              className="p-1.5 rounded-xl bg-slate-700/70 hover:bg-slate-600 text-slate-200 transition cursor-pointer"
+              aria-label="Rời màn hình điều khiển"
+              className="p-2 rounded-xl bg-slate-700/70 hover:bg-slate-600 text-slate-200 transition cursor-pointer shrink-0"
               title="Rời màn hình điều khiển"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-white text-sm md:text-base tracking-tight truncate max-w-xs md:max-w-md">
+            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+              <span className="font-extrabold text-white text-sm md:text-base tracking-tight truncate max-w-[180px] sm:max-w-xs md:max-w-md">
                 Quiz LC: {activeRoom.title}
               </span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
                   activeRoom.status === 'waiting'
                     ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                     : activeRoom.status === 'playing'
@@ -719,29 +856,35 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
             <button
+              type="button"
               onClick={toggleSound}
+              aria-label={soundMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
               className="p-2 rounded-xl bg-slate-700/60 hover:bg-slate-600 text-slate-300 transition cursor-pointer"
               title={soundMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
             >
               {soundMuted ? <VolumeX className="w-4 h-4 text-red-400" /> : <Volume2 className="w-4 h-4 text-emerald-400" />}
             </button>
 
-            {activeRoom.status === 'playing' && activeRoom.mode === 'instructor' && (
+            {activeRoom.status === 'playing' && effectiveHostCountdown === null && activeRoom.mode === 'instructor' && (
               <button
+                type="button"
                 onClick={handleHostNextQuestion}
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-md transition flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-md transition flex items-center gap-1.5 cursor-pointer"
               >
-                <span>Câu Tiếp Theo ({hostQIndex + 1}/{totalQ})</span>
+                <span>
+                  {isLastHostQ ? 'Hoàn Tất Quiz' : `Câu Tiếp Theo (${hostQIndex + 1}/${totalQ})`}
+                </span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             )}
 
             {activeRoom.status === 'waiting' && (
               <button
+                type="button"
                 onClick={handleStartGame}
-                className={`px-5 py-2 rounded-xl text-white font-extrabold shadow-lg transition-all flex items-center gap-1.5 text-xs uppercase tracking-wider cursor-pointer ${
+                className={`px-4 py-2 rounded-xl text-white font-extrabold shadow-lg transition-all flex items-center gap-1.5 text-xs uppercase tracking-wider cursor-pointer ${
                   playerList.length === 0
                     ? 'bg-emerald-600/80 hover:bg-emerald-600 shadow-emerald-600/20'
                     : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 shadow-emerald-500/30 ring-2 ring-emerald-400/50'
@@ -755,21 +898,23 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
 
             {activeRoom.status === 'playing' && (
               <button
+                type="button"
                 onClick={handleEndGame}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-extrabold shadow-md shadow-red-600/30 transition-all flex items-center gap-1.5 text-xs uppercase tracking-wider cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-extrabold shadow-md shadow-red-600/30 transition-all flex items-center gap-1.5 text-xs uppercase tracking-wider cursor-pointer"
               >
                 <Trophy className="w-3.5 h-3.5" />
-                Kết Thúc
+                <span>Kết Thúc</span>
               </button>
             )}
 
             {activeRoom.status === 'ended' && (
               <button
+                type="button"
                 onClick={handleLeaveRoom}
                 className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold transition-all flex items-center gap-1.5 text-xs cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                Đóng Phòng
+                <span>Đóng Phòng</span>
               </button>
             )}
           </div>
@@ -777,30 +922,33 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
 
         {/* Phase 1: Sảnh chờ */}
         {activeRoom.status === 'waiting' && (
-          <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center justify-between">
-            <div className="w-full max-w-4xl bg-slate-800/80 rounded-3xl p-6 border border-slate-700/80 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
-              <div className="flex items-center gap-5">
-                <div className="p-3 bg-white rounded-2xl shrink-0 shadow-md">
-                  <img src={qrUri} alt="QR Code" className="w-28 h-28" />
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 flex flex-col items-center gap-5">
+            <div className="w-full max-w-4xl bg-slate-800/80 rounded-3xl p-4 sm:p-6 border border-slate-700/80 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-5 shrink-0">
+              <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 text-center sm:text-left">
+                <div className="p-2.5 bg-white rounded-2xl shrink-0 shadow-md">
+                  <img src={qrUri} alt="QR Code" className="w-24 h-24 sm:w-28 sm:h-28" />
                 </div>
                 <div>
                   <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">
-                    Tham gia tại <span className="text-blue-400 font-mono">lcedu.vn/quiz</span>
+                    Tham gia tại <span className="text-blue-400 font-mono">{window.location.host}/quiz</span>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-4xl md:text-5xl font-black font-mono tracking-widest text-white">
+                  <div className="flex items-center justify-center sm:justify-start gap-3">
+                    <span className="text-3xl sm:text-4xl md:text-5xl font-black font-mono tracking-widest text-white">
                       {activeRoom.pin}
                     </span>
                     <button
+                      type="button"
                       onClick={handleCopyPin}
+                      aria-label="Sao chép mã PIN"
                       className="p-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 transition cursor-pointer"
                       title="Sao chép mã PIN"
                     >
                       {copiedPin ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                     </button>
                   </div>
-                  <div className="mt-2">
+                  <div className="mt-2 flex flex-wrap items-center justify-center sm:justify-start gap-3">
                     <button
+                      type="button"
                       onClick={handleCopyLink}
                       className="text-xs text-blue-400 hover:text-blue-300 font-bold inline-flex items-center gap-1 cursor-pointer"
                     >
@@ -810,25 +958,52 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
                 </div>
               </div>
 
-              <div className="text-right">
-                <div className="text-xs text-slate-400 font-bold uppercase">Thí sinh đã vào</div>
-                <div className="text-3xl md:text-4xl font-black text-amber-400 font-mono mt-0.5">
-                  {playerList.length}
+              <div className="flex flex-col items-center md:items-end gap-2.5 shrink-0">
+                <div className="text-center md:text-right">
+                  <div className="text-xs text-slate-400 font-bold uppercase">Thí sinh đã vào</div>
+                  <div className="text-3xl md:text-4xl font-black text-amber-400 font-mono mt-0.5">
+                    {playerList.length}
+                  </div>
+                </div>
+
+                {/* Quick Mode Switcher before starting */}
+                <div className="flex items-center bg-slate-900/80 p-1 rounded-xl border border-slate-700">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleRoomSetting('mode', 'classic')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      activeRoom.mode === 'classic'
+                        ? 'bg-blue-600 text-white shadow'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Tự do
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleRoomSetting('mode', 'instructor')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      activeRoom.mode === 'instructor'
+                        ? 'bg-indigo-600 text-white shadow'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Đồng bộ GV
+                  </button>
                 </div>
               </div>
             </div>
 
             {/* Danh sách người chơi trong phòng */}
-            <div className="w-full max-w-4xl flex-1 my-6 flex flex-col items-center justify-start overflow-y-auto">
-              <div className="w-full flex justify-center mb-4">
-                <button
-                  onClick={handleStartGame}
-                  className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-400 hover:to-teal-400 text-white font-black text-sm uppercase tracking-wider shadow-xl shadow-emerald-500/30 hover:scale-[1.02] active:scale-95 transition-all flex items-center gap-2.5 cursor-pointer border border-emerald-400/40"
-                >
-                  <Play className="w-5 h-5 fill-current" />
-                  <span>Bắt Đầu Trận Đấu {playerList.length > 0 ? `(${playerList.length} Thí Sinh)` : ''}</span>
-                </button>
-              </div>
+            <div className="w-full max-w-4xl flex flex-col items-center gap-4 pb-8">
+              <button
+                type="button"
+                onClick={handleStartGame}
+                className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-400 hover:to-teal-400 text-white font-black text-sm uppercase tracking-wider shadow-xl shadow-emerald-500/30 hover:scale-[1.02] active:scale-95 transition-all flex items-center gap-2.5 cursor-pointer border border-emerald-400/40"
+              >
+                <Play className="w-5 h-5 fill-current" />
+                <span>Bắt Đầu Trận Đấu {playerList.length > 0 ? `(${playerList.length} Thí Sinh)` : ''}</span>
+              </button>
 
               <div className="w-full flex flex-wrap gap-2.5 items-start content-start justify-center">
                 {playerList.length === 0 ? (
@@ -843,10 +1018,19 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
                   playerList.map((p) => (
                     <div
                       key={p.id}
-                      className="px-3.5 py-2 rounded-2xl bg-slate-800 border border-slate-700 flex items-center gap-2 text-white font-bold text-xs shadow-sm animate-in fade-in zoom-in-95"
+                      className="pl-3.5 pr-2 py-2 rounded-2xl bg-slate-800 border border-slate-700 flex items-center gap-2 text-white font-bold text-xs shadow-sm"
                     >
                       <span className="text-lg">{p.avatar}</span>
                       <span>{p.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleKickPlayer(p.id, p.name)}
+                        aria-label={`Mời ${p.name} khỏi phòng`}
+                        className="ml-1 p-1 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-700/70 transition cursor-pointer"
+                        title="Mời khỏi phòng"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   ))
                 )}
@@ -855,15 +1039,55 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
           </div>
         )}
 
-        {/* Phase 2: Đang thi đấu */}
-        {activeRoom.status === 'playing' && (
-          <div className="flex-1 overflow-hidden p-4 md:p-6 flex flex-col gap-3">
-            {/* Nav & Info Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700/80 pb-3">
-              <div className="flex items-center gap-2">
+        {/* Phase 2A: Đếm ngược đồng bộ 3.. 2.. 1.. trên màn hình Giáo viên */}
+        {activeRoom.status === 'playing' && effectiveHostCountdown !== null && (
+          <div className="flex-1 min-h-0 overflow-y-auto p-6 flex flex-col items-center justify-center text-center bg-slate-950/60">
+            <div className="my-auto space-y-4">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-xs font-bold text-amber-300 uppercase tracking-wider">
+                <Radio className="w-3.5 h-3.5 animate-pulse" />
+                <span>Đang đồng bộ bắt đầu cùng {playerList.length} thí sinh</span>
+              </div>
+              <div className="text-8xl md:text-9xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-rose-500 to-purple-500 drop-shadow-2xl animate-pulse">
+                {effectiveHostCountdown}
+              </div>
+              <div className="text-xs sm:text-sm font-bold text-slate-300 uppercase tracking-widest">
+                {activeRoom.hostIsPaused
+                  ? '⏸ Đếm ngược đang tạm dừng'
+                  : 'Câu hỏi đầu tiên sắp xuất hiện đồng thời trên mọi thiết bị!'}
+              </div>
+              <div className="pt-2">
                 <button
+                  type="button"
+                  onClick={handleTogglePause}
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer border border-slate-700"
+                >
+                  {activeRoom.hostIsPaused ? (
+                    <>
+                      <Play className="w-3.5 h-3.5 text-emerald-400 fill-current" />
+                      <span>Tiếp tục đếm ngược</span>
+                    </>
+                  ) : (
+                    <>
+                      <Pause className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Tạm dừng đếm ngược</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Phase 2B: Đang thi đấu (Cuộn mượt trên mọi kích thước màn hình) */}
+        {activeRoom.status === 'playing' && effectiveHostCountdown === null && (
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 md:p-6 flex flex-col gap-3">
+            {/* Nav & Info Header */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-700/80 pb-3 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
                   onClick={() => setActiveRoomTab('question')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                     activeRoomTab === 'question'
                       ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
                       : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
@@ -873,8 +1097,9 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
                   <span>Chiếu Câu Hỏi ({hostQIndex + 1}/{totalQ})</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => setActiveRoomTab('leaderboard')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                     activeRoomTab === 'leaderboard'
                       ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                       : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
@@ -884,8 +1109,9 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
                   <span>Bảng Xếp Hạng ({playerList.length})</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => setActiveRoomTab('matrix')}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                     activeRoomTab === 'matrix'
                       ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                       : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
@@ -896,28 +1122,28 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
                 </button>
               </div>
 
-              {/* Status Pills: Countdown Timer + Answered Counter */}
-              <div className="flex items-center gap-2.5">
-                {/* Đếm ngược thời gian */}
-                <div
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-2xl border font-mono font-black text-sm shadow-sm transition ${
-                    localTimeRemaining <= 5 && localTimeRemaining > 0
-                      ? 'bg-rose-500/20 border-rose-500/50 text-rose-300 animate-pulse ring-2 ring-rose-500/30'
-                      : localTimeRemaining === 0
-                      ? 'bg-slate-800 border-slate-700 text-slate-400'
-                      : 'bg-amber-500/20 border-amber-500/40 text-amber-300'
-                  }`}
-                >
-                  <Clock className="w-4 h-4" />
-                  <span>{localTimeRemaining}s</span>
-                  {activeRoom.hostIsPaused && (
-                    <span className="text-[10px] font-bold text-amber-400 uppercase bg-amber-500/20 px-1.5 py-0.5 rounded ml-1">
-                      Tạm dừng
-                    </span>
-                  )}
-                </div>
+              {/* Status Pills */}
+              <div className="flex flex-wrap items-center gap-2">
+                {activeRoom.mode === 'instructor' && (
+                  <div
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-2xl border font-mono font-black text-sm shadow-sm transition ${
+                      localTimeRemaining <= 5 && localTimeRemaining > 0
+                        ? 'bg-rose-500/20 border-rose-500/50 text-rose-300 animate-pulse ring-2 ring-rose-500/30'
+                        : localTimeRemaining === 0
+                        ? 'bg-slate-800 border-slate-700 text-slate-400'
+                        : 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                    }`}
+                  >
+                    <Clock className="w-4 h-4" />
+                    <span>{localTimeRemaining}s</span>
+                    {activeRoom.hostIsPaused && (
+                      <span className="text-[10px] font-bold text-amber-400 uppercase bg-amber-500/20 px-1.5 py-0.5 rounded ml-1">
+                        Tạm dừng
+                      </span>
+                    )}
+                  </div>
+                )}
 
-                {/* Số học sinh đã trả lời */}
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold text-xs shadow-sm">
                   <Users className="w-4 h-4" />
                   <span>
@@ -931,12 +1157,12 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
               </div>
             </div>
 
-            {/* TAB 1: CHIẾU CÂU HỎI TRỰC TIẾP (LIVE QUESTION VIEW) */}
+            {/* TAB 1: CHIẾU CÂU HỎI TRỰC TIẾP */}
             {activeRoomTab === 'question' && (
-              <div className="flex-1 overflow-y-auto flex flex-col gap-3 pr-1">
-                {/* Thanh điều khiển câu hỏi hiện tại */}
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-800/80 rounded-2xl p-3 border border-slate-700/80 shadow-md">
-                  <div className="flex items-center gap-2">
+              <div className="flex flex-col gap-3 pb-8">
+                {/* Thanh điều khiển câu hỏi */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 bg-slate-800/80 rounded-2xl p-3 border border-slate-700/80 shadow-md">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="px-2.5 py-1 rounded-xl bg-slate-700 text-white font-bold text-xs">
                       Câu {hostQIndex + 1}/{totalQ}
                     </span>
@@ -954,103 +1180,150 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
                     </span>
                   </div>
 
-                  {/* Các nút tương tác nhanh của giáo viên */}
-                  <div className="flex items-center gap-2">
-                    {/* Tạm dừng / Tiếp tục */}
-                    <button
-                      onClick={handleTogglePause}
-                      className="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-                      title={activeRoom.hostIsPaused ? 'Tiếp tục đếm ngược' : 'Tạm dừng đếm ngược'}
-                    >
-                      {activeRoom.hostIsPaused ? (
-                        <>
-                          <Play className="w-3.5 h-3.5 text-emerald-400 fill-current" />
-                          <span>Tiếp Tục</span>
-                        </>
-                      ) : (
-                        <>
-                          <Pause className="w-3.5 h-3.5 text-amber-400" />
-                          <span>Tạm Dừng</span>
-                        </>
-                      )}
-                    </button>
+                  {/* Các nút điều khiển theo chế độ */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {activeRoom.mode === 'classic' ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={hostQIndex <= 0}
+                          onClick={() => setClassicPreviewIdx((prev) => Math.max(0, prev - 1))}
+                          className="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-slate-200 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                          <span>Câu trước</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={hostQIndex + 1 >= totalQ}
+                          onClick={() => setClassicPreviewIdx((prev) => Math.min(totalQ - 1, prev + 1))}
+                          className="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-slate-200 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                        >
+                          <span>Câu sau</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleToggleShowAnswer}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                            activeRoom.hostShowAnswer
+                              ? 'bg-amber-500 text-slate-950 font-extrabold shadow-md shadow-amber-500/30'
+                              : 'bg-slate-700 hover:bg-slate-600 text-slate-200'
+                          }`}
+                        >
+                          {activeRoom.hostShowAnswer ? (
+                            <>
+                              <EyeOff className="w-3.5 h-3.5" />
+                              <span>Ẩn Đáp Án</span>
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="w-3.5 h-3.5 text-amber-400" />
+                              <span>Hiện Đáp Án</span>
+                            </>
+                          )}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleTogglePause}
+                          className="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                          title={activeRoom.hostIsPaused ? 'Tiếp tục đếm ngược' : 'Tạm dừng đếm ngược'}
+                        >
+                          {activeRoom.hostIsPaused ? (
+                            <>
+                              <Play className="w-3.5 h-3.5 text-emerald-400 fill-current" />
+                              <span>Tiếp Tục</span>
+                            </>
+                          ) : (
+                            <>
+                              <Pause className="w-3.5 h-3.5 text-amber-400" />
+                              <span>Tạm Dừng</span>
+                            </>
+                          )}
+                        </button>
 
-                    {/* +10 Giây */}
-                    <button
-                      onClick={() => handleAdjustTime(10)}
-                      className="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
-                      title="Cộng thêm 10 giây cho câu hỏi này"
-                    >
-                      <Plus className="w-3.5 h-3.5 text-blue-400" />
-                      <span>+10s</span>
-                    </button>
+                        <button
+                          type="button"
+                          onClick={() => handleAdjustTime(10)}
+                          className="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                          title="Cộng thêm 10 giây cho câu hỏi này"
+                        >
+                          <Plus className="w-3.5 h-3.5 text-blue-400" />
+                          <span>+10s</span>
+                        </button>
 
-                    {/* Hiện / Ẩn đáp án đúng */}
-                    <button
-                      onClick={handleToggleShowAnswer}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                        activeRoom.hostShowAnswer
-                          ? 'bg-amber-500 text-slate-950 font-extrabold shadow-md shadow-amber-500/30'
-                          : 'bg-slate-700 hover:bg-slate-600 text-slate-200'
-                      }`}
-                    >
-                      {activeRoom.hostShowAnswer ? (
-                        <>
-                          <EyeOff className="w-3.5 h-3.5" />
-                          <span>Ẩn Đáp Án</span>
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="w-3.5 h-3.5 text-amber-400" />
-                          <span>Hiện Đáp Án</span>
-                        </>
-                      )}
-                    </button>
+                        <button
+                          type="button"
+                          onClick={handleToggleShowAnswer}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                            activeRoom.hostShowAnswer
+                              ? 'bg-amber-500 text-slate-950 font-extrabold shadow-md shadow-amber-500/30'
+                              : 'bg-slate-700 hover:bg-slate-600 text-slate-200'
+                          }`}
+                        >
+                          {activeRoom.hostShowAnswer ? (
+                            <>
+                              <EyeOff className="w-3.5 h-3.5" />
+                              <span>Ẩn Đáp Án</span>
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="w-3.5 h-3.5 text-amber-400" />
+                              <span>Hiện Đáp Án</span>
+                            </>
+                          )}
+                        </button>
 
-                    {/* Nút Câu Kế Tiếp */}
-                    {activeRoom.mode === 'instructor' && (
-                      <button
-                        onClick={handleHostNextQuestion}
-                        className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-md transition flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <span>Câu Kế Tiếp</span>
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={handleHostNextQuestion}
+                          className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-md transition flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span>{isLastHostQ ? 'Kết Thúc Trận' : 'Câu Kế Tiếp'}</span>
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
 
                 {/* Question Display Card */}
-                <div className="bg-slate-800/90 rounded-3xl p-5 md:p-6 border border-slate-700/80 shadow-2xl flex flex-col gap-4">
-                  {/* Question Text */}
-                  <div className="text-lg md:text-2xl font-black text-white leading-relaxed tracking-tight">
+                <div className="bg-slate-800/90 rounded-3xl p-4 sm:p-6 border border-slate-700/80 shadow-2xl flex flex-col gap-4">
+                  <div className="text-base sm:text-xl md:text-2xl font-black text-white leading-relaxed tracking-tight break-words">
                     <LatexRenderer text={currentQ?.text || ''} />
                   </div>
 
-                  {/* Question Image if any */}
                   {currentQ?.image && (
                     <div className="max-w-md mx-auto my-2 rounded-2xl overflow-hidden border border-slate-700">
                       <img src={currentQ.image} alt="Minh họa câu hỏi" className="max-h-60 w-auto object-contain" />
                     </div>
                   )}
 
-                  {/* Progress bar of time remaining */}
-                  <div className="w-full h-2 rounded-full bg-slate-700/70 overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-1000 ${
-                        localTimeRemaining <= 5 ? 'bg-rose-500' : 'bg-gradient-to-r from-amber-400 to-emerald-400'
-                      }`}
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          Math.max(
-                            0,
-                            (localTimeRemaining / (activeRoom.hostQuestionTimeLimit || currentQ?.timeLimit || 20)) * 100
-                          )
-                        )}%`,
-                      }}
-                    />
-                  </div>
+                  {activeRoom.mode === 'instructor' && (
+                    <div className="w-full h-2 rounded-full bg-slate-700/70 overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-300 ${
+                          activeRoom.hostIsPaused
+                            ? 'bg-amber-400'
+                            : localTimeRemaining <= 5
+                            ? 'bg-rose-500'
+                            : 'bg-gradient-to-r from-amber-400 to-emerald-400'
+                        }`}
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.max(
+                              0,
+                              (localTimeRemaining / (activeRoom.hostQuestionTimeLimit || currentQ?.timeLimit || 20)) * 100
+                            )
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Options / Answers Distribution Grid */}
@@ -1059,9 +1332,10 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
                     {currentQ.options.map((opt, optIdx) => {
                       const theme = HOST_OPTION_THEMES[optIdx % HOST_OPTION_THEMES.length];
                       const isCorrect = (currentQ.correctOptionIds || []).includes(opt.id);
-                      const shouldReveal = activeRoom.hostShowAnswer || localTimeRemaining === 0;
+                      const shouldReveal =
+                        activeRoom.hostShowAnswer ||
+                        (activeRoom.mode === 'instructor' && localTimeRemaining === 0);
 
-                      // Đếm số học sinh đã chọn phương án này
                       const chosenPlayers = playerList.filter(
                         (p) => p.answers?.[hostQIndex]?.selectedIds?.includes(opt.id)
                       );
@@ -1071,7 +1345,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
                       return (
                         <div
                           key={opt.id}
-                          className={`relative rounded-2xl p-4 transition-all duration-300 border-2 flex flex-col justify-between min-h-[90px] overflow-hidden ${
+                          className={`relative rounded-2xl p-4 transition-all duration-300 border-2 flex flex-col justify-between min-h-[88px] overflow-hidden ${
                             shouldReveal
                               ? isCorrect
                                 ? 'bg-emerald-950/80 border-emerald-400 ring-2 ring-emerald-400/50 shadow-lg shadow-emerald-500/20'
@@ -1079,14 +1353,13 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
                               : 'bg-slate-800/90 border-slate-700/80'
                           }`}
                         >
-                          {/* Option Content Header */}
-                          <div className="flex items-start gap-3 z-10">
+                          <div className="flex items-start gap-3 z-10 min-w-0">
                             <span
                               className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-white shrink-0 shadow-md ${theme.bg}`}
                             >
-                              {theme.symbol}
+                              {currentQ.type === 'true_false' ? String.fromCharCode(97 + optIdx).toUpperCase() : theme.symbol}
                             </span>
-                            <div className="flex-1 font-bold text-white text-sm md:text-base leading-snug">
+                            <div className="flex-1 min-w-0 font-bold text-white text-sm md:text-base leading-relaxed break-words">
                               <LatexRenderer text={opt.text} />
                             </div>
                             {shouldReveal && isCorrect && (
@@ -1096,17 +1369,16 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
                             )}
                           </div>
 
-                          {/* Response Distribution Bar & Count */}
                           <div className="mt-3 pt-2 border-t border-slate-700/50 flex items-center justify-between text-xs z-10">
                             <span className="text-slate-400 font-medium">
-                              Lựa chọn: <strong className="text-white font-mono font-bold">{optCount}</strong> bạn
+                              {currentQ.type === 'true_false' ? 'Chọn Đúng: ' : 'Lựa chọn: '}
+                              <strong className="text-white font-mono font-bold">{optCount}</strong> bạn
                             </span>
                             <span className="font-mono font-extrabold text-amber-300">
                               {optPercent}%
                             </span>
                           </div>
 
-                          {/* Background fill representing % */}
                           <div
                             className={`absolute inset-0 opacity-15 pointer-events-none transition-all duration-500 ${
                               shouldReveal && isCorrect ? 'bg-emerald-400' : theme.bg
@@ -1119,7 +1391,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
                   </div>
                 )}
 
-                {/* Short Answer Responses if short answer question */}
+                {/* Short Answer Responses */}
                 {currentQ && currentQ.type === 'short' && (
                   <div className="bg-slate-800/90 rounded-2xl p-4 border border-slate-700">
                     <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
@@ -1152,7 +1424,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
                       </div>
                     )}
 
-                    {(activeRoom.hostShowAnswer || localTimeRemaining === 0) && (
+                    {(activeRoom.hostShowAnswer || (activeRoom.mode === 'instructor' && localTimeRemaining === 0)) && (
                       <div className="mt-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
                         Đáp án được chấp nhận: {(currentQ.correctShortAnswers || []).join(' | ')}
                       </div>
@@ -1160,9 +1432,9 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
                   </div>
                 )}
 
-                {/* Who Answered Status Matrix (Danh sách học sinh & trạng thái) */}
+                {/* Who Answered Status Matrix */}
                 <div className="bg-slate-800/60 rounded-2xl p-4 border border-slate-700/80">
-                  <div className="flex items-center justify-between mb-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                     <div className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                       <Users className="w-3.5 h-3.5 text-blue-400" />
                       <span>Danh sách học sinh ({answeredCount}/{totalPlayers} đã nộp)</span>
@@ -1174,7 +1446,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
                     )}
                   </div>
 
-                  <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto">
+                  <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
                     {playerList.map((p) => {
                       const hasSubmittedThisQ = p.answers && p.answers[hostQIndex] !== undefined;
                       return (
@@ -1183,7 +1455,7 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
                           className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
                             hasSubmittedThisQ
                               ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 shadow-sm'
-                              : 'bg-slate-800/80 border-slate-700/80 text-slate-400 opacity-60'
+                              : 'bg-slate-800/80 border-slate-700/80 text-slate-400 opacity-75'
                           }`}
                         >
                           <span>{p.avatar}</span>
@@ -1203,164 +1475,276 @@ export const TeacherQuizApp: React.FC<TeacherQuizAppProps> = ({ currentPath: pro
 
             {/* TAB 2: BẢNG XẾP HẠNG (LEADERBOARD) */}
             {activeRoomTab === 'leaderboard' && (
-              <div className="flex-1 bg-slate-800/60 rounded-3xl border border-slate-700/80 p-4 overflow-y-auto">
-                <div className="space-y-2">
-                  {sortedPlayers.map((p, idx) => (
-                    <div
-                      key={p.id}
-                      className={`p-3 rounded-2xl flex items-center justify-between ${
-                        idx === 0
-                          ? 'bg-amber-500/10 border-2 border-amber-500/60'
-                          : 'bg-slate-800/80 border border-slate-700/60'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span
-                          className={`w-7 h-7 rounded-xl flex items-center justify-center font-black text-xs ${
-                            idx === 0
-                              ? 'bg-amber-400 text-slate-900'
-                              : idx === 1
-                              ? 'bg-slate-300 text-slate-900'
-                              : idx === 2
-                              ? 'bg-amber-700 text-white'
-                              : 'bg-slate-700 text-slate-300'
-                          }`}
-                        >
-                          #{idx + 1}
-                        </span>
-                        <span className="text-2xl">{p.avatar || '🚀'}</span>
-                        <div>
-                          <div className="font-bold text-white text-sm flex items-center gap-2">
-                            {p.name}
-                            {p.streak >= 2 && (
-                              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-orange-500/20 text-orange-400 border border-orange-500/30">
-                                🔥 x{p.streak}
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            Tiến độ: {Math.min(p.currentQuestionIndex, totalQ)} / {totalQ} câu
+              <div className="bg-slate-800/60 rounded-3xl border border-slate-700/80 p-4 pb-8">
+                {sortedPlayers.length === 0 ? (
+                  <div className="py-12 text-center text-slate-400 text-sm font-bold">
+                    Chưa có học sinh nào trong phòng.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {sortedPlayers.map((p, idx) => (
+                      <div
+                        key={p.id}
+                        className={`p-3 rounded-2xl flex items-center justify-between gap-2 ${
+                          idx === 0
+                            ? 'bg-amber-500/10 border-2 border-amber-500/60'
+                            : 'bg-slate-800/80 border border-slate-700/60'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`w-7 h-7 rounded-xl flex items-center justify-center font-black text-xs shrink-0 ${
+                              idx === 0
+                                ? 'bg-amber-400 text-slate-900'
+                                : idx === 1
+                                ? 'bg-slate-300 text-slate-900'
+                                : idx === 2
+                                ? 'bg-amber-700 text-white'
+                                : 'bg-slate-700 text-slate-300'
+                            }`}
+                          >
+                            #{idx + 1}
+                          </span>
+                          <span className="text-2xl shrink-0">{p.avatar || '🚀'}</span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-white text-sm flex items-center gap-2 flex-wrap">
+                              <span className="truncate">{p.name}</span>
+                              {p.streak >= 2 && (
+                                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-orange-500/20 text-orange-400 border border-orange-500/30">
+                                  🔥 x{p.streak}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-400">
+                              Tiến độ: {Math.min(Object.keys(p.answers || {}).length, totalQ)} / {totalQ} câu
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      <div className="text-right">
-                        <div className="text-lg font-black text-amber-400 font-mono">
-                          {p.score.toLocaleString()} pts
+                        <div className="text-right shrink-0">
+                          <div className="text-base sm:text-lg font-black text-amber-400 font-mono">
+                            {p.score.toLocaleString()} pts
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
             {/* TAB 3: MA TRẬN TRẢ LỜI CẢ LỚP (MATRIX) */}
             {activeRoomTab === 'matrix' && (
-              <div className="flex-1 bg-slate-800/60 rounded-3xl border border-slate-700/80 p-4 overflow-auto">
-                <div className="min-w-[600px] space-y-2">
-                  {sortedPlayers.map((p) => (
-                    <div
-                      key={p.id}
-                      className="grid grid-cols-12 gap-2 items-center py-1.5 border-b border-slate-700/40 text-xs"
-                    >
-                      <div className="col-span-4 flex items-center gap-2 truncate">
-                        <span>{p.avatar}</span>
-                        <span className="font-bold text-white truncate">{p.name}</span>
-                      </div>
+              <div className="bg-slate-800/60 rounded-3xl border border-slate-700/80 p-4 overflow-x-auto pb-8">
+                {sortedPlayers.length === 0 ? (
+                  <div className="py-12 text-center text-slate-400 text-sm font-bold">
+                    Chưa có dữ liệu trả lời từ học sinh.
+                  </div>
+                ) : (
+                  <div className="min-w-[560px] space-y-2">
+                    {sortedPlayers.map((p) => (
+                      <div
+                        key={p.id}
+                        className="grid grid-cols-12 gap-2 items-center py-1.5 border-b border-slate-700/40 text-xs"
+                      >
+                        <div className="col-span-4 flex items-center gap-2 truncate">
+                          <span>{p.avatar}</span>
+                          <span className="font-bold text-white truncate">{p.name}</span>
+                        </div>
 
-                      <div className="col-span-6 flex items-center gap-1">
-                        {activeRoom.questions.map((_, qIdx) => {
-                          const ans = p.answers ? p.answers[qIdx] : undefined;
-                          let bg = 'bg-slate-700 text-slate-400';
-                          let ic = '•';
-                          if (ans) {
-                            if (ans.isCorrect) {
-                              bg = 'bg-emerald-500 text-white';
-                              ic = '✓';
-                            } else {
-                              bg = 'bg-rose-500 text-white';
-                              ic = '✕';
+                        <div className="col-span-6 flex items-center gap-1">
+                          {activeRoom.questions.map((_, qIdx) => {
+                            const ans = p.answers ? p.answers[qIdx] : undefined;
+                            let bg = 'bg-slate-700 text-slate-400';
+                            let ic = '•';
+                            if (ans) {
+                              if (ans.isCorrect) {
+                                bg = 'bg-emerald-500 text-white';
+                                ic = '✓';
+                              } else {
+                                bg = 'bg-rose-500 text-white';
+                                ic = '✕';
+                              }
                             }
-                          }
-                          return (
-                            <div
-                              key={qIdx}
-                              className={`flex-1 h-6 rounded flex items-center justify-center font-bold text-[10px] ${bg}`}
-                            >
-                              {ic}
-                            </div>
-                          );
-                        })}
-                      </div>
+                            return (
+                              <div
+                                key={qIdx}
+                                className={`flex-1 h-6 rounded flex items-center justify-center font-bold text-[10px] ${bg}`}
+                              >
+                                {ic}
+                              </div>
+                            );
+                          })}
+                        </div>
 
-                      <div className="col-span-2 text-right font-mono font-bold text-amber-400">
-                        {p.score.toLocaleString()}
+                        <div className="col-span-2 text-right font-mono font-bold text-amber-400">
+                          {p.score.toLocaleString()}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
         )}
 
-        {/* Phase 3: Kết thúc & Bục vinh danh */}
+        {/* Phase 3: Kết thúc & Bục vinh danh + Bảng xếp hạng đầy đủ + Thống kê câu hỏi */}
         {activeRoom.status === 'ended' && (
-          <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center">
-            <h2 className="text-2xl md:text-3xl font-black text-white mb-6 flex items-center gap-2">
-              <Trophy className="w-8 h-8 text-amber-400" />
-              Vinh Danh Nhà Vô Địch Quiz LC
-            </h2>
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 pb-16 flex flex-col items-center">
+            <div className="w-full max-w-3xl flex flex-col items-center space-y-6">
+              <div className="text-center">
+                <h2 className="text-2xl md:text-3xl font-black text-white flex items-center justify-center gap-2">
+                  <Trophy className="w-8 h-8 text-amber-400 shrink-0" />
+                  <span>Vinh Danh Nhà Vô Địch Quiz LC</span>
+                </h2>
+                <p className="text-xs text-slate-400 mt-1">
+                  {activeRoom.title} • {playerList.length} thí sinh • {totalQ} câu hỏi
+                </p>
+              </div>
 
-            {/* Bục 3 bậc */}
-            <div className="w-full max-w-lg flex items-end justify-center gap-3 my-4 min-h-[220px]">
-              {/* Á quân */}
-              <div className="flex-1 flex flex-col items-center">
-                {sortedPlayers[1] && (
-                  <>
-                    <span className="text-3xl mb-1">{sortedPlayers[1].avatar}</span>
-                    <div className="font-bold text-slate-200 text-xs truncate max-w-[100px]">
-                      {sortedPlayers[1].name}
-                    </div>
-                    <div className="w-full h-24 bg-gradient-to-t from-slate-700 to-slate-600 rounded-t-2xl mt-2 flex flex-col items-center justify-center border-t-4 border-slate-300">
-                      <span className="text-2xl font-black text-slate-300">2</span>
-                      <span className="text-[10px] font-bold text-slate-300 uppercase">Á Quân</span>
-                    </div>
-                  </>
+              {/* Bục 3 bậc */}
+              {sortedPlayers.length > 0 && (
+                <div className="w-full max-w-lg flex items-end justify-center gap-3 pt-2 min-h-[200px]">
+                  {/* Á quân */}
+                  <div className="flex-1 flex flex-col items-center">
+                    {sortedPlayers[1] && (
+                      <>
+                        <span className="text-3xl mb-1">{sortedPlayers[1].avatar}</span>
+                        <div className="font-bold text-slate-200 text-xs truncate max-w-[100px]">
+                          {sortedPlayers[1].name}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-400">
+                          {sortedPlayers[1].score.toLocaleString()}
+                        </div>
+                        <div className="w-full h-24 bg-gradient-to-t from-slate-700 to-slate-600 rounded-t-2xl mt-2 flex flex-col items-center justify-center border-t-4 border-slate-300">
+                          <span className="text-2xl font-black text-slate-200">2</span>
+                          <span className="text-[10px] font-bold text-slate-300 uppercase">Á Quân</span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Quán quân */}
+                  <div className="flex-1 flex flex-col items-center">
+                    {sortedPlayers[0] && (
+                      <>
+                        <span className="text-4xl mb-1">{sortedPlayers[0].avatar}</span>
+                        <div className="font-black text-amber-300 text-sm truncate max-w-[120px]">
+                          {sortedPlayers[0].name}
+                        </div>
+                        <div className="text-xs font-mono font-bold text-amber-400">
+                          {sortedPlayers[0].score.toLocaleString()}
+                        </div>
+                        <div className="w-full h-32 bg-gradient-to-t from-amber-600 to-amber-500 rounded-t-2xl mt-2 flex flex-col items-center justify-center border-t-4 border-amber-300 shadow-xl shadow-amber-500/20">
+                          <span className="text-3xl font-black text-slate-900">1</span>
+                          <span className="text-[11px] font-black text-slate-900 uppercase">Vô Địch 🏆</span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Hạng ba */}
+                  <div className="flex-1 flex flex-col items-center">
+                    {sortedPlayers[2] && (
+                      <>
+                        <span className="text-3xl mb-1">{sortedPlayers[2].avatar}</span>
+                        <div className="font-bold text-slate-200 text-xs truncate max-w-[100px]">
+                          {sortedPlayers[2].name}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-400">
+                          {sortedPlayers[2].score.toLocaleString()}
+                        </div>
+                        <div className="w-full h-20 bg-gradient-to-t from-amber-900 to-amber-800 rounded-t-2xl mt-2 flex flex-col items-center justify-center border-t-4 border-amber-600">
+                          <span className="text-2xl font-black text-amber-200">3</span>
+                          <span className="text-[10px] font-bold text-amber-200 uppercase">Hạng Ba</span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Full Leaderboard */}
+              <div className="w-full bg-slate-800/80 rounded-3xl border border-slate-700/80 p-4 sm:p-5 space-y-2.5">
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-300">
+                  Bảng Xếp Hạng Chung Cuộc ({sortedPlayers.length})
+                </h3>
+                {sortedPlayers.length === 0 ? (
+                  <div className="py-6 text-center text-slate-400 text-xs">
+                    Không có thí sinh nào tham gia phòng đấu này.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {sortedPlayers.map((p, idx) => {
+                      const pCorrect = Object.values(p.answers || {}).filter((a) => a.isCorrect).length;
+                      const pAcc = totalQ > 0 ? Math.round((pCorrect / totalQ) * 100) : 0;
+                      return (
+                        <div
+                          key={p.id}
+                          className="px-3.5 py-2.5 rounded-2xl bg-slate-900/70 border border-slate-700/70 flex items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="w-7 h-7 rounded-lg bg-slate-800 text-amber-300 font-black flex items-center justify-center shrink-0">
+                              #{idx + 1}
+                            </span>
+                            <span className="text-xl shrink-0">{p.avatar || '🚀'}</span>
+                            <div className="min-w-0">
+                              <div className="font-bold text-white truncate">{p.name}</div>
+                              <div className="text-[11px] text-slate-400">
+                                Đúng {pCorrect}/{totalQ} câu ({pAcc}%) • Chuỗi cao nhất: {p.maxStreak || 0}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="font-mono font-black text-sm text-amber-400 shrink-0">
+                            {p.score.toLocaleString()}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
 
-              {/* Quán quân */}
-              <div className="flex-1 flex flex-col items-center">
-                {sortedPlayers[0] && (
-                  <>
-                    <span className="text-4xl mb-1">{sortedPlayers[0].avatar}</span>
-                    <div className="font-black text-amber-300 text-sm truncate max-w-[120px]">
-                      {sortedPlayers[0].name}
-                    </div>
-                    <div className="w-full h-32 bg-gradient-to-t from-amber-600 to-amber-500 rounded-t-2xl mt-2 flex flex-col items-center justify-center border-t-4 border-amber-300 shadow-xl shadow-amber-500/20">
-                      <span className="text-3xl font-black text-slate-900">1</span>
-                      <span className="text-[11px] font-black text-slate-900 uppercase">Vô Địch 🏆</span>
-                    </div>
-                  </>
-                )}
-              </div>
+              {/* Per-Question Class Breakdown */}
+              <div className="w-full bg-slate-800/80 rounded-3xl border border-slate-700/80 p-4 sm:p-5 space-y-2.5">
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-300">
+                  Thống Kê Từng Câu Hỏi
+                </h3>
+                <div className="space-y-2.5">
+                  {activeRoom.questions.map((q, qIdx) => {
+                    const responses = playerList
+                      .map((p) => p.answers?.[qIdx])
+                      .filter(Boolean);
+                    const qCorrect = responses.filter((r) => r!.isCorrect).length;
+                    const qAcc = responses.length > 0 ? Math.round((qCorrect / responses.length) * 100) : 0;
 
-              {/* Hạng ba */}
-              <div className="flex-1 flex flex-col items-center">
-                {sortedPlayers[2] && (
-                  <>
-                    <span className="text-3xl mb-1">{sortedPlayers[2].avatar}</span>
-                    <div className="font-bold text-slate-200 text-xs truncate max-w-[100px]">
-                      {sortedPlayers[2].name}
-                    </div>
-                    <div className="w-full h-20 bg-gradient-to-t from-amber-900 to-amber-800 rounded-t-2xl mt-2 flex flex-col items-center justify-center border-t-4 border-amber-600">
-                      <span className="text-2xl font-black text-amber-200">3</span>
-                      <span className="text-[10px] font-bold text-amber-200 uppercase">Hạng Ba</span>
-                    </div>
-                  </>
-                )}
+                    return (
+                      <div
+                        key={q.id || qIdx}
+                        className="p-3 rounded-2xl bg-slate-900/70 border border-slate-700/60 space-y-2"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="text-xs sm:text-sm font-bold text-white min-w-0 flex-1 break-words leading-relaxed">
+                            <span className="text-amber-400 mr-1.5">Câu {qIdx + 1}:</span>
+                            <LatexRenderer text={q.text} />
+                          </div>
+                          <span
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-black shrink-0 ${
+                              qAcc >= 70
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                : qAcc >= 40
+                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                                : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                            }`}
+                          >
+                            {qCorrect}/{responses.length} đúng ({qAcc}%)
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>

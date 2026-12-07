@@ -1298,15 +1298,29 @@ export async function addQuizComment(quizId: string, comment: import('../types')
 export async function saveQuestionToBank(
   item: Omit<import('../types').QuestionBankItem, 'id' | 'createdAt'>
 ): Promise<string> {
-  const { db } = await getFirebaseInstance();
+  const { db, auth } = await getFirebaseInstance();
   if (!db) throw new Error('Firestore chưa sẵn sàng.');
 
   const { collection, addDoc, serverTimestamp } = await import(
     'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
   );
 
-  const docRef = await addDoc(collection(db, 'question_bank'), {
+  const rawQuestion = item?.question || ({} as any);
+  const normalizedQuestion = {
+    ...rawQuestion,
+    explanation: rawQuestion.explanation ?? '',
+  };
+
+  const cleanPayload = sanitizeForFirestore({
     ...item,
+    ownerUid: item.ownerUid || auth?.currentUser?.uid || '',
+    ownerCodeId: item.ownerCodeId || item.creatorNdid || '',
+    creatorNdid: item.creatorNdid || item.ownerCodeId || '',
+    question: normalizedQuestion,
+  });
+
+  const docRef = await addDoc(collection(db, 'question_bank'), {
+    ...cleanPayload,
     createdAt: serverTimestamp(),
   });
   return docRef.id;
@@ -1317,7 +1331,8 @@ export async function saveQuestionToBank(
  */
 export async function fetchQuestionBank(
   subject?: string,
-  grade?: string
+  grade?: string,
+  ownerFilter?: { uid?: string; codeId?: string; ndid?: string }
 ): Promise<import('../types').QuestionBankItem[]> {
   const { db } = await getFirebaseInstance();
   if (!db) return [];
@@ -1327,12 +1342,28 @@ export async function fetchQuestionBank(
   );
 
   try {
-    const q = query(collection(db, 'question_bank'), orderBy('createdAt', 'desc'), limit(100));
+    const q = query(collection(db, 'question_bank'), orderBy('createdAt', 'desc'), limit(200));
     const snapshot = await getDocs(q);
     const results: import('../types').QuestionBankItem[] = [];
 
+    const hasOwnerFilter = Boolean(
+      ownerFilter && (ownerFilter.uid || ownerFilter.codeId || ownerFilter.ndid)
+    );
+    const targetUid = String(ownerFilter?.uid || '').trim();
+    const targetCodeId = String(ownerFilter?.codeId || '').trim().toLowerCase();
+    const targetNdid = String(ownerFilter?.ndid || '').trim().toLowerCase();
+
     snapshot.forEach((docSnap: any) => {
       const data = docSnap.data();
+      if (hasOwnerFilter) {
+        const docUid = String(data.ownerUid || '').trim();
+        const docCodeId = String(data.ownerCodeId || '').trim().toLowerCase();
+        const docNdid = String(data.creatorNdid || '').trim().toLowerCase();
+        const matchesUid = Boolean(targetUid && docUid && docUid === targetUid);
+        const matchesCode = Boolean(targetCodeId && (docCodeId === targetCodeId || docNdid === targetCodeId));
+        const matchesNdid = Boolean(targetNdid && (docNdid === targetNdid || docCodeId === targetNdid));
+        if (!matchesUid && !matchesCode && !matchesNdid) return;
+      }
       if (subject && data.subject && data.subject !== subject) return;
       if (grade && data.grade && data.grade !== grade) return;
       results.push({
@@ -1611,6 +1642,232 @@ export async function clearUserExamSessionProgress(
 }
 
 /**
+ * Lưu metadata đoạn video giám sát đã tải thẳng lên máy chủ (Firebase Storage)
+ * giúp giáo viên phát lại trực tiếp mà không giữ tệp trên máy học sinh.
+ */
+export async function appendUploadedMediaSegment(
+  examId: string,
+  studentNdid: string,
+  segment: import('../types').ProctoringMediaSegment
+): Promise<void> {
+  if (!examId || !studentNdid || !segment?.url) return;
+  const docId = getProgressDocId(examId, studentNdid);
+
+  try {
+    const { db } = await getFirebaseInstance();
+    if (!db) return;
+
+    const { doc, setDoc, arrayUnion, serverTimestamp } = await import(
+      'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+    );
+
+    const cleanSegment = sanitizeForFirestore(segment);
+    await setDoc(
+      doc(db, 'edu_exam_progress', docId),
+      {
+        examId: examId.toUpperCase(),
+        studentNdid,
+        mediaSegments: arrayUnion(cleanSegment),
+        lastMediaUploadedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  } catch (_) {}
+}
+
+/**
+ * Lấy danh sách đoạn video giám sát trên server của một thí sinh trong phiên thi
+ */
+export async function fetchProgressMediaSegments(
+  examId: string,
+  studentNdid: string
+): Promise<import('../types').ProctoringMediaSegment[]> {
+  if (!examId || !studentNdid) return [];
+  const docId = getProgressDocId(examId, studentNdid);
+
+  try {
+    const { db } = await getFirebaseInstance();
+    if (!db) return [];
+
+    const { doc, getDoc } = await import(
+      'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+    );
+
+    const snap = await getDoc(doc(db, 'edu_exam_progress', docId));
+    if (!snap.exists()) return [];
+    const segs = snap.data()?.mediaSegments;
+    return Array.isArray(segs) ? segs : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Ghi nhận trạng thái đình chỉ thi / cấm thi lên Firestore để chống tải lại trang (F5) làm tiếp
+ */
+export async function recordExamBanStatus(
+  examId: string,
+  studentNdid: string,
+  banDurationMin: number | undefined,
+  reason: string
+): Promise<void> {
+  if (!examId || !studentNdid) return;
+  const docId = getProgressDocId(examId, studentNdid);
+  const bannedUntilMs =
+    banDurationMin && banDurationMin > 0
+      ? Date.now() + banDurationMin * 60 * 1000
+      : 0; // 0 = vĩnh viễn
+
+  try {
+    const { db } = await getFirebaseInstance();
+    if (!db) return;
+
+    const { doc, setDoc, serverTimestamp } = await import(
+      'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+    );
+
+    await setDoc(
+      doc(db, 'edu_exam_progress', docId),
+      {
+        examId: examId.toUpperCase(),
+        studentNdid,
+        isBanned: true,
+        bannedUntilMs,
+        banReason: reason,
+        sessionStatus: 'banned',
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  } catch (_) {}
+}
+
+/**
+ * Kiểm tra thí sinh có đang bị cấm thi ở đề thi này hay không
+ */
+export async function checkExamBanStatus(
+  examId: string,
+  studentNdid: string
+): Promise<{ isBanned: boolean; reason?: string; bannedUntilMs?: number }> {
+  if (!examId || !studentNdid) return { isBanned: false };
+  const docId = getProgressDocId(examId, studentNdid);
+
+  try {
+    const { db } = await getFirebaseInstance();
+    if (!db) return { isBanned: false };
+
+    const { doc, getDoc } = await import(
+      'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+    );
+
+    const snap = await getDoc(doc(db, 'edu_exam_progress', docId));
+    if (!snap.exists()) return { isBanned: false };
+    const data = snap.data();
+    if (!data?.isBanned) return { isBanned: false };
+
+    const until = Number(data.bannedUntilMs || 0);
+    if (until > 0 && Date.now() > until) {
+      return { isBanned: false };
+    }
+    return {
+      isBanned: true,
+      reason: data.banReason || 'Tài khoản đang bị đình chỉ thi do vi phạm quy chế.',
+      bannedUntilMs: until,
+    };
+  } catch {
+    return { isBanned: false };
+  }
+}
+
+/**
+ * Giáo viên gửi lệnh điều khiển từ xa tới thí sinh đang thi (Nhắc nhở / Thu bài / Đình chỉ / Mở khóa)
+ */
+export async function sendTeacherProctoringCommand(
+  examId: string,
+  studentNdid: string,
+  command: Omit<import('../types').TeacherProctoringCommand, 'id' | 'issuedAt'>
+): Promise<void> {
+  if (!examId || !studentNdid) return;
+  const docId = getProgressDocId(examId, studentNdid);
+  const fullCmd: import('../types').TeacherProctoringCommand = {
+    ...command,
+    id: `cmd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    issuedAt: Date.now(),
+  };
+
+  const { db } = await getFirebaseInstance();
+  if (!db) throw new Error('Không thể kết nối cơ sở dữ liệu.');
+
+  const { doc, setDoc, serverTimestamp } = await import(
+    'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+  );
+
+  const patch: Record<string, any> = {
+    examId: examId.toUpperCase(),
+    studentNdid,
+    teacherCommand: sanitizeForFirestore(fullCmd),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (command.action === 'unban') {
+    patch.isBanned = false;
+    patch.bannedUntilMs = null;
+    patch.banReason = null;
+    patch.sessionStatus = 'in_progress';
+  } else if (command.action === 'ban') {
+    const mins = command.banDurationMin;
+    patch.isBanned = true;
+    patch.bannedUntilMs = mins && mins > 0 ? Date.now() + mins * 60 * 1000 : 0;
+    patch.banReason = command.message || 'Giáo viên đã đình chỉ phiên làm bài.';
+    patch.sessionStatus = 'banned';
+  }
+
+  await setDoc(doc(db, 'edu_exam_progress', docId), patch, { merge: true });
+}
+
+/**
+ * Thí sinh lắng nghe lệnh giám sát từ giáo viên theo thời gian thực
+ */
+export async function subscribeToStudentProctoringCommand(
+  examId: string,
+  studentNdid: string,
+  onCommand: (cmd: import('../types').TeacherProctoringCommand) => void
+): Promise<() => void> {
+  if (!examId || !studentNdid) return () => {};
+  const docId = getProgressDocId(examId, studentNdid);
+
+  try {
+    const { db } = await getFirebaseInstance();
+    if (!db) return () => {};
+
+    const { doc, onSnapshot } = await import(
+      'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+    );
+
+    let lastCmdId = '';
+    const unsub = onSnapshot(
+      doc(db, 'edu_exam_progress', docId),
+      (snap: any) => {
+        if (!snap.exists()) return;
+        const cmd = snap.data()?.teacherCommand;
+        if (cmd?.id && cmd.id !== lastCmdId) {
+          lastCmdId = cmd.id;
+          // Chỉ xử lý lệnh phát trong vòng 10 phút gần nhất
+          if (!cmd.issuedAt || Date.now() - cmd.issuedAt < 10 * 60 * 1000) {
+            onCommand(cmd);
+          }
+        }
+      },
+      () => {}
+    );
+    return unsub;
+  } catch {
+    return () => {};
+  }
+}
+
+/**
  * Lắng nghe tiến trình và nhật ký giám sát thí sinh theo thời gian thực (Realtime Proctoring)
  * Dành cho hệ thống giáo viên theo dõi trực tiếp các thí sinh đang thi
  */
@@ -1811,11 +2068,31 @@ export function computeCheatSuspicionAnalysis(
     reasons.push(`Thực hiện thao tác chuột phải hoặc phím tắt mở công cụ (${devtools.length} lần).`);
   }
 
-  // Giả lập camera / đứng hình / mất mạng bất thường
+  // Giả lập camera / can thiệp hệ thống / đứng hình / mất mạng bất thường
   const frozenLogs = proctoringLogs.filter((l) => l.type === 'CAMERA_FROZEN');
+  const systemTamperLogs = proctoringLogs.filter((l) => l.type === 'SYSTEM_TAMPER' || l.type === 'DEVTOOLS_OPENED');
+  const virtualCamLogs = proctoringLogs.filter((l) => l.type === 'VIRTUAL_CAMERA');
+  const multiScreenLogs = proctoringLogs.filter((l) => l.type === 'MULTI_SCREEN');
+  const micMutedLogs = proctoringLogs.filter((l) => l.type === 'MIC_MUTED');
   const networkAbuseLogs = proctoringLogs.filter((l) => l.type === 'NETWORK_ABUSE');
   const networkDisconnectLogs = proctoringLogs.filter((l) => l.type === 'NETWORK_DISCONNECTED');
 
+  if (systemTamperLogs.length > 0) {
+    score += 45 + Math.min(30, (systemTamperLogs.length - 1) * 15);
+    reasons.push(`Phát hiện dấu hiệu mở DevTools hoặc can thiệp giao diện giám sát (${systemTamperLogs.length} lần).`);
+  }
+  if (virtualCamLogs.length > 0) {
+    score += 40;
+    reasons.push('Phát hiện thiết bị camera ảo / trình phát video giả lập.');
+  }
+  if (multiScreenLogs.length > 0) {
+    score += 30;
+    reasons.push('Phát hiện kết nối màn hình phụ mở rộng khi đang làm bài.');
+  }
+  if (micMutedLogs.length > 0) {
+    score += 20;
+    reasons.push(`Micro bị tắt tiếng cứng hoặc không nhận tín hiệu âm thanh (${micMutedLogs.length} lần).`);
+  }
   if (frozenLogs.length > 0) {
     score += 35;
     reasons.push(`Phát hiện camera bị đứng hình/ảnh tĩnh hoặc che đen (${frozenLogs.length} lần).`);

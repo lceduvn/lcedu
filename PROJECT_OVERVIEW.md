@@ -36,7 +36,7 @@
 | `src/status/` | Status LC — Mạng xã hội học tập (đăng bài, like, bình luận, @LCAI) | `StatusApp.tsx`, `services/statusService.ts`, `components/*` |
 | `crates/` | Rust Core Engines — Xử lý dữ liệu cốt lõi, state transitions & domain logic an toàn bộ nhớ | `crates/lcedu-status-engine/src/lib.rs` |
 | `src/learn/` | Kho Tài liệu & Bài giảng số (Docx layout, đa phương tiện, vẽ hình LaTeX, AI Studio) | `LearnApp.tsx`, `LearnLessonDetailApp.tsx`, `TeacherLearnApp.tsx`, `TeacherLearnEditorApp.tsx` |
-| `src/admin/` | Quản trị viên (Dash, Hub, Owner, Khảo thí LC Edu) | `src/admin/{dash, edu, hub, owner}/`, `userUtils.ts` |
+| `src/admin/` | Quản trị viên (Dash, Hub, Owner, Khảo thí & Giám sát thi LC Edu) | `src/admin/{dash, edu, hub, owner}/`, `TeacherProctoringApp.tsx`, `userUtils.ts` |
 | `src/admin/edu/components/quiz/` | Hệ thống Quiz LC (Đấu trí trực tiếp & Trình tạo đề độc lập) | `TeacherQuizApp.tsx`, `StudentQuizApp.tsx`, `QuizLCEditor.tsx`, `quizRealtimeService.ts` |
 | `src/analytics/` | Hệ thống Analytics & UX Tracking độc lập (PostHog + Mixpanel + Microsoft Clarity + STEM Local Store) | `AnalyticsProvider.tsx`, `tracker.ts`, `providers.ts`, `StemReportPanel.tsx` |
 | `src/components/` | Các component dùng chung | `Navbar.tsx`, `LCRichEditor.tsx` (Nhập liệu LC), `AuthModal.tsx`, `Hero.tsx`, `PhysicsLab/` |

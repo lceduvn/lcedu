@@ -71,6 +71,7 @@ interface ExamSettingsSectionProps {
   onPublish: () => void;
   isPublishing: boolean;
   isDraft: boolean;
+  hideExamTypeSelector?: boolean;
 }
 
 export const ExamSettingsSection: React.FC<ExamSettingsSectionProps> = ({
@@ -117,6 +118,7 @@ export const ExamSettingsSection: React.FC<ExamSettingsSectionProps> = ({
   onPublish,
   isPublishing,
   isDraft,
+  hideExamTypeSelector = false,
 }) => {
   return (
     <div className="space-y-6 max-w-5xl mx-auto animate-in fade-in pb-12 font-sans">
@@ -258,21 +260,23 @@ export const ExamSettingsSection: React.FC<ExamSettingsSectionProps> = ({
             </div>
           </label>
 
-          <div className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/60 space-y-1">
-            <span className="text-xs font-extrabold text-slate-800 block">Hình thức kiểm tra</span>
-            <select
-              value={examType}
-              onChange={(e) => setExamType(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
-            >
-              <option value="">Tự do / Thường xuyên</option>
-              <option value="15p">Kiểm tra 15 phút</option>
-              <option value="1tiet">Kiểm tra 1 tiết (Định kỳ)</option>
-              <option value="giuaky">Kiểm tra Giữa học kỳ</option>
-              <option value="cuoiky">Kiểm tra Cuối học kỳ</option>
-              <option value="ontap">Luyện tập / Ôn tập chuyên đề</option>
-            </select>
-          </div>
+          {!hideExamTypeSelector && (
+            <div className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/60 space-y-1">
+              <span className="text-xs font-extrabold text-slate-800 block">Hình thức kiểm tra</span>
+              <select
+                value={examType}
+                onChange={(e) => setExamType(e.target.value)}
+                className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
+              >
+                <option value="">Tự do / Thường xuyên</option>
+                <option value="15p">Kiểm tra 15 phút</option>
+                <option value="1tiet">Kiểm tra 1 tiết (Định kỳ)</option>
+                <option value="giuaky">Kiểm tra Giữa học kỳ</option>
+                <option value="cuoiky">Kiểm tra Cuối học kỳ</option>
+                <option value="ontap">Luyện tập / Ôn tập chuyên đề</option>
+              </select>
+            </div>
+          )}
 
           <label
             className={`flex items-start gap-3 p-3.5 rounded-xl border transition-all sm:col-span-2 md:col-span-3 ${

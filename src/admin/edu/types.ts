@@ -348,6 +348,26 @@ export function resolveExamStructure(raw: any): ExamStructure | undefined {
   };
 }
 
+export interface ProctoringMediaSegment {
+  index: number;
+  url: string;
+  path: string;
+  sizeBytes: number;
+  durationSec: number;
+  codec: string;
+  uploadedAt: number;
+  hasViolation?: boolean;
+}
+
+export interface TeacherProctoringCommand {
+  id: string;
+  action: 'warn' | 'force_submit' | 'ban' | 'unban';
+  message?: string;
+  banDurationMin?: number;
+  issuedBy?: string;
+  issuedAt: number;
+}
+
 export interface ExamProctoringConfig {
   enabled: boolean;
   appliedModes: 'exam_only' | 'practice_only' | 'both'; // Áp dụng trong chế độ nào
@@ -356,6 +376,9 @@ export interface ExamProctoringConfig {
   recordAudio: boolean; // Ghi âm trong quá trình làm bài
   recordScreenLog: boolean; // Ghi lại nhật ký chuyển tab, thoát toàn màn hình
   randomSnapshots: boolean; // Chụp ngẫu nhiên màn hình và camera trước/sau
+  streamVideoToServer?: boolean; // Đưa trực tiếp video giám sát dung lượng tối ưu lên server (mặc định bật khi có camera)
+  videoQualityPreset?: 'ultra_light' | 'balanced' | 'sharp'; // Cấu hình nén video tối ưu băng thông
+  blockDevtoolsAndCopy?: boolean; // Khóa sao chép, dán, chuột phải & phát hiện DevTools/màn hình phụ
   maxAttempts?: number; // Giới hạn số lần kiểm tra (0 hoặc undefined = không giới hạn)
   maxFullscreenExits?: number; // Số lần cảnh báo thoát toàn màn hình trước khi cấm thi (mặc định ví dụ 3)
   fullscreenBanDuration?: number; // Thời hạn cấm thi tính theo phút: 0 = cấm vĩnh viễn, >0 = cấm n phút (ví dụ 30, 60, 1440...)
@@ -513,6 +536,8 @@ export interface EduCategoriesConfig {
 export interface QuestionBankItem {
   id: string;
   creatorNdid: string;
+  ownerUid?: string;
+  ownerCodeId?: string;
   subject: string;
   grade: string;
   topic?: string;
@@ -595,7 +620,14 @@ export interface StudentSubmissionRecord {
     type: string;
     detail: string;
     severity: 'low' | 'medium' | 'high';
+    evidenceImage?: string;
+    evidenceImageUrl?: string;
+    evidenceId?: string;
+    aiAnalysis?: any;
   }[];
+  examSessionId?: string;
+  proctoringEvidenceId?: string;
+  proctoringMediaSegments?: ProctoringMediaSegment[];
   attemptNumber: number;
   classId?: string;
   cheatSuspicionScore?: number; // 0 - 100

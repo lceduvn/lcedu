@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ShieldAlert,
   ShieldCheck,
@@ -17,12 +17,13 @@ import {
   FileText,
   ListOrdered,
   HelpCircle,
+  Video,
 } from 'lucide-react';
-import { computeCheatSuspicionAnalysis } from '../../services/firebaseService';
+import { computeCheatSuspicionAnalysis, fetchProgressMediaSegments } from '../../services/firebaseService';
 import { normalizeShortDecimalAnswer } from '../../services/aiService';
 import { extractEvidenceIdFromFile } from '../../services/proctoringWatermark';
 import { LatexRenderer } from '../LatexRenderer';
-import type { StudentSubmissionRecord, Question } from '../../types';
+import type { StudentSubmissionRecord, Question, ProctoringMediaSegment } from '../../types';
 
 interface StudentTelemetryModalProps {
   isOpen: boolean;
@@ -39,15 +40,49 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
   totalQuestions = 20,
   questions = [],
 }) => {
-  const [modalTab, setModalTab] = useState<'answers' | 'telemetry' | 'ai'>('answers');
+  const [modalTab, setModalTab] = useState<'answers' | 'telemetry' | 'video' | 'ai'>('answers');
   const [filterType, setFilterType] = useState<'all' | 'violations' | 'answers'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [cloudSegments, setCloudSegments] = useState<ProctoringMediaSegment[]>([]);
+  const [selectedSegIdx, setSelectedSegIdx] = useState<number>(0);
+  const [loadingSegments, setLoadingSegments] = useState<boolean>(false);
   const [extractorResult, setExtractorResult] = useState<{
     evidenceId: string | null;
     source: string;
     detail: string;
   } | null>(null);
   const [extracting, setExtracting] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !submission) return;
+    const base = Array.isArray(submission.proctoringMediaSegments)
+      ? submission.proctoringMediaSegments
+      : [];
+    setCloudSegments(base);
+    setSelectedSegIdx(0);
+
+    let cancelled = false;
+    if (submission.examId && submission.studentNdid) {
+      setLoadingSegments(true);
+      fetchProgressMediaSegments(submission.examId, submission.studentNdid)
+        .then((remoteSegs) => {
+          if (cancelled || !Array.isArray(remoteSegs) || remoteSegs.length === 0) return;
+          const byUrl = new Map<string, ProctoringMediaSegment>();
+          [...base, ...remoteSegs].forEach((s) => {
+            if (s?.url) byUrl.set(s.url, s);
+          });
+          const merged = Array.from(byUrl.values()).sort((a, b) => a.index - b.index);
+          setCloudSegments(merged);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setLoadingSegments(false);
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, submission?.id, submission?.examId, submission?.studentNdid]);
 
   if (!isOpen || !submission) return null;
 
@@ -172,11 +207,11 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
         </div>
 
         {/* Tab switchers */}
-        <div className="flex items-center gap-1 px-5 pt-2 border-b border-slate-100 bg-white">
+        <div className="flex items-center gap-1 px-5 pt-2 border-b border-slate-100 bg-white overflow-x-auto">
           <button
             type="button"
             onClick={() => setModalTab('answers')}
-            className={`flex items-center gap-1.5 px-4 py-2 font-bold text-xs border-b-2 transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-4 py-2 font-bold text-xs border-b-2 transition-all cursor-pointer shrink-0 ${
               modalTab === 'answers'
                 ? 'border-blue-600 text-blue-600'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -189,20 +224,33 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
           <button
             type="button"
             onClick={() => setModalTab('telemetry')}
-            className={`flex items-center gap-1.5 px-4 py-2 font-bold text-xs border-b-2 transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-4 py-2 font-bold text-xs border-b-2 transition-all cursor-pointer shrink-0 ${
               modalTab === 'telemetry'
                 ? 'border-blue-600 text-blue-600'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             <Activity className="w-4 h-4" />
-            <span>Nhật Ký Thao Tác Màn Hình ({logs.length})</span>
+            <span>Nhật Ký Thao Tác ({logs.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setModalTab('video')}
+            className={`flex items-center gap-1.5 px-4 py-2 font-bold text-xs border-b-2 transition-all cursor-pointer shrink-0 ${
+              modalTab === 'video'
+                ? 'border-rose-600 text-rose-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Video className="w-4 h-4" />
+            <span>Video Server ({cloudSegments.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setModalTab('ai')}
-            className={`flex items-center gap-1.5 px-4 py-2 font-bold text-xs border-b-2 transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-4 py-2 font-bold text-xs border-b-2 transition-all cursor-pointer shrink-0 ${
               modalTab === 'ai'
                 ? 'border-blue-600 text-blue-600'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -517,13 +565,20 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
                               {log.type}
                             </span>
                             <span>{log.detail}</span>
-                            {(log as any).evidenceImage && (
+                            {((log as any).evidenceImageUrl || (log as any).evidenceImage) && (
                               <div className="mt-2">
-                                <img
-                                  src={(log as any).evidenceImage}
-                                  alt="Bằng chứng vi phạm"
-                                  className="w-40 h-28 object-cover rounded-lg border border-rose-300 shadow-xs"
-                                />
+                                <a
+                                  href={(log as any).evidenceImageUrl || (log as any).evidenceImage}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Mở ảnh bằng chứng kích thước đầy đủ"
+                                >
+                                  <img
+                                    src={(log as any).evidenceImageUrl || (log as any).evidenceImage}
+                                    alt="Bằng chứng vi phạm"
+                                    className="w-44 h-32 object-cover rounded-lg border border-rose-300 shadow-xs hover:opacity-90 transition-opacity"
+                                  />
+                                </a>
                               </div>
                             )}
                           </div>
@@ -537,8 +592,89 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
                 </div>
               )}
             </div>
+          ) : modalTab === 'video' ? (
+            /* TAB 3: VIDEO GIÁM SÁT LƯU TRÊN MÁY CHỦ */
+            <div className="space-y-4">
+              {loadingSegments && cloudSegments.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-500 font-semibold bg-slate-50 rounded-2xl border border-slate-200">
+                  Đang tải danh sách đoạn video giám sát từ máy chủ...
+                </div>
+              ) : cloudSegments.length === 0 ? (
+                <div className="p-8 text-center text-slate-500 bg-slate-50 rounded-2xl border border-slate-200 space-y-1.5">
+                  <Video className="w-8 h-8 text-slate-400 mx-auto" />
+                  <p className="text-xs font-bold text-slate-700">Chưa có đoạn video giám sát trên máy chủ cho bài làm này.</p>
+                  <p className="text-[11px] text-slate-500">
+                    Đảm bảo đề thi bật chế độ Camera &amp; Truyền video giám sát thẳng lên server.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 shadow-md">
+                    <video
+                      key={cloudSegments[selectedSegIdx]?.url}
+                      src={cloudSegments[selectedSegIdx]?.url}
+                      controls
+                      playsInline
+                      className="w-full max-h-[340px] mx-auto"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between flex-wrap gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <div className="space-x-2">
+                      <span className="font-extrabold text-slate-900">
+                        Đoạn #{(cloudSegments[selectedSegIdx]?.index ?? selectedSegIdx) + 1}
+                      </span>
+                      <span className="text-slate-500 font-mono text-[11px]">
+                        • {cloudSegments[selectedSegIdx]?.durationSec || 45}s •{' '}
+                        {Math.round((cloudSegments[selectedSegIdx]?.sizeBytes || 0) / 1024)} KB (
+                        {cloudSegments[selectedSegIdx]?.codec || 'webm'})
+                      </span>
+                    </div>
+                    {cloudSegments[selectedSegIdx]?.url && (
+                      <a
+                        href={cloudSegments[selectedSegIdx].url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-blue-600 hover:bg-blue-50 font-bold text-[11px]"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Mở / Tải đoạn video</span>
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {cloudSegments.map((seg, sIdx) => (
+                      <button
+                        key={seg.url || sIdx}
+                        type="button"
+                        onClick={() => setSelectedSegIdx(sIdx)}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          selectedSegIdx === sIdx
+                            ? 'bg-rose-50 border-rose-400 text-rose-900 shadow-2xs'
+                            : seg.hasViolation
+                            ? 'bg-amber-50/70 border-amber-300 text-amber-950 hover:bg-amber-50'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-[11px] font-extrabold">
+                          <span>Đoạn #{(seg.index ?? sIdx) + 1}</span>
+                          {seg.hasViolation && (
+                            <span className="px-1.5 py-0.2 bg-rose-600 text-white rounded text-[9px]">
+                              Vi phạm
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                          {seg.durationSec}s • {Math.round((seg.sizeBytes || 0) / 1024)} KB
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           ) : (
-            /* TAB 3: PHÂN TÍCH GIAN LẬN & TRỢ LÝ GIÁO VIÊN AI */
+            /* TAB 4: PHÂN TÍCH GIAN LẬN & TRỢ LÝ GIÁO VIÊN AI */
             <div className={`p-5 rounded-2xl border space-y-4 ${riskColor}`}>
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">

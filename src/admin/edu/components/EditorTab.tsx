@@ -55,6 +55,8 @@ import { InlineMathMarkdownEditor } from './InlineMathMarkdownEditor';
 import { AudioPlayer } from './AudioPlayer';
 import { VideoEmbed } from './VideoEmbed';
 import { ExamLivePreview } from './ExamLivePreview';
+import { BetaExamEditor } from './beta/BetaExamEditor';
+import { isBetaExamRoute, setBetaExamRoute } from './beta/betaRouting';
 import { JsonCodeEditor } from './JsonCodeEditor';
 import { parseExamAny } from '../engines';
 import { TableModal } from './modals/TableModal';
@@ -204,6 +206,7 @@ interface EditorTabProps {
 
   // Actions
   isPublishing: boolean;
+  onSaveDraft?: () => void;
   onPublish: () => void;
   onTestInRunner: () => void;
   onExportJson: () => void;
@@ -291,6 +294,7 @@ export const EditorTab: React.FC<EditorTabProps> = ({
   questions,
   setQuestions,
   isPublishing,
+  onSaveDraft,
   onPublish,
   onTestInRunner,
   onExportJson,
@@ -318,6 +322,7 @@ export const EditorTab: React.FC<EditorTabProps> = ({
   const [isLoadExamOpen, setIsLoadExamOpen] = useState(false);
   const [isLessonPickerOpen, setIsLessonPickerOpen] = useState(false);
   const [showLivePreview, setShowLivePreview] = useState(false);
+  const [isBetaMode, setIsBetaMode] = useState<boolean>(() => isBetaExamRoute());
 
   // State Quản lý File Đề thi & Nhiều Mã Đề
   const [isVariantModalOpen, setIsVariantModalOpen] = useState(false);
@@ -1484,11 +1489,86 @@ export const EditorTab: React.FC<EditorTabProps> = ({
     );
   };
 
+  if (isBetaMode) {
+    return (
+      <BetaExamEditor
+        user={user}
+        categories={categories}
+        quizzes={quizzes}
+        pubId={pubId}
+        pubTitle={pubTitle}
+        setPubTitle={setPubTitle}
+        pubSubject={pubSubject}
+        setPubSubject={setPubSubject}
+        pubClass={pubClass}
+        setPubClass={setPubClass}
+        examType={examType}
+        setExamType={setExamType}
+        matrixDuration={matrixDuration}
+        setMatrixDuration={setMatrixDuration}
+        fullDuration={fullDuration}
+        setFullDuration={setFullDuration}
+        pubDesc={pubDesc}
+        setPubDesc={setPubDesc}
+        structure={structure}
+        setStructure={setStructure}
+        structPoints={structPoints}
+        setStructPoints={setStructPoints}
+        questions={questions}
+        setQuestions={setQuestions}
+        passages={passages}
+        setPassages={setPassages}
+        proctoring={proctoring}
+        setProctoring={setProctoring}
+        linkedLessonId={linkedLessonId}
+        setLinkedLessonId={setLinkedLessonId}
+        linkedLessonTitle={linkedLessonTitle}
+        setLinkedLessonTitle={setLinkedLessonTitle}
+        attachedDocument={attachedDocument}
+        setAttachedDocument={setAttachedDocument}
+        examDisplayMode={examDisplayMode}
+        setExamDisplayMode={setExamDisplayMode}
+        examVariants={examVariants}
+        setExamVariants={setExamVariants}
+        variantShuffleMode={variantShuffleMode}
+        setVariantShuffleMode={setVariantShuffleMode}
+        auditScore={auditScore}
+        isPublishing={isPublishing}
+        onOpenAIGen={onOpenAIGen}
+        onOpenAIReview={onOpenAIReview}
+        onOpenAIExplanation={onOpenAIExplanation}
+        onTestInRunner={onTestInRunner}
+        onExportJson={onExportJson}
+        onLoadToEditor={onLoadToEditor}
+        onClearDraft={onClearDraft}
+        onSave={onSaveDraft}
+        onPublish={onPublish}
+        onToast={onToast}
+        onExitBeta={() => {
+          setBetaExamRoute(false);
+          setIsBetaMode(false);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-3.5 animate-in fade-in pb-16 font-sans">
       {/* Top Executive Action Bar: Nhóm công cụ tinh gọn & Trượt ngang mượt trên điện thoại */}
       <div className="bg-white rounded-2xl p-2 sm:p-2.5 shadow-2xs border border-slate-200/80">
         <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap scrollbar-none py-0.5">
+          <button
+            type="button"
+            onClick={() => {
+              setBetaExamRoute(true);
+              setIsBetaMode(true);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-colors shrink-0 cursor-pointer"
+            title="Chuyển sang giao diện soạn đề Beta"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Beta UI</span>
+          </button>
           {/* Nhóm 1: Chế độ soạn thảo */}
           <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-xl border border-slate-200/70 shrink-0">
             <button

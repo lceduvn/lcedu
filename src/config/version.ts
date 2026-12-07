@@ -1,1 +1,1 @@
-export const SYSTEM_VERSION = 'ver:1.11.28.1930';
+export const SYSTEM_VERSION = 'ver:1.12.7.2035';

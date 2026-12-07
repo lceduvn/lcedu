@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ShieldCheck,
   BarChart3,
@@ -66,6 +66,8 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
   const [editingQuestionIdx, setEditingQuestionIdx] = useState<number | null>(null);
   const [manualEditText, setManualEditText] = useState('');
   const [hasApiKey, setHasApiKey] = useState(true);
+  const auditRequestIdRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // Kiểm tra sự tồn tại của API Key
   const checkApiKeyStatus = () => {
@@ -95,8 +97,19 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
     window.addEventListener('storage', handleStorageChange);
     return () => {
       window.removeEventListener('storage', handleStorageChange);
+      if (!isOpen) {
+        abortControllerRef.current?.abort();
+        abortControllerRef.current = null;
+      }
     };
   }, [isOpen]);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+    };
+  }, []);
 
   if (!isOpen) return null;
 
@@ -106,6 +119,11 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
       onToast('Đề thi chưa có câu hỏi nào để thẩm định.', true);
       return;
     }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const reqId = ++auditRequestIdRef.current;
 
     setIsAuditing(true);
     setAuditProgressText(
@@ -121,7 +139,10 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
         examMeta,
         attachedPdfUrl: attachedDocument?.fileUrl,
         notebookContext: notebookContext.trim() || undefined,
+        signal: controller.signal,
       });
+
+      if (reqId !== auditRequestIdRef.current || controller.signal.aborted) return;
 
       setAuditReport(report);
       setAppliedIndices(new Set());
@@ -134,10 +155,13 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
         onToast(`Thẩm định hoàn tất: Đề thi đạt ${report.score}/100 điểm. Cần sửa các câu bị báo lỗi.`, true);
       }
     } catch (err: any) {
+      if (reqId !== auditRequestIdRef.current || controller.signal.aborted || err?.name === 'AbortError') return;
       onToast('Lỗi thẩm định AI: ' + (err?.message || err), true);
     } finally {
-      setIsAuditing(false);
-      setAuditProgressText('');
+      if (reqId === auditRequestIdRef.current) {
+        setIsAuditing(false);
+        setAuditProgressText('');
+      }
     }
   };
 
@@ -148,6 +172,11 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
       onToast('Chưa có câu hỏi nào được sửa đổi để thẩm định lại.', true);
       return;
     }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const reqId = ++auditRequestIdRef.current;
 
     setIsAuditing(true);
     setAuditProgressText(`Đang thẩm định lại ${indicesToAudit.length} câu hỏi đã được chỉnh sửa...`);
@@ -161,7 +190,10 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
         previousFeedback: auditReport || undefined,
         attachedPdfUrl: attachedDocument?.fileUrl,
         notebookContext: notebookContext.trim() || undefined,
+        signal: controller.signal,
       });
+
+      if (reqId !== auditRequestIdRef.current || controller.signal.aborted) return;
 
       setAuditReport(report);
       setModifiedIndices(new Set());
@@ -173,10 +205,13 @@ export const AIReviewModal: React.FC<AIReviewModalProps> = ({
         onToast(`Đã cập nhật lại điểm số: ${report.score}/100 điểm.`);
       }
     } catch (err: any) {
+      if (reqId !== auditRequestIdRef.current || controller.signal.aborted || err?.name === 'AbortError') return;
       onToast('Lỗi thẩm định lại: ' + (err?.message || err), true);
     } finally {
-      setIsAuditing(false);
-      setAuditProgressText('');
+      if (reqId === auditRequestIdRef.current) {
+        setIsAuditing(false);
+        setAuditProgressText('');
+      }
     }
   };
 

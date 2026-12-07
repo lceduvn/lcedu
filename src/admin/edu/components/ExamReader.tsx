@@ -28,7 +28,7 @@ import { AudioPlayer } from './AudioPlayer';
 import { VideoEmbed } from './VideoEmbed';
 import { RunnerResultModal } from './modals/RunnerResultModal';
 import { SilentProctoring } from './SilentProctoring';
-import { exportAndDownloadSessionMedia } from '../services/proctoringMediaStore';
+import { flushSessionMediaToServer } from '../services/proctoringMediaStore';
 import { DocumentViewer } from '../../../learn/components/DocumentViewer';
 import { normalizeShortDecimalAnswer } from '../services/aiService';
 import {
@@ -572,7 +572,8 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
 
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
-      if (isNetworkOfflineRef.current) return; // Tạm dừng đồng hồ khi mất mạng
+      // Chỉ tạm dừng đồng hồ khi mất mạng ở chế độ luyện tập / đề không giám sát; đề thi có giám sát vẫn tính giờ thực để tránh ngắt Wi-Fi câu giờ
+      if (isNetworkOfflineRef.current && !(proctoring?.enabled && runnerMode === 'exam')) return;
       setSecondsRemaining((prev) => {
         if (prev <= 1) {
           clearInterval(timerRef.current);
@@ -736,16 +737,34 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
       logItem('FOCUS_RESTORED', 'Thí sinh đã quay trở lại màn hình làm bài.', 'low');
     };
 
-    const handleCopy = () => {
+    const strictBlock = Boolean(
+      proctoring?.enabled &&
+      runnerMode === 'exam' &&
+      proctoring?.blockDevtoolsAndCopy !== false
+    );
+
+    const handleCopy = (e: ClipboardEvent) => {
+      if (strictBlock) e.preventDefault();
       logItem('CLIPBOARD_COPY', 'Thí sinh cố gắng sao chép nội dung bài thi.', 'medium');
     };
 
-    const handlePaste = () => {
+    const handleCut = (e: ClipboardEvent) => {
+      if (strictBlock) e.preventDefault();
+      logItem('CLIPBOARD_COPY', 'Thí sinh cố gắng cắt nội dung bài thi.', 'medium');
+    };
+
+    const handlePaste = (e: ClipboardEvent) => {
+      if (strictBlock) e.preventDefault();
       logItem('CLIPBOARD_PASTE', 'Thí sinh dán nội dung từ clipboard vào bài làm.', 'high');
     };
 
-    const handleContextMenu = () => {
+    const handleContextMenu = (e: MouseEvent) => {
+      if (strictBlock) e.preventDefault();
       logItem('RIGHT_CLICK', 'Thí sinh mở menu chuột phải trên giao diện thi.', 'low');
+    };
+
+    const handleDragStart = (e: DragEvent) => {
+      if (strictBlock) e.preventDefault();
     };
 
     const handleKeyDownTelemetry = (e: KeyboardEvent) => {
@@ -761,19 +780,23 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
     window.addEventListener('blur', handleWindowBlur);
     window.addEventListener('focus', handleWindowFocus);
     document.addEventListener('copy', handleCopy);
+    document.addEventListener('cut', handleCut);
     document.addEventListener('paste', handlePaste);
     document.addEventListener('contextmenu', handleContextMenu);
+    document.addEventListener('dragstart', handleDragStart);
     window.addEventListener('keydown', handleKeyDownTelemetry);
 
     return () => {
       window.removeEventListener('blur', handleWindowBlur);
       window.removeEventListener('focus', handleWindowFocus);
       document.removeEventListener('copy', handleCopy);
+      document.removeEventListener('cut', handleCut);
       document.removeEventListener('paste', handlePaste);
       document.removeEventListener('contextmenu', handleContextMenu);
+      document.removeEventListener('dragstart', handleDragStart);
       window.removeEventListener('keydown', handleKeyDownTelemetry);
     };
-  }, [isSubmitted, onExamLog]);
+  }, [isSubmitted, onExamLog, proctoring?.enabled, proctoring?.blockDevtoolsAndCopy, runnerMode]);
 
   useEffect(() => {
     if (isInitialMount.current) {
@@ -1028,8 +1051,8 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
     if (examId && studentNdid) {
       clearUserExamSessionProgress(examId, studentNdid).catch(() => {});
     }
-    if (proctoring?.enabled && examSessionId && proctoringEvidenceId) {
-      exportAndDownloadSessionMedia(examSessionId, proctoringEvidenceId).catch(() => {});
+    if (proctoring?.enabled && examSessionId) {
+      flushSessionMediaToServer(examSessionId).catch(() => {});
     }
 
     // Ghi log sự kiện nộp bài
@@ -3404,10 +3427,12 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
             </div>
             <div className="space-y-2">
               <h3 className="text-base font-black text-amber-800 uppercase tracking-wide">
-                Mất Kết Nối Mạng — Đã Tạm Dừng Bài Thi
+                Mất Kết Nối Mạng — Đã Khóa Thao Tác Bài Thi
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                Hệ thống đã tạm dừng đồng hồ và khóa toàn bộ thao tác làm bài. Vui lòng kiểm tra lại kết nối Internet để tiếp tục.
+                {proctoring?.enabled && runnerMode === 'exam'
+                  ? 'Hệ thống đã khóa thao tác làm bài (đồng hồ thi vẫn tiếp tục đếm giờ thực để đảm bảo công bằng). Vui lòng kết nối lại Internet ngay.'
+                  : 'Hệ thống đã tạm dừng đồng hồ và khóa toàn bộ thao tác làm bài. Vui lòng kiểm tra lại kết nối Internet để tiếp tục.'}
               </p>
             </div>
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800">

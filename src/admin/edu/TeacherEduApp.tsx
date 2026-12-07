@@ -65,6 +65,7 @@ import type {
   ExamVariant,
   VariantShuffleMode,
 } from './types';
+import { isBetaExamRoute, buildBetaUrl } from './components/beta/betaRouting';
 
 const TEACHER_DRAFT_KEY = 'edu_teacher_editor_draft_v3';
 
@@ -74,7 +75,15 @@ function cleanTeacherPath(pathname: string): string {
   if (p.startsWith('/edu/')) {
     p = p.substring(4) || '/';
   }
+  if (p === '/beta') return '/beta';
+  if (p.startsWith('/beta/')) {
+    p = p.substring(5) || '/';
+  }
   return p;
+}
+
+function resolveTeacherNavPath(path: string): string {
+  return isBetaExamRoute() ? buildBetaUrl(path) : path;
 }
 
 interface TeacherEduAppProps {
@@ -667,7 +676,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
       await publishQuizToFirestore(quizRecord, user);
 
       // Cập nhật URL nếu đang ở /teacher/exam/taode, KHÔNG điều hướng đi đâu!
-      const targetPath = `/teacher/exam/${id.toLowerCase()}`;
+      const targetPath = resolveTeacherNavPath(`/teacher/exam/${id.toLowerCase()}`);
       if (typeof window !== 'undefined') {
         window.history.replaceState(null, '', targetPath);
         window.dispatchEvent(
@@ -906,7 +915,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
       await publishQuizToFirestore(quizRecord, user);
 
       // Cập nhật URL nếu đang ở /teacher/exam/taode, KHÔNG ĐIỀU HƯỚNG!
-      const targetPath = `/teacher/exam/${id.toLowerCase()}`;
+      const targetPath = resolveTeacherNavPath(`/teacher/exam/${id.toLowerCase()}`);
       if (typeof window !== 'undefined') {
         window.history.replaceState(null, '', targetPath);
         window.dispatchEvent(
@@ -1039,7 +1048,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
       setAuditDetails(record.auditDetails || qData.auditDetails);
 
       if (shouldNavigate) {
-        const targetUrl = `/teacher/exam/${id.toLowerCase()}`;
+        const targetUrl = resolveTeacherNavPath(`/teacher/exam/${id.toLowerCase()}`);
         if (typeof (window as any).navigateTo === 'function') {
           (window as any).navigateTo(targetUrl);
         } else if (typeof window !== 'undefined') {
@@ -1222,10 +1231,11 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                   type="button"
                   onClick={() => {
                     setExamDisplayMode('file_only');
+                    const nextUrl = resolveTeacherNavPath('/teacher/exam/taode?mode=file');
                     if (typeof (window as any).navigateTo === 'function') {
-                      (window as any).navigateTo('/teacher/exam/taode?mode=file');
+                      (window as any).navigateTo(nextUrl);
                     } else {
-                      window.location.href = '/teacher/exam/taode?mode=file';
+                      window.location.href = nextUrl;
                     }
                   }}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 hover:from-indigo-500 hover:to-blue-500 active:scale-98 text-white text-xs font-black rounded-xl shadow-xs transition-all cursor-pointer"
@@ -1240,10 +1250,11 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                   type="button"
                   onClick={() => {
                     setExamDisplayMode('interactive_only');
+                    const nextUrl = resolveTeacherNavPath('/teacher/exam/taode');
                     if (typeof (window as any).navigateTo === 'function') {
-                      (window as any).navigateTo('/teacher/exam/taode');
+                      (window as any).navigateTo(nextUrl);
                     } else {
-                      window.location.href = '/teacher/exam/taode';
+                      window.location.href = nextUrl;
                     }
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 active:scale-98 text-slate-700 text-xs font-bold rounded-xl shadow-2xs transition-all cursor-pointer"
@@ -1337,9 +1348,19 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
       {/* ========================================================= */}
       {/* VIEW 2: TRÌNH TẠO / BIÊN SOẠN ĐỀ THI (/taode hoặc /:id)   */}
       {/* ========================================================= */}
-      {route.mode === 'editor' && (
-        <div className="max-w-7xl w-full mx-auto px-3 py-2 md:px-6 flex-1 min-h-0 flex flex-col overflow-hidden space-y-2">
-          {/* Top Sticky Header phong cách Azota & LC Edu Design System */}
+      {route.mode === 'editor' && (() => {
+        const isBetaVisualStudio =
+          isBetaExamRoute() && editorSubTab === 'questions' && editorCanvasMode === 'visual';
+        return (
+        <div
+          className={
+            isBetaVisualStudio
+              ? 'w-full flex-1 min-h-0 flex flex-col overflow-hidden'
+              : 'max-w-7xl w-full mx-auto px-3 py-2 md:px-6 flex-1 min-h-0 flex flex-col overflow-hidden space-y-2'
+          }
+        >
+          {/* Top Sticky Header phong cách Azota & LC Edu Design System (ẩn ở Beta Studio để tận dụng tối đa chiều cao) */}
+          {!isBetaVisualStudio && (
             <header className="shrink-0 bg-white/95 backdrop-blur-md border border-slate-200/90 px-3 py-2 md:px-4 rounded-xl shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-2">
               {/* Bên trái: Nút Quay lại, Tiêu đề sửa inline, Mã đề, Badge trạng thái */}
               <div className="flex items-center gap-3 flex-wrap flex-1 min-w-0">
@@ -1347,10 +1368,11 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                 <button
                   type="button"
                   onClick={() => {
+                    const nextUrl = resolveTeacherNavPath('/teacher/exam');
                     if (typeof (window as any).navigateTo === 'function') {
-                      (window as any).navigateTo('/teacher/exam');
+                      (window as any).navigateTo(nextUrl);
                     } else {
-                      window.location.href = '/teacher/exam';
+                      window.location.href = nextUrl;
                     }
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs transition-all cursor-pointer shrink-0"
@@ -1452,10 +1474,36 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                 </button>
               </div>
             </header>
+          )}
 
             {/* Thanh phân nhánh chuyên nghiệp (Sub-navigation tabs chuẩn tác vụ) */}
-            <div className="shrink-0 flex items-center justify-between gap-2 border-b border-slate-200/90 pb-2 flex-wrap">
-              <div className="flex items-center gap-1.5 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/70 flex-wrap">
+            <div
+              className={
+                isBetaVisualStudio
+                  ? 'relative z-20 shrink-0 flex items-center justify-between gap-2 bg-white/95 border-b border-slate-200/80 px-3 py-1 flex-wrap'
+                  : 'shrink-0 flex items-center justify-between gap-2 border-b border-slate-200/90 pb-2 flex-wrap'
+              }
+            >
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {isBetaVisualStudio && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextUrl = resolveTeacherNavPath('/teacher/exam');
+                      if (typeof (window as any).navigateTo === 'function') {
+                        (window as any).navigateTo(nextUrl);
+                      } else {
+                        window.location.href = nextUrl;
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shrink-0"
+                    title="Quay lại Kho đề thi"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 text-slate-600" />
+                    <span>Kho đề</span>
+                  </button>
+                )}
+              <div className="flex items-center gap-1 bg-slate-100/90 p-0.5 rounded-xl border border-slate-200/70 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setEditorSubTab('questions')}
@@ -1493,7 +1541,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                 >
                   <ShieldCheck className="w-4 h-4 text-purple-600" />
                   <span>
-                    3. Thẩm định AI GDPT{' '}
+                    {isBetaExamRoute() ? '3. Thẩm định AI' : '3. Thẩm định AI GDPT'}{' '}
                     {auditScore !== undefined && (
                       <span
                         className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-black ${
@@ -1518,6 +1566,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                   <Play className="w-4 h-4 text-emerald-600" />
                   <span>4. Thử làm bài</span>
                 </button>
+              </div>
               </div>
 
               {/* Chuyển chế độ xem khi ở tab soạn thảo */}
@@ -1570,7 +1619,13 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
             {editorSubTab === 'questions' && (
               <>
                 {editorCanvasMode === 'visual' ? (
-                  <div className="flex-1 min-h-0 w-full overflow-y-auto pb-16">
+                  <div
+                    className={
+                      isBetaVisualStudio
+                        ? 'flex-1 min-h-0 w-full flex flex-col overflow-hidden'
+                        : 'flex-1 min-h-0 w-full overflow-y-auto pb-16'
+                    }
+                  >
                     <EditorTab
                       user={user}
                       categories={categories}
@@ -1639,6 +1694,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                       questions={questions}
                       setQuestions={setQuestions}
                       isPublishing={isPublishing}
+                      onSaveDraft={handleSaveDraft}
                       onPublish={handlePublish}
                       onTestInRunner={() => setEditorSubTab('runner')}
                       onExportJson={handleExportJson}
@@ -1683,6 +1739,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                       categories={categories}
                       quizzes={quizzes}
                       isPublishing={isPublishing}
+                      onSaveDraft={handleSaveDraft}
                       onPublish={handlePublish}
                       onTestInRunner={() => setEditorSubTab('runner')}
                       onExportJson={handleExportJson}
@@ -1743,6 +1800,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                   onPublish={handlePublish}
                   isPublishing={isPublishing}
                   isDraft={isDraft}
+                  hideExamTypeSelector={isBetaExamRoute()}
                 />
               </div>
             )}
@@ -1762,6 +1820,7 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
                   onPublish={handlePublish}
                   isPublishing={isPublishing}
                   isDraft={isDraft}
+                  hideExamTypeSelector={isBetaExamRoute()}
                 />
               </div>
             )}
@@ -1790,7 +1849,8 @@ export const TeacherEduApp: React.FC<TeacherEduAppProps> = ({ currentPath: propC
               </div>
             )}
         </div>
-      )}
+        );
+      })()}
 
       {/* Modals */}
       <AIGenModal

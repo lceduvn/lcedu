@@ -1,5 +1,5 @@
 import type { Question, ExamAuditFeedback, ExamStructureCounts } from '../types';
-import { executeLCAIApiCall } from '../../../services/lcaiApiService';
+import { executeLCAIApiCall, callGeminiProxy } from '../../../services/lcaiApiService';
 import { findRelevantChunks, formatChunksForAiPrompt } from '../../../knowledge/knowledgeEngine';
 
 /**
@@ -610,7 +610,7 @@ export function buildAuditExamPrompt(questions: Question[], examMeta?: { title?:
     correct:
       'correct' in q ? q.correct : 'correctAnswers' in q ? q.correctAnswers : undefined,
     explanation: q.explanation || '',
-    level: (q as any).level || 'nb',
+    level: (q as any).cognitiveLevel || (q as any).level || 'nhan_biet',
     points: q.points || 1,
   }));
 
@@ -942,8 +942,13 @@ export async function callGeminiApiDirect(params: {
   model?: string;
   chatHistory?: { role: 'user' | 'model'; text: string }[];
   inlineData?: { mimeType: string; data: string };
+  signal?: AbortSignal;
+  timeoutMs?: number;
 }): Promise<string> {
-  const { prompt, chatHistory, inlineData } = params;
+  const { prompt, chatHistory, inlineData, signal, timeoutMs = 60_000 } = params;
+  if (signal?.aborted) {
+    throw new DOMException('Request aborted', 'AbortError');
+  }
   let apiKey = params.apiKey?.trim();
 
   // Tìm API Key từ các nguồn nếu chưa truyền vào
@@ -1000,24 +1005,42 @@ export async function callGeminiApiDirect(params: {
     for (const model of modelsToTry) {
       for (const ver of ['v1beta', 'v1']) {
         try {
-          const url = `https://generativelanguage.googleapis.com/${ver}/models/${model}:generateContent?key=${apiKey}`;
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents,
-              generationConfig: {
-                temperature: 0.2,
-                topP: 0.95,
+          if (signal?.aborted) {
+            throw new DOMException('Request aborted', 'AbortError');
+          }
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(new Error('Gemini API timeout')), timeoutMs);
+          const onExternalAbort = () => controller.abort(signal?.reason);
+          signal?.addEventListener('abort', onExternalAbort, { once: true });
+
+          let res: Response;
+          try {
+            const url = `https://generativelanguage.googleapis.com/${ver}/models/${model}:generateContent`;
+            res = await fetch(url, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey,
               },
-              safetySettings: [
-                { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
-                { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
-                { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
-                { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' },
-              ],
-            }),
-          });
+              signal: controller.signal,
+              body: JSON.stringify({
+                contents,
+                generationConfig: {
+                  temperature: 0.2,
+                  topP: 0.95,
+                },
+                safetySettings: [
+                  { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
+                  { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
+                  { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
+                  { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' },
+                ],
+              }),
+            });
+          } finally {
+            clearTimeout(timeoutId);
+            signal?.removeEventListener('abort', onExternalAbort);
+          }
 
           if (res.status === 429) continue; // Rate limit, try next
           const data = await res.json();
@@ -1029,6 +1052,9 @@ export async function callGeminiApiDirect(params: {
           const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text;
           if (responseText) return responseText;
         } catch (e: any) {
+          if (signal?.aborted || e?.name === 'AbortError') {
+            throw e;
+          }
           lastError = e;
         }
       }
@@ -1038,14 +1064,21 @@ export async function callGeminiApiDirect(params: {
     }
   }
 
-  // Fallback: Gọi qua lõi executeLCAIApiCall của TypeScript
+  // Fallback: Gọi qua Cloudflare Worker Proxy (hỗ trợ đa phương thức inlineData)
   try {
-    return await executeLCAIApiCall(prompt);
+    return await callGeminiProxy({
+      model: preferredModel,
+      contents,
+      generationConfig: { temperature: 0.2, topP: 0.95 },
+      autoSelectModel: true,
+      signal,
+      timeoutMs,
+    });
   } catch (err: any) {
-    console.warn('[aiService] Fallback executeLCAIApiCall failed:', err);
+    if (signal?.aborted || err?.name === 'AbortError') throw err;
+    console.warn('[aiService] Cloudflare Worker Proxy failed:', err);
+    throw err;
   }
-
-  throw new Error('Chưa cấu hình API Key. Vui lòng nhập Gemini API Key (aistudio.google.com) của bạn để sử dụng AI trực tiếp.');
 }
 
 export interface OnlineAuditOptions {
@@ -1059,6 +1092,8 @@ export interface OnlineAuditOptions {
   specificIndices?: number[]; // Chỉ định thẩm định lại các câu đã sửa (0-based)
   previousFeedback?: ExamAuditFeedback; // Báo cáo cũ để merge
   notebookContext?: string; // Tài liệu học liệu/Notebook context
+  signal?: AbortSignal;
+  timeoutMs?: number;
 }
 
 /**
@@ -1077,6 +1112,8 @@ export async function auditExamOnline(options: OnlineAuditOptions): Promise<Exam
     specificIndices,
     previousFeedback,
     notebookContext,
+    signal,
+    timeoutMs,
   } = options;
 
   if (!questions || questions.length === 0) {
@@ -1117,10 +1154,33 @@ export async function auditExamOnline(options: OnlineAuditOptions): Promise<Exam
           ? (q as any).correctAnswers
           : undefined,
       explanation: q?.explanation || '',
-      level: (q as any)?.level || (q as any)?.cognitiveLevel || 'nhan_biet',
+      level: (q as any)?.cognitiveLevel || (q as any)?.level || 'nhan_biet',
       points: q?.points || 1,
     };
   });
+
+  let resolvedPdfBase64 = attachedPdfBase64;
+  if (!resolvedPdfBase64 && attachedPdfUrl && typeof fetch === 'function') {
+    try {
+      const pdfRes = await fetch(attachedPdfUrl, { signal });
+      if (pdfRes.ok) {
+        const buf = await pdfRes.arrayBuffer();
+        if (buf.byteLength > 0 && buf.byteLength <= 10 * 1024 * 1024) {
+          const bytes = new Uint8Array(buf);
+          let binary = '';
+          const chunkSize = 0x8000;
+          for (let i = 0; i < bytes.length; i += chunkSize) {
+            binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+          }
+          resolvedPdfBase64 = btoa(binary);
+        }
+      }
+    } catch (e: any) {
+      if (signal?.aborted || e?.name === 'AbortError') throw e;
+      // Bỏ qua nếu không tải được PDF từ URL
+    }
+  }
+  const hasPdfBinary = Boolean(resolvedPdfBase64);
 
   const promptParts: string[] = [
     `Bạn là Chuyên Gia Thẩm Định Đề Thi Quốc Gia Việt Nam theo chuẩn Chương trình GDPT 2018 (Quy định Bộ GD&ĐT).`,
@@ -1130,7 +1190,7 @@ export async function auditExamOnline(options: OnlineAuditOptions): Promise<Exam
         : `Thẩm định ĐỘC LẬP TỪNG CÂU HỎI và ĐÁNH GIÁ TOÀN DIỆN bộ đề thi gồm ${questions.length} câu hỏi.`
     }`,
     examMeta ? `Thông tin đề thi: Tiêu đề "${examMeta.title || ''}", Khối: "${examMeta.grade || ''}", Môn: "${examMeta.subject || ''}"` : '',
-    attachedPdfUrl ? `Đề thi có đính kèm tệp PDF: ${attachedPdfUrl}. Phiếu trả lời được cung cấp trong danh sách câu hỏi.` : '',
+    hasPdfBinary ? `Đề thi có đính kèm tệp PDF. Phiếu trả lời được cung cấp trong danh sách câu hỏi.` : '',
     notebookContext ? `\nTÀI LIỆU HỌC LIỆU / NOTEBOOK THAM KHẢO (Kiểm tra đối chiếu chuẩn kiến thức):\n${notebookContext}\n` : '',
     textbookKnowledgeContext ? `\nKIẾN THỨC SÁCH GIÁO KHOA CHUẨN ĐƯỢC ĐỐI CHIẾU TRỰC TIẾP TỪ KHO TRI THỨC:\n${textbookKnowledgeContext}\n(LƯU Ý ĐẶC BIỆT: Bắt buộc đối chiếu tính chuẩn xác của các câu hỏi với phần trích dẫn SGK này. Nếu câu hỏi hoặc đáp án mâu thuẫn với định nghĩa, công thức SGK chuẩn ở trên thì đánh giá lỗi ngay).\n` : '',
     ``,
@@ -1191,8 +1251,8 @@ export async function auditExamOnline(options: OnlineAuditOptions): Promise<Exam
   ];
 
   const promptText = promptParts.join('\n');
-  const inlineData = attachedPdfBase64
-    ? { mimeType: 'application/pdf', data: attachedPdfBase64 }
+  const inlineData = resolvedPdfBase64
+    ? { mimeType: 'application/pdf', data: resolvedPdfBase64 }
     : undefined;
 
   const rawResult = await callGeminiApiDirect({
@@ -1200,6 +1260,8 @@ export async function auditExamOnline(options: OnlineAuditOptions): Promise<Exam
     apiKey,
     model: model || 'gemini-2.5-flash',
     inlineData,
+    signal,
+    timeoutMs,
   });
 
   const parsed = extractJsonFromText<any>(rawResult);
@@ -1249,25 +1311,25 @@ export async function auditExamOnline(options: OnlineAuditOptions): Promise<Exam
     finalCritiques = normalizedNewCritiques;
   }
 
-  // Đảm bảo tất cả các câu đều có critique
+  // Đảm bảo tất cả các câu đều có critique (không tự động chấm 10đ cho câu bị AI bỏ sót)
   questions.forEach((_, idx) => {
     if (!finalCritiques.some((c) => c.questionIndex === idx)) {
       finalCritiques.push({
         questionIndex: idx,
-        status: 'passed',
-        score: 10,
-        comment: 'Câu hỏi đạt chuẩn',
+        status: 'warning',
+        score: 0,
+        comment: 'Chưa được AI phản hồi (có thể do quá giới hạn độ dài). Vui lòng thẩm định lại câu này.',
         suggestedCorrection: '',
-        issues: [],
+        issues: ['Chưa có kết quả thẩm định từ AI'],
       });
     }
   });
   finalCritiques.sort((a, b) => a.questionIndex - b.questionIndex);
 
-  // Tính điểm tổng (Thang điểm 100) dựa trên trung bình điểm các câu hỏi
+  // Tính điểm tổng nhất quán (Thang điểm 100) dựa trên trung bình điểm các câu hỏi
   let calculatedScore = 100;
   if (finalCritiques.length > 0) {
-    const totalQuestionScore = finalCritiques.reduce((sum, c) => sum + (c.score ?? 10), 0);
+    const totalQuestionScore = finalCritiques.reduce((sum, c) => sum + (c.score ?? 0), 0);
     const avgScore10 = totalQuestionScore / finalCritiques.length;
     calculatedScore = Math.round(avgScore10 * 10);
   }
@@ -1275,7 +1337,7 @@ export async function auditExamOnline(options: OnlineAuditOptions): Promise<Exam
   // Nếu AI có trả về score toàn cục và không phải re-audit, lấy trung bình tính toán và AI để đảm bảo khách quan
   let finalScore = calculatedScore;
   if (!isReAuditSpecific && typeof parsed.score === 'number' && parsed.score >= 0 && parsed.score <= 100) {
-    finalScore = Math.round((calculatedScore + parsed.score) / 2);
+    finalScore = calculatedScore;
   }
 
   // QUY TẮC TRỪNG PHẠT NẶNG LỖI SAI KIẾN THỨC / SAI ĐÁP ÁN:

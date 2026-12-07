@@ -48,7 +48,35 @@ export const ProctoringManager: React.FC<ProctoringManagerProps> = ({
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const snapshotTimerRef = useRef<any>(null);
+  const snapshotTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef<boolean>(true);
+  const isSubmittedRef = useRef<boolean>(isSubmitted);
+  const onViolationLogRef = useRef(onViolationLog);
+  const onBlockAccessRef = useRef(onBlockAccess);
+
+  isSubmittedRef.current = isSubmitted;
+  onViolationLogRef.current = onViolationLog;
+  onBlockAccessRef.current = onBlockAccess;
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (snapshotTimerRef.current) {
+        clearTimeout(snapshotTimerRef.current);
+        snapshotTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const safeRequestFullscreen = () => {
+    try {
+      const rootEl = document.documentElement;
+      if (!document.fullscreenElement && typeof rootEl?.requestFullscreen === 'function') {
+        Promise.resolve(rootEl.requestFullscreen()).catch(() => {});
+      }
+    } catch {}
+  };
 
   // Check if current mode requires proctoring
   const isProctoringActive = Boolean(
@@ -73,7 +101,7 @@ export const ProctoringManager: React.FC<ProctoringManagerProps> = ({
       aiAnalysis,
     };
     setLogs((prev) => [item, ...prev].slice(0, 50));
-    if (onViolationLog) onViolationLog(item);
+    if (onViolationLogRef.current) onViolationLogRef.current(item);
   };
 
   // 1. Enforce Fullscreen & Tab Switch Detection
@@ -83,7 +111,7 @@ export const ProctoringManager: React.FC<ProctoringManagerProps> = ({
     const handleFullscreenChange = () => {
       const active = Boolean(document.fullscreenElement);
       setIsFullscreen(active);
-      if (!active && !isSubmitted && config?.recordScreenLog) {
+      if (!active && !isSubmittedRef.current && config?.recordScreenLog) {
         addLog(
           'SCREEN_FULLSCREEN_EXIT',
           'Thí sinh đã thoát khỏi chế độ toàn màn hình.',
@@ -93,7 +121,7 @@ export const ProctoringManager: React.FC<ProctoringManagerProps> = ({
     };
 
     const handleVisibilityChange = () => {
-      if (document.hidden && !isSubmitted && config?.recordScreenLog) {
+      if (document.hidden && !isSubmittedRef.current && config?.recordScreenLog) {
         addLog(
           'TAB_SWITCH',
           'Thí sinh đã chuyển sang tab trình duyệt hoặc ứng dụng khác.',
@@ -106,10 +134,8 @@ export const ProctoringManager: React.FC<ProctoringManagerProps> = ({
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     // Request fullscreen immediately
-    if (config?.recordScreenLog && !document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {
-        // May require user click on some browsers
-      });
+    if (config?.recordScreenLog) {
+      safeRequestFullscreen();
     }
 
     return () => {
@@ -130,6 +156,8 @@ export const ProctoringManager: React.FC<ProctoringManagerProps> = ({
     }
 
     let isMounted = true;
+    let audioInterval: ReturnType<typeof setInterval> | null = null;
+    let audioRestartTimeout: ReturnType<typeof setTimeout> | null = null;
 
     const initDevices = async () => {
       try {
@@ -138,6 +166,7 @@ export const ProctoringManager: React.FC<ProctoringManagerProps> = ({
         }
 
         const devices = await navigator.mediaDevices.enumerateDevices();
+        if (!isMounted) return;
         const videoInput = devices.some((d) => d.kind === 'videoinput');
 
         if (!videoInput) {
@@ -145,8 +174,8 @@ export const ProctoringManager: React.FC<ProctoringManagerProps> = ({
           const msg = 'Thiết bị không có Camera. Quy chế phòng thi yêu cầu phải có Camera để tham gia!';
           setCameraError(msg);
           addLog('NO_CAMERA', msg, 'high');
-          if (config?.requireCamera && onBlockAccess) {
-            onBlockAccess(msg);
+          if (config?.requireCamera && onBlockAccessRef.current) {
+            onBlockAccessRef.current(msg);
           }
           return;
         }
@@ -160,7 +189,7 @@ export const ProctoringManager: React.FC<ProctoringManagerProps> = ({
         };
 
         const stream = await navigator.mediaDevices.getUserMedia(constraints);
-        if (!isMounted) {
+        if (!isMounted || isSubmittedRef.current) {
           stream.getTracks().forEach((t) => t.stop());
           return;
         }
@@ -171,7 +200,7 @@ export const ProctoringManager: React.FC<ProctoringManagerProps> = ({
         }
 
         // Setup Audio Recorder if enabled
-        if (config?.recordAudio) {
+        if (config?.recordAudio && typeof MediaRecorder !== 'undefined') {
           try {
             const audioStream = new MediaStream(stream.getAudioTracks());
             const recorder = new MediaRecorder(audioStream);
@@ -186,34 +215,38 @@ export const ProctoringManager: React.FC<ProctoringManagerProps> = ({
             recorder.onstop = async () => {
               const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
               audioChunksRef.current = [];
-              analyzeProctoringAudio(audioBlob);
+              if (audioBlob.size > 0 && isMountedRef.current) {
+                analyzeProctoringAudio(audioBlob);
+              }
             };
 
-            // Record in 15-second cycles
+            // Record in 20-second cycles
             recorder.start();
-            const audioInterval = setInterval(() => {
+            audioInterval = setInterval(() => {
+              if (!isMounted || isSubmittedRef.current) return;
               if (recorder.state === 'recording') {
                 recorder.stop();
-                setTimeout(() => {
-                  if (mediaStreamRef.current && recorder.state === 'inactive') {
-                    recorder.start();
+                audioRestartTimeout = setTimeout(() => {
+                  if (isMounted && !isSubmittedRef.current && mediaStreamRef.current && recorder.state === 'inactive') {
+                    try {
+                      recorder.start();
+                    } catch {}
                   }
                 }, 500);
               }
             }, 20000);
-
-            return () => clearInterval(audioInterval);
           } catch (audioErr) {
             console.warn('Audio recorder setup warning:', audioErr);
           }
         }
       } catch (err: any) {
+        if (!isMounted) return;
         setHasCamera(false);
         const errMsg = err?.message || 'Không thể cấp quyền truy cập Camera/Microphone.';
         setCameraError(errMsg);
         addLog('NO_CAMERA', errMsg, 'high');
-        if (config?.requireCamera && onBlockAccess) {
-          onBlockAccess(errMsg);
+        if (config?.requireCamera && onBlockAccessRef.current) {
+          onBlockAccessRef.current(errMsg);
         }
       }
     };
@@ -222,6 +255,25 @@ export const ProctoringManager: React.FC<ProctoringManagerProps> = ({
 
     return () => {
       isMounted = false;
+      if (audioInterval) {
+        clearInterval(audioInterval);
+        audioInterval = null;
+      }
+      if (audioRestartTimeout) {
+        clearTimeout(audioRestartTimeout);
+        audioRestartTimeout = null;
+      }
+      if (audioRecorderRef.current) {
+        try {
+          if (audioRecorderRef.current.state !== 'inactive') {
+            audioRecorderRef.current.stop();
+          }
+        } catch {}
+        audioRecorderRef.current = null;
+      }
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
       if (mediaStreamRef.current) {
         mediaStreamRef.current.getTracks().forEach((t) => t.stop());
         mediaStreamRef.current = null;
@@ -230,8 +282,10 @@ export const ProctoringManager: React.FC<ProctoringManagerProps> = ({
   }, [isProctoringActive, activeCamFacing, config?.requireCamera, config?.recordAudio]);
 
   // 3. Random Snapshots & AI Analysis
-  const triggerRandomSnapshot = async () => {
-    if (!videoRef.current || !mediaStreamRef.current || isSubmitted) return;
+  const triggerRandomSnapshot = async (isCancelled?: () => boolean) => {
+    if (!isMountedRef.current || !videoRef.current || !mediaStreamRef.current || isSubmittedRef.current || isCancelled?.()) {
+      return;
+    }
 
     try {
       // 1. Capture Camera Frame
@@ -259,19 +313,32 @@ export const ProctoringManager: React.FC<ProctoringManagerProps> = ({
   useEffect(() => {
     if (!isProctoringActive || !config?.randomSnapshots || isSubmitted) return;
 
+    let cancelled = false;
+
     const scheduleNextSnapshot = () => {
+      if (cancelled || isSubmittedRef.current) return;
+      if (snapshotTimerRef.current) {
+        clearTimeout(snapshotTimerRef.current);
+        snapshotTimerRef.current = null;
+      }
       // Random interval between 20s and 60s
       const randomDelay = Math.floor(Math.random() * (60000 - 20000 + 1)) + 20000;
       snapshotTimerRef.current = setTimeout(async () => {
-        await triggerRandomSnapshot();
-        scheduleNextSnapshot();
+        await triggerRandomSnapshot(() => cancelled);
+        if (!cancelled && !isSubmittedRef.current) {
+          scheduleNextSnapshot();
+        }
       }, randomDelay);
     };
 
     scheduleNextSnapshot();
 
     return () => {
-      if (snapshotTimerRef.current) clearTimeout(snapshotTimerRef.current);
+      cancelled = true;
+      if (snapshotTimerRef.current) {
+        clearTimeout(snapshotTimerRef.current);
+        snapshotTimerRef.current = null;
+      }
     };
   }, [isProctoringActive, config?.randomSnapshots, isSubmitted, activeCamFacing]);
 
@@ -442,7 +509,7 @@ export const ProctoringManager: React.FC<ProctoringManagerProps> = ({
             {!isFullscreen && (
               <button
                 type="button"
-                onClick={() => document.documentElement.requestFullscreen().catch(() => {})}
+                onClick={safeRequestFullscreen}
                 className="text-rose-400 hover:text-rose-300 font-bold underline cursor-pointer"
               >
                 Bật lại

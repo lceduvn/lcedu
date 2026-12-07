@@ -272,7 +272,7 @@ function escapeHtml(str: string): string {
 export const InlineMathMarkdownEditor: React.FC<InlineMathMarkdownEditorProps> = ({
   value,
   onChange,
-  placeholder = 'Bấm để nhập nội dung (hỗ trợ công thức $...$ và Markdown)...',
+  placeholder = 'Nhập nội dung...',
   isTextarea = false,
   rows = 2,
   className = '',

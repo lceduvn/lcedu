@@ -9,6 +9,10 @@ interface QuestionBankModalProps {
   onClose: () => void;
   currentSubject?: string;
   currentGrade?: string;
+  personalOnly?: boolean;
+  ownerUid?: string;
+  ownerCodeId?: string;
+  ownerNdid?: string;
   onAddQuestionToExam: (q: Question) => void;
   onToast: (msg: string, isError?: boolean) => void;
 }
@@ -18,13 +22,17 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
   onClose,
   currentSubject = '',
   currentGrade = '',
+  personalOnly = false,
+  ownerUid = '',
+  ownerCodeId = '',
+  ownerNdid = '',
   onAddQuestionToExam,
   onToast,
 }) => {
   const [bankItems, setBankItems] = useState<QuestionBankItem[]>([]);
   const [loading, setLoading] = useState(false);
-  const [filterSubject, setFilterSubject] = useState(currentSubject);
-  const [filterGrade, setFilterGrade] = useState(currentGrade);
+  const [filterSubject, setFilterSubject] = useState(personalOnly ? '' : currentSubject);
+  const [filterGrade, setFilterGrade] = useState(personalOnly ? '' : currentGrade);
   const [searchQuery, setSearchQuery] = useState('');
   const [addedIds, setAddedIds] = useState<Set<string>>(new Set());
 
@@ -32,12 +40,16 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
     if (isOpen) {
       loadBank();
     }
-  }, [isOpen, filterSubject, filterGrade]);
+  }, [isOpen, filterSubject, filterGrade, personalOnly, ownerUid, ownerCodeId, ownerNdid]);
 
   const loadBank = async () => {
     setLoading(true);
     try {
-      const items = await fetchQuestionBank(filterSubject || undefined, filterGrade || undefined);
+      const items = await fetchQuestionBank(
+        filterSubject || undefined,
+        filterGrade || undefined,
+        personalOnly ? { uid: ownerUid, codeId: ownerCodeId, ndid: ownerNdid } : undefined
+      );
       setBankItems(items);
     } catch (e: any) {
       onToast('Lỗi tải ngân hàng câu hỏi: ' + (e?.message || e), true);
@@ -73,9 +85,13 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
               <Database className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-extrabold text-slate-900 text-sm">Ngân Hàng Câu Hỏi Dùng Chung</h3>
+              <h3 className="font-extrabold text-slate-900 text-sm">
+                {personalOnly ? 'Kho Câu Hỏi Cá Nhân' : 'Ngân Hàng Câu Hỏi Dùng Chung'}
+              </h3>
               <p className="text-[11px] text-slate-500">
-                Tìm kiếm và tái sử dụng các câu hỏi đã lưu theo môn học và khối lớp
+                {personalOnly
+                  ? 'Chỉ hiển thị các câu hỏi do chính bạn lưu vào kho cá nhân'
+                  : 'Tìm kiếm và tái sử dụng các câu hỏi đã lưu theo môn học và khối lớp'}
               </p>
             </div>
           </div>

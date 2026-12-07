@@ -9,6 +9,7 @@ import {
   Flame,
   Clock,
   ShieldCheck,
+  ShieldAlert,
   CheckCircle2,
   Users,
   Settings2,
@@ -678,6 +679,14 @@ export const PostsTab: React.FC<PostsTabProps> = ({
                             <BarChart3 className="w-3.5 h-3.5" />
                           </button>
 
+                          <a
+                            href={`/teacher/proctoring?examId=${encodeURIComponent(quiz.id)}`}
+                            className="p-1.5 text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
+                            title="Giám sát phòng thi & Video bằng chứng"
+                          >
+                            <ShieldAlert className="w-3.5 h-3.5" />
+                          </a>
+
                           {canDelete && (
                             <button
                               type="button"
@@ -975,6 +984,14 @@ export const PostsTab: React.FC<PostsTabProps> = ({
                     >
                       <BarChart3 className="w-3.5 h-3.5" />
                     </button>
+
+                    <a
+                      href={`/teacher/proctoring?examId=${encodeURIComponent(quiz.id)}`}
+                      className="p-1.5 bg-slate-50 hover:bg-rose-50 text-slate-600 hover:text-rose-600 rounded-lg transition-all border border-slate-200/60"
+                      title="Giám sát phòng thi & Video bằng chứng"
+                    >
+                      <ShieldAlert className="w-3.5 h-3.5" />
+                    </a>
                   </div>
 
                   {canDelete && (

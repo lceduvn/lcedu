@@ -8,6 +8,7 @@ import { PhysicsLabApp } from '../../components/PhysicsLab/PhysicsLabApp';
 import { StudentExamApp } from './StudentExamApp';
 import { TeacherEduApp } from './TeacherEduApp';
 import { TeacherHubApp } from './TeacherHubApp';
+import { TeacherProctoringApp } from './TeacherProctoringApp';
 import { ClassEduApp } from './ClassEduApp';
 import { AdminEduApp } from './AdminEduApp';
 import { TeacherQuizApp } from './components/quiz/TeacherQuizApp';
@@ -38,12 +39,17 @@ import { MicrosoftViewerLabApp } from '../../learn/MicrosoftViewerLabApp';
 import { OpenSourceCreditsApp } from '../../components/OpenSourceCreditsApp';
 import { ReloginNoticeModal } from '../../components/ReloginNoticeModal';
 import HomePage from '../../pages/HomePage';
+import { BetaHubPage } from './components/beta/BetaHubPage';
 
 function cleanPathname(pathname: string): string {
   let p = (pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
   if (p === '/edu' || p === '/edu/') return '/';
   if (p.startsWith('/edu/')) {
     p = p.substring(4) || '/';
+  }
+  if (p === '/beta') return '/beta';
+  if (p.startsWith('/beta/')) {
+    p = p.substring(5) || '/';
   }
   return p;
 }
@@ -52,6 +58,7 @@ function isAppShellPath(pathname: string): boolean {
   const p = cleanPathname(pathname);
   return (
     p === '/' ||
+    p === '/beta' ||
     p === '/index.html' ||
     p === '/404' ||
     p === '/404.html' ||
@@ -166,7 +173,9 @@ export function AppShell() {
       }
 
       let p = cleanPathname(url.pathname);
-      const cleanUrl = p + (url.search || '') + (url.hash || '');
+      const hasBetaPrefix = url.pathname.toLowerCase().startsWith('/beta');
+      const browserPath = hasBetaPrefix && p !== '/beta' ? `/beta${p === '/' ? '' : p}` : p;
+      const cleanUrl = browserPath + (url.search || '') + (url.hash || '');
 
       if (replace) {
         window.history.replaceState(null, '', cleanUrl);
@@ -298,6 +307,9 @@ export function AppShell() {
     } else if (p.startsWith('/learn') || p.startsWith('/teacher/learn')) {
       title = 'Tài Liệu Học Tập & Bài Giảng Trực Tuyến | LC Edu';
       desc = 'Kho tài liệu học tập, bài giảng đa phương tiện, đồ thị LaTeX và tương tác trực tuyến trên LC Edu.';
+    } else if (p.startsWith('/teacher/proctoring')) {
+      title = 'Giám Sát Phòng Thi Trực Tuyến | LC Edu';
+      desc = 'Trung tâm giám sát phòng thi trực tiếp, phân tích vi phạm và bằng chứng video trên LC Edu.';
     } else if (p.startsWith('/teacher')) {
       title = 'Cổng Giáo Viên | LC Edu';
       desc = 'Quản lý đề thi, lớp học và tổ chức phòng thi trực tuyến dành cho giáo viên.';
@@ -337,7 +349,16 @@ export function AppShell() {
       return <ClassEduApp key="/teacher/class" isTeacherMode={true} />;
     }
 
+    // 2.2. Dedicated Teacher Exam Proctoring Center: /teacher/proctoring
+    if (currentPath.startsWith('/teacher/proctoring')) {
+      return <TeacherProctoringApp key="/teacher/proctoring" />;
+    }
+
     // 2.4. Redirect legacy /quiz/teacher to /teacher/quiz
+    if (currentPath === '/beta') {
+      return <BetaHubPage />;
+    }
+
     if (currentPath === '/quiz/teacher' || currentPath.startsWith('/quiz/teacher/')) {
       const sub = currentPath.replace(/^\/quiz\/teacher/, '');
       const target = '/teacher/quiz' + sub;

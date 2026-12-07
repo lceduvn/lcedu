@@ -12,6 +12,8 @@ import {
   canUserTakeQuiz,
   canUserSeeQuizInList,
   getStudentAttemptCount,
+  checkExamBanStatus,
+  fetchProgressMediaSegments,
   submitStudentExam,
   logExamActionRealtime,
 } from './services/firebaseService';
@@ -243,8 +245,22 @@ export const StudentExamApp: React.FC = () => {
         return;
       }
 
-      // Check maxAttempts limit if user is logged in
+      // Check exam ban status & maxAttempts limit if user is logged in
       const qProctoring = record.proctoring || record.quizData?.proctoring || record.quizData?.config?.proctoring;
+      const studentIdentityKey = effectiveUser?.ndid || effectiveUser?.lcid || effectiveUser?.codeId;
+      if (qProctoring?.enabled && studentIdentityKey) {
+        try {
+          const banState = await checkExamBanStatus(record.id, studentIdentityKey);
+          if (banState.isBanned) {
+            const expiryMsg =
+              banState.bannedUntilMs && banState.bannedUntilMs > 0
+                ? ` (Mở khóa vào lúc ${new Date(banState.bannedUntilMs).toLocaleString('vi-VN')})`
+                : ' (Cấm thi vĩnh viễn cho tới khi giáo viên mở khóa)';
+            setError(`${banState.reason || 'Bạn đang bị đình chỉ thi ở đề thi này.'}${expiryMsg}`);
+            return;
+          }
+        } catch (_) {}
+      }
       if (qProctoring?.maxAttempts && qProctoring.maxAttempts > 0 && effectiveUser?.ndid) {
         try {
           const attempts = await getStudentAttemptCount(record.id, effectiveUser.ndid);
@@ -570,8 +586,10 @@ export const StudentExamApp: React.FC = () => {
                       const target = pendingProctoringStart;
                       setPendingProctoringStart(null);
                       setPreflightStatus('idle');
-                      document.documentElement.requestFullscreen?.().catch(() => {});
-                      (navigator as any).keyboard?.lock?.(['Escape', 'F11']).catch(() => {});
+                      try {
+                        Promise.resolve(document.documentElement.requestFullscreen?.()).catch(() => {});
+                        Promise.resolve((navigator as any).keyboard?.lock?.(['Escape', 'F11'])).catch(() => {});
+                      } catch {}
                       setRunnerMode(target.mode);
                       setSamplingMode(target.sampling);
                       if (target.variantCode) setSelectedVariantCode(target.variantCode);
@@ -650,6 +668,7 @@ export const StudentExamApp: React.FC = () => {
             try {
               const studentNdid = user?.ndid || 'Thí sinh tự do';
               const studentName = user?.fullname || user?.displayName || user?.ndid || 'Học sinh';
+              const cloudSegments = await fetchProgressMediaSegments(quiz.id, studentNdid).catch(() => []);
               await submitStudentExam({
                 examId: quiz.id,
                 examTitle: quiz.title || qData.title || 'Đề thi trực tuyến',
@@ -666,6 +685,7 @@ export const StudentExamApp: React.FC = () => {
                 answers: subData.userAnswers,
                 userAnswers: subData.userAnswers,
                 proctoringLogs: subData.proctoringLogs,
+                proctoringMediaSegments: cloudSegments.length > 0 ? cloudSegments : undefined,
                 runnerMode: subData.runnerMode,
                 testSamplingMode: subData.testSamplingMode,
                 examSessionId,

@@ -11,6 +11,15 @@ export default defineConfig(({mode}) => {
       react(),
       tailwindcss(),
       {
+        name: 'skip-prebuilt-dist-transform',
+        enforce: 'pre',
+        resolveId(id, _importer, options) {
+          if (!options?.scan && id.startsWith('/assets/') && id.includes('-dist/')) {
+            return { id, external: true };
+          }
+        },
+      },
+      {
         name: 'static-dist-css-server',
         configureServer(server) {
           server.middlewares.use((req, res, next) => {
@@ -90,6 +99,20 @@ export default defineConfig(({mode}) => {
             }
 
             // Rewrite dynamic route segments on localhost
+            if (
+              (urlPath === '/teacher/quiz' ||
+                urlPath.startsWith('/teacher/quiz/') ||
+                urlPath === '/teacher/proctoring' ||
+                urlPath.startsWith('/teacher/proctoring/')) &&
+              !urlPath.endsWith('.html')
+            ) {
+              req.url = '/teacher/index.html' + (rawUrl.includes('?') ? rawUrl.slice(rawUrl.indexOf('?')) : '');
+              return next();
+            }
+            if ((urlPath === '/quiz' || urlPath.startsWith('/quiz/')) && !urlPath.endsWith('.html')) {
+              req.url = '/quiz/index.html' + (rawUrl.includes('?') ? rawUrl.slice(rawUrl.indexOf('?')) : '');
+              return next();
+            }
             if (urlPath.startsWith('/edu/teacher/class/') && !urlPath.endsWith('.html')) {
               req.url = '/edu/teacher/class/index.html' + (rawUrl.includes('?') ? rawUrl.slice(rawUrl.indexOf('?')) : '');
               return next();

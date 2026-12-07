@@ -99,10 +99,15 @@ export interface QuizRoom {
   status: RoomStatus;
   mode: PlayMode;
   hostCurrentQuestionIndex?: number; // Vị trí câu hỏi hiện tại mà giáo viên đang chiếu (ở chế độ instructor)
-  hostQuestionStartedAt?: number; // Thời điểm bắt đầu câu hỏi hiện tại (epoch ms)
+  hostQuestionStartedAt?: number; // Thời điểm bắt đầu câu hỏi hiện tại (epoch ms, server-aligned)
+  hostQuestionEndsAt?: number; // Thời điểm kết thúc câu hỏi hiện tại (epoch ms, server-aligned)
   hostQuestionTimeLimit?: number; // Thời gian quy định câu hỏi hiện tại (giây)
   hostShowAnswer?: boolean; // Giáo viên có đang hiển thị đáp án đúng không
   hostIsPaused?: boolean; // Trạng thái tạm dừng đếm ngược của giáo viên
+  hostPausedRemainingMs?: number | null; // Thời gian câu hỏi còn lại (ms) khi tạm dừng
+  hostPausedCountdownMs?: number | null; // Thời gian đếm ngược 3-2-1 còn lại (ms) khi tạm dừng
+  countdownStartedAt?: number; // Thời điểm bắt đầu đếm ngược 3-2-1 (epoch ms, server-aligned)
+  countdownDurationMs?: number; // Thời lượng đếm ngược 3-2-1 (mặc định 3000ms)
   settings: RoomSettings;
   questions: QuizQuestion[];
   players: Record<string, RoomPlayer>;

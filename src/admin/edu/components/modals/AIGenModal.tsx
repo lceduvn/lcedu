@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Sparkles,
   Copy,
@@ -34,6 +34,7 @@ import {
   normalizeShortDecimalAnswer,
   isValidShortDecimalAnswer,
   callGeminiApiDirect,
+  extractTextFromDocx,
 } from '../../services/aiService';
 import type { Question, PassageContext, RubricStep, ExamStructure } from '../../types';
 
@@ -101,6 +102,12 @@ export const AIGenModal: React.FC<AIGenModalProps> = ({
   const [matrixVDC, setMatrixVDC] = useState(10);
 
   const [jsonInput, setJsonInput] = useState('');
+  const [attachedMedia, setAttachedMedia] = useState<{
+    name: string;
+    mimeType: string;
+    data: string;
+    size: number;
+  } | null>(null);
   const [isCallingApi, setIsCallingApi] = useState(false);
   const [geminiApiKey, setGeminiApiKey] = useState(() => {
     try {
@@ -114,6 +121,8 @@ export const AIGenModal: React.FC<AIGenModalProps> = ({
     }
   });
   const [showApiKeyInput, setShowApiKeyInput] = useState(false);
+  const genRequestIdRef = useRef(0);
+  const genAbortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     try {
@@ -122,6 +131,17 @@ export const AIGenModal: React.FC<AIGenModalProps> = ({
       }
     } catch (_) {}
   }, [geminiApiKey]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      genAbortControllerRef.current?.abort();
+      genAbortControllerRef.current = null;
+    }
+    return () => {
+      genAbortControllerRef.current?.abort();
+      genAbortControllerRef.current = null;
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -185,9 +205,64 @@ export const AIGenModal: React.FC<AIGenModalProps> = ({
       ? activeCountsList.join(', ')
       : `${count} câu tự chọn`;
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    const maxBytes = 10 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      notify('Tệp tin vượt quá giới hạn 10MB. Vui lòng chọn tệp nhỏ hơn.', true);
+      e.target.value = '';
+      return;
+    }
+
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith('.docx')) {
+      try {
+        notify(`Đang trích xuất nội dung từ "${file.name}"...`);
+        const extracted = await extractTextFromDocx(file);
+        if (!extracted.trim()) {
+          notify('Không tìm thấy nội dung văn bản trong tệp Word.', true);
+          return;
+        }
+        setSourceText(extracted);
+        notify(`Đã nạp file "${file.name}" (${(file.size / 1024).toFixed(1)} KB)`);
+      } catch (err: any) {
+        notify('Lỗi đọc tệp Word: ' + (err?.message || 'Không xác định'), true);
+      }
+      return;
+    }
+
+    if (lowerName.endsWith('.pdf') || file.type.startsWith('image/')) {
+      const allowedImageTypes = ['image/png', 'image/jpeg', 'image/webp'];
+      const mimeType = lowerName.endsWith('.pdf') ? 'application/pdf' : file.type;
+      if (!lowerName.endsWith('.pdf') && !allowedImageTypes.includes(mimeType)) {
+        notify('Chỉ hỗ trợ ảnh PNG, JPG, WEBP hoặc tệp PDF.', true);
+        e.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const dataUrl = event.target?.result as string;
+        const base64 = dataUrl?.split(',')[1] || '';
+        if (base64) {
+          setAttachedMedia({ name: file.name, mimeType, data: base64, size: file.size });
+          notify(`Đã đính kèm "${file.name}" (${(file.size / 1024).toFixed(1)} KB) để AI phân tích đa phương thức.`);
+        }
+      };
+      reader.onerror = () => {
+        notify('Không thể đọc tệp đính kèm.', true);
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+
+    if (lowerName.endsWith('.doc')) {
+      notify('Định dạng .doc cũ chưa được hỗ trợ. Vui lòng chuyển sang .docx, .pdf, ảnh hoặc dán văn bản.', true);
+      e.target.value = '';
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (event) => {
       const text = event.target?.result as string;
@@ -250,8 +325,8 @@ export const AIGenModal: React.FC<AIGenModalProps> = ({
   };
 
   const handleGenerateDirectly = async () => {
-    if ((genMode === 'from_file' || genMode === 'digitize') && !sourceText.trim()) {
-      notify('Vui lòng dán hoặc tải lên nội dung tài liệu / đề thi nguồn.', true);
+    if ((genMode === 'from_file' || genMode === 'digitize') && !sourceText.trim() && !attachedMedia) {
+      notify('Vui lòng dán hoặc tải lên nội dung tài liệu / đề thi / ảnh nguồn.', true);
       return;
     }
 
@@ -288,34 +363,48 @@ export const AIGenModal: React.FC<AIGenModalProps> = ({
         : undefined,
     });
 
+    genAbortControllerRef.current?.abort();
+    const controller = new AbortController();
+    genAbortControllerRef.current = controller;
+    const reqId = ++genRequestIdRef.current;
+
     setIsCallingApi(true);
     notify('Đang kết nối Gemini AI để phân tích kiến thức và sinh đề thi...');
 
     try {
-      const res = await callGeminiApiDirect({
+      const rawText = await callGeminiApiDirect({
         prompt: promptText,
         apiKey: geminiApiKey.trim() || undefined,
+        inlineData: attachedMedia
+          ? { mimeType: attachedMedia.mimeType, data: attachedMedia.data }
+          : undefined,
+        signal: controller.signal,
       });
 
-      if (!res || !res.text) {
+      if (reqId !== genRequestIdRef.current || controller.signal.aborted) return;
+
+      if (!rawText || !rawText.trim()) {
         notify('Không nhận được phản hồi từ Gemini API.', true);
         return;
       }
 
-      setJsonInput(res.text);
+      setJsonInput(rawText);
       notify('Gemini AI đã hoàn thành tạo đề! Đang tự động phân tích dữ liệu...');
 
       // Thử tự động nạp vào đề thi nếu parse thành công
       try {
-        const parsed = robustJsonParse(res.text);
+        const parsed = robustJsonParse(rawText);
         if (parsed) {
           notify('Đã tạo thành công! Bạn có thể xem trước nội dung hoặc bấm "Nạp câu hỏi vào đề".');
         }
       } catch (_) {}
     } catch (err: any) {
+      if (reqId !== genRequestIdRef.current || controller.signal.aborted || err?.name === 'AbortError') return;
       notify('Lỗi khi gọi Gemini API: ' + (err.message || 'Không thể kết nối'), true);
     } finally {
-      setIsCallingApi(false);
+      if (reqId === genRequestIdRef.current) {
+        setIsCallingApi(false);
+      }
     }
   };
 
@@ -380,7 +469,17 @@ export const AIGenModal: React.FC<AIGenModalProps> = ({
       rawQuestions.forEach((q: any) => {
         if (!q.question) return;
         const type = q.type || 'multiple';
-        const cog = q.cognitiveLevel;
+        const rawCog = String(q.cognitiveLevel || q.level || '').toLowerCase().trim();
+        const cog: Question['cognitiveLevel'] =
+          rawCog === 'nb' || rawCog === 'nhan_biet' || rawCog.includes('nhận biết')
+            ? 'nhan_biet'
+            : rawCog === 'th' || rawCog === 'thong_hieu' || rawCog.includes('thông hiểu')
+            ? 'thong_hieu'
+            : rawCog === 'vdc' || rawCog === 'van_dung_cao' || rawCog.includes('vận dụng cao')
+            ? 'van_dung_cao'
+            : rawCog === 'vd' || rawCog === 'van_dung' || rawCog.includes('vận dụng')
+            ? 'van_dung'
+            : undefined;
         const qPoints =
           q.points !== undefined
             ? Number(q.points)

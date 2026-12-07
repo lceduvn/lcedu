@@ -3,6 +3,11 @@ import { getFirebaseInstance } from '../../services/firebaseService';
 
 const ROOM_STORAGE_PREFIX = 'quiz_lc_room_';
 const MY_QUIZZES_STORAGE = 'quiz_lc_my_quizzes_v2';
+export const QUIZ_START_COUNTDOWN_MS = 3000;
+
+let serverClockOffsetMs = 0;
+let pendingClockProbeLocalMs: number | null = null;
+let pendingClockProbePlayerId: string | null = null;
 
 // Hàm làm sạch dữ liệu đệ quy: loại bỏ hoàn toàn các trường undefined tránh crash Firestore SDK
 export function cleanFirestoreData<T>(obj: T): T {
@@ -24,14 +29,20 @@ export function cleanFirestoreData<T>(obj: T): T {
 
 async function getFirestoreModules() {
   const { db, auth } = await getFirebaseInstance();
+  if (!db) {
+    return { db: null, auth, fs: null as any };
+  }
   const firestoreModule = await import(
     'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
   );
   return { db, auth, fs: firestoreModule };
 }
 
+let anonymousAuthUnavailable = false;
+
 // Đảm bảo client có Auth
 async function ensureAuthenticated() {
+  if (anonymousAuthUnavailable) return;
   try {
     const { auth } = await getFirebaseInstance();
     if (auth && !auth.currentUser) {
@@ -41,6 +52,7 @@ async function ensureAuthenticated() {
       await authModule.signInAnonymously(auth);
     }
   } catch (err) {
+    anonymousAuthUnavailable = true;
     console.warn('[Quiz LC Realtime] Anonymous auth notice:', err);
   }
 }
@@ -163,6 +175,11 @@ export function convertExamQuestionToQuizLC(q: any, index: number): QuizQuestion
 }
 
 export const quizRealtimeService = {
+  // Thời gian đồng bộ theo đồng hồ server (fallback về Date.now() nếu chưa hiệu chuẩn)
+  getServerNow: (): number => {
+    return Date.now() + serverClockOffsetMs;
+  },
+
   // Tạo mã Quiz LC ngắn gọn 6 ký tự ngẫu nhiên (chuẩn slug tương tự exam)
   generateShortQuizId: (length = 6): string => {
     const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -189,6 +206,7 @@ export const quizRealtimeService = {
 
     const initialQ = quiz.questions && quiz.questions.length > 0 ? quiz.questions[0] : null;
     const initialTimeLimit = initialQ?.timeLimit || 20;
+    const now = quizRealtimeService.getServerNow();
 
     const room: QuizRoom = {
       pin,
@@ -201,21 +219,31 @@ export const quizRealtimeService = {
       mode: settings.mode || 'classic',
       hostCurrentQuestionIndex: 0,
       hostQuestionStartedAt: 0,
+      hostQuestionEndsAt: 0,
       hostQuestionTimeLimit: initialTimeLimit,
       hostShowAnswer: false,
       hostIsPaused: false,
+      hostPausedRemainingMs: null,
+      hostPausedCountdownMs: null,
       settings,
       questions: quiz.questions,
       players: {},
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
+      createdAt: now,
+      updatedAt: now,
     };
 
     try {
       const { db, fs } = await getFirestoreModules();
       if (db) {
         const roomRef = fs.doc(db, 'quiz_rooms', pin);
-        await fs.setDoc(roomRef, cleanFirestoreData(room));
+        const tBefore = Date.now();
+        pendingClockProbePlayerId = '__host__';
+        pendingClockProbeLocalMs = tBefore;
+        await fs.setDoc(roomRef, {
+          ...cleanFirestoreData(room),
+          hostClockProbe: fs.serverTimestamp(),
+        });
+        pendingClockProbeLocalMs = Math.round((tBefore + Date.now()) / 2);
       }
     } catch (err) {
       console.warn('[Quiz LC Realtime] Lưu Firestore thất bại, fallback sang localStorage:', err);
@@ -232,62 +260,93 @@ export const quizRealtimeService = {
   // 2. Giáo viên cập nhật cài đặt chế độ phòng (Chỉ Giáo Viên có quyền)
   updateRoomSettings: async (pin: string, newSettings: Partial<RoomSettings>): Promise<void> => {
     await ensureAuthenticated();
+    let mergedSettings: RoomSettings | null = null;
+    try {
+      const raw = localStorage.getItem(ROOM_STORAGE_PREFIX + pin);
+      if (raw) {
+        const room: QuizRoom = JSON.parse(raw);
+        mergedSettings = { ...room.settings, ...newSettings };
+        room.settings = mergedSettings;
+        if (newSettings.mode) room.mode = newSettings.mode;
+        room.updatedAt = quizRealtimeService.getServerNow();
+        localStorage.setItem(ROOM_STORAGE_PREFIX + pin, JSON.stringify(room));
+        window.dispatchEvent(new CustomEvent('quiz-lc-room-updated', { detail: { pin, room } }));
+      }
+    } catch (_) {}
+
     try {
       const { db, fs } = await getFirestoreModules();
       if (db) {
         const roomRef = fs.doc(db, 'quiz_rooms', pin);
+        if (!mergedSettings) {
+          const snap = await fs.getDoc(roomRef);
+          const existingSettings = snap.exists() ? (snap.data()?.settings || {}) : {};
+          mergedSettings = { ...existingSettings, ...newSettings };
+        }
         await fs.updateDoc(roomRef, cleanFirestoreData({
-          settings: newSettings,
-          mode: newSettings.mode || 'classic',
-          updatedAt: Date.now(),
+          settings: mergedSettings,
+          mode: mergedSettings.mode || 'classic',
+          updatedAt: quizRealtimeService.getServerNow(),
         }));
       }
     } catch (err) {
       console.warn('[Quiz LC] Update settings error, fallback local:', err);
     }
-
-    try {
-      const raw = localStorage.getItem(ROOM_STORAGE_PREFIX + pin);
-      if (raw) {
-        const room: QuizRoom = JSON.parse(raw);
-        room.settings = { ...room.settings, ...newSettings };
-        if (newSettings.mode) room.mode = newSettings.mode;
-        room.updatedAt = Date.now();
-        localStorage.setItem(ROOM_STORAGE_PREFIX + pin, JSON.stringify(room));
-        window.dispatchEvent(new CustomEvent('quiz-lc-room-updated', { detail: { pin, room } }));
-      }
-    } catch (_) {}
   },
 
-  // 3b. Kiểm tra phòng có hợp lệ không (trước khi join)
-  checkRoomExists: async (pin: string): Promise<{ exists: boolean; status?: string; allowGuest?: boolean; title?: string }> => {
+  // 3a. Lấy toàn bộ thông tin phòng hiện tại
+  getRoom: async (pin: string): Promise<QuizRoom | null> => {
     try {
       await ensureAuthenticated();
       const { db, fs } = await getFirestoreModules();
-      if (!db) return { exists: false };
-
-      const roomRef = fs.doc(db, 'quiz_rooms', pin);
-      const snap = await fs.getDoc(roomRef);
-      if (!snap.exists()) return { exists: false };
-
-      const data = snap.data();
-      return {
-        exists: true,
-        status: data?.status,
-        allowGuest: data?.settings?.allowGuest !== false, // default true
-        title: data?.title,
-      };
-    } catch (_) {
-      // Fallback: thử LocalStorage
-      try {
-        const raw = localStorage.getItem(ROOM_STORAGE_PREFIX + pin);
-        if (raw) {
-          const room = JSON.parse(raw);
-          return { exists: true, status: room?.status, allowGuest: room?.settings?.allowGuest !== false, title: room?.title };
+      if (db) {
+        const snap = await fs.getDoc(fs.doc(db, 'quiz_rooms', pin));
+        if (snap.exists()) {
+          return snap.data() as QuizRoom;
         }
-      } catch (_) {}
-      return { exists: false };
-    }
+      }
+    } catch (_) {}
+    try {
+      const raw = localStorage.getItem(ROOM_STORAGE_PREFIX + pin);
+      if (raw) return JSON.parse(raw) as QuizRoom;
+    } catch (_) {}
+    return null;
+  },
+
+  // 3b. Kiểm tra phòng có hợp lệ không (trước khi join)
+  checkRoomExists: async (pin: string): Promise<{ exists: boolean; status?: string; allowGuest?: boolean; title?: string; room?: QuizRoom }> => {
+    try {
+      await ensureAuthenticated();
+      const { db, fs } = await getFirestoreModules();
+      if (db) {
+        const roomRef = fs.doc(db, 'quiz_rooms', pin);
+        const snap = await fs.getDoc(roomRef);
+        if (snap.exists()) {
+          const data = snap.data() as QuizRoom;
+          return {
+            exists: true,
+            status: data?.status,
+            allowGuest: data?.settings?.allowGuest !== false,
+            title: data?.title,
+            room: data,
+          };
+        }
+      }
+    } catch (_) {}
+    try {
+      const raw = localStorage.getItem(ROOM_STORAGE_PREFIX + pin);
+      if (raw) {
+        const room = JSON.parse(raw) as QuizRoom;
+        return {
+          exists: true,
+          status: room?.status,
+          allowGuest: room?.settings?.allowGuest !== false,
+          title: room?.title,
+          room,
+        };
+      }
+    } catch (_) {}
+    return { exists: false };
   },
 
   // 3. Lắng nghe thay đổi của phòng theo thời gian thực (Realtime Listener)
@@ -319,7 +378,26 @@ export const quizRealtimeService = {
             roomRef,
             (snap: any) => {
               if (snap.exists()) {
-                const data = snap.data() as QuizRoom;
+                const rawData = snap.data();
+                // Hiệu chuẩn độ lệch đồng hồ server nếu có serverTimestamp của chính client này vừa ghi
+                if (!snap.metadata?.hasPendingWrites && pendingClockProbeLocalMs !== null) {
+                  let probeTs: any = null;
+                  if (pendingClockProbePlayerId === '__host__') {
+                    probeTs = rawData?.hostClockProbe;
+                  } else if (pendingClockProbePlayerId) {
+                    probeTs = rawData?.players?.[pendingClockProbePlayerId]?.joinedServerAt;
+                  }
+                  if (probeTs && typeof probeTs.toMillis === 'function') {
+                    const serverMs = probeTs.toMillis();
+                    const candidateOffset = serverMs - pendingClockProbeLocalMs;
+                    if (Math.abs(Date.now() - pendingClockProbeLocalMs) < 15000) {
+                      serverClockOffsetMs = candidateOffset;
+                    }
+                    pendingClockProbeLocalMs = null;
+                    pendingClockProbePlayerId = null;
+                  }
+                }
+                const data = rawData as QuizRoom;
                 try {
                   localStorage.setItem(ROOM_STORAGE_PREFIX + pin, JSON.stringify(data));
                 } catch (_) {}
@@ -364,6 +442,7 @@ export const quizRealtimeService = {
     playerInfo: { id: string; name: string; lcid?: string; codeId?: string; avatar: string }
   ): Promise<RoomPlayer> => {
     await ensureAuthenticated();
+    const now = quizRealtimeService.getServerNow();
 
     const newPlayer: RoomPlayer = {
       id: playerInfo.id,
@@ -377,51 +456,76 @@ export const quizRealtimeService = {
       currentQuestionIndex: 0,
       isFinished: false,
       answers: {},
-      joinedAt: Date.now(),
-      lastPing: Date.now(),
+      joinedAt: now,
+      lastPing: now,
     };
 
     try {
       const { db, fs } = await getFirestoreModules();
       if (db) {
         const roomRef = fs.doc(db, 'quiz_rooms', pin);
-        await fs.updateDoc(roomRef, cleanFirestoreData({
-          [`players.${newPlayer.id}`]: cleanFirestoreData(newPlayer),
-          updatedAt: Date.now(),
-        }));
+        const tBefore = Date.now();
+        pendingClockProbePlayerId = newPlayer.id;
+        pendingClockProbeLocalMs = tBefore;
+        await fs.updateDoc(roomRef, {
+          ...cleanFirestoreData({
+            [`players.${newPlayer.id}`]: cleanFirestoreData(newPlayer),
+            updatedAt: now,
+          }),
+          [`players.${newPlayer.id}.joinedServerAt`]: fs.serverTimestamp(),
+        });
+        pendingClockProbeLocalMs = Math.round((tBefore + Date.now()) / 2);
       }
     } catch (err) {
       console.warn('[Quiz LC] Update Firestore join error, fallback local:', err);
-      try {
-        const raw = localStorage.getItem(ROOM_STORAGE_PREFIX + pin);
-        if (raw) {
-          const room: QuizRoom = JSON.parse(raw);
-          if (!room.players) room.players = {};
-          room.players[newPlayer.id] = newPlayer;
-          room.updatedAt = Date.now();
-          localStorage.setItem(ROOM_STORAGE_PREFIX + pin, JSON.stringify(room));
-          window.dispatchEvent(new CustomEvent('quiz-lc-room-updated', { detail: { pin, room } }));
-        }
-      } catch (_) {}
     }
+
+    try {
+      const raw = localStorage.getItem(ROOM_STORAGE_PREFIX + pin);
+      if (raw) {
+        const room: QuizRoom = JSON.parse(raw);
+        if (!room.players) room.players = {};
+        room.players[newPlayer.id] = newPlayer;
+        room.updatedAt = now;
+        localStorage.setItem(ROOM_STORAGE_PREFIX + pin, JSON.stringify(room));
+        window.dispatchEvent(new CustomEvent('quiz-lc-room-updated', { detail: { pin, room } }));
+      }
+    } catch (_) {}
 
     return newPlayer;
   },
 
-  // 5. Giáo viên bấm "Bắt đầu trận đấu"
+  // 5. Giáo viên bấm "Bắt đầu trận đấu" (Đồng bộ đếm ngược 3-2-1 trên cả GV và HS)
   startRoom: async (pin: string, firstQTimeLimit: number = 20): Promise<void> => {
     await ensureAuthenticated();
-    const now = Date.now();
+    const now = quizRealtimeService.getServerNow();
+    const countdownDurationMs = QUIZ_START_COUNTDOWN_MS;
+    const questionStartAt = now + countdownDurationMs;
+    const questionEndAt = questionStartAt + firstQTimeLimit * 1000;
     const updateData = {
-      status: 'playing',
+      status: 'playing' as const,
       hostCurrentQuestionIndex: 0,
-      hostQuestionStartedAt: now,
+      countdownStartedAt: now,
+      countdownDurationMs,
+      hostQuestionStartedAt: questionStartAt,
+      hostQuestionEndsAt: questionEndAt,
       hostQuestionTimeLimit: firstQTimeLimit,
       hostShowAnswer: false,
       hostIsPaused: false,
+      hostPausedRemainingMs: null,
+      hostPausedCountdownMs: null,
       startedAt: now,
       updatedAt: now,
     };
+
+    try {
+      const raw = localStorage.getItem(ROOM_STORAGE_PREFIX + pin);
+      if (raw) {
+        const room: QuizRoom = { ...JSON.parse(raw), ...updateData };
+        localStorage.setItem(ROOM_STORAGE_PREFIX + pin, JSON.stringify(room));
+        window.dispatchEvent(new CustomEvent('quiz-lc-room-updated', { detail: { pin, room } }));
+      }
+    } catch (_) {}
 
     try {
       const { db, fs } = await getFirestoreModules();
@@ -432,6 +536,23 @@ export const quizRealtimeService = {
     } catch (err) {
       console.warn('[Quiz LC] Start room error, fallback local:', err);
     }
+  },
+
+  // 6. Giáo viên chuyển câu hỏi kế tiếp (dành cho chế độ đồng bộ Instructor-paced)
+  hostNextQuestion: async (pin: string, nextIndex: number, timeLimit: number = 20): Promise<void> => {
+    await ensureAuthenticated();
+    const now = quizRealtimeService.getServerNow();
+    const updateData = {
+      hostCurrentQuestionIndex: nextIndex,
+      hostQuestionStartedAt: now,
+      hostQuestionEndsAt: now + timeLimit * 1000,
+      hostQuestionTimeLimit: timeLimit,
+      hostShowAnswer: false,
+      hostIsPaused: false,
+      hostPausedRemainingMs: null,
+      hostPausedCountdownMs: null,
+      updatedAt: now,
+    };
 
     try {
       const raw = localStorage.getItem(ROOM_STORAGE_PREFIX + pin);
@@ -441,20 +562,6 @@ export const quizRealtimeService = {
         window.dispatchEvent(new CustomEvent('quiz-lc-room-updated', { detail: { pin, room } }));
       }
     } catch (_) {}
-  },
-
-  // 6. Giáo viên chuyển câu hỏi kế tiếp (dành cho chế độ đồng bộ Instructor-paced)
-  hostNextQuestion: async (pin: string, nextIndex: number, timeLimit: number = 20): Promise<void> => {
-    await ensureAuthenticated();
-    const now = Date.now();
-    const updateData = {
-      hostCurrentQuestionIndex: nextIndex,
-      hostQuestionStartedAt: now,
-      hostQuestionTimeLimit: timeLimit,
-      hostShowAnswer: false,
-      hostIsPaused: false,
-      updatedAt: now,
-    };
 
     try {
       const { db, fs } = await getFirestoreModules();
@@ -465,21 +572,6 @@ export const quizRealtimeService = {
     } catch (err) {
       console.warn('[Quiz LC] Host next question error, fallback local:', err);
     }
-
-    try {
-      const raw = localStorage.getItem(ROOM_STORAGE_PREFIX + pin);
-      if (raw) {
-        const room: QuizRoom = JSON.parse(raw);
-        room.hostCurrentQuestionIndex = nextIndex;
-        room.hostQuestionStartedAt = now;
-        room.hostQuestionTimeLimit = timeLimit;
-        room.hostShowAnswer = false;
-        room.hostIsPaused = false;
-        room.updatedAt = now;
-        localStorage.setItem(ROOM_STORAGE_PREFIX + pin, JSON.stringify(room));
-        window.dispatchEvent(new CustomEvent('quiz-lc-room-updated', { detail: { pin, room } }));
-      }
-    } catch (_) {}
   },
 
   // 6.1. Giáo viên bật/tắt hiển thị đáp án đúng trên màn hình lớn
@@ -487,8 +579,18 @@ export const quizRealtimeService = {
     await ensureAuthenticated();
     const updateData = {
       hostShowAnswer: show,
-      updatedAt: Date.now(),
+      updatedAt: quizRealtimeService.getServerNow(),
     };
+
+    try {
+      const raw = localStorage.getItem(ROOM_STORAGE_PREFIX + pin);
+      if (raw) {
+        const room: QuizRoom = { ...JSON.parse(raw), ...updateData };
+        localStorage.setItem(ROOM_STORAGE_PREFIX + pin, JSON.stringify(room));
+        window.dispatchEvent(new CustomEvent('quiz-lc-room-updated', { detail: { pin, room } }));
+      }
+    } catch (_) {}
+
     try {
       const { db, fs } = await getFirestoreModules();
       if (db) {
@@ -498,56 +600,118 @@ export const quizRealtimeService = {
     } catch (err) {
       console.warn('[Quiz LC] Toggle show answer error:', err);
     }
-
-    try {
-      const raw = localStorage.getItem(ROOM_STORAGE_PREFIX + pin);
-      if (raw) {
-        const room: QuizRoom = { ...JSON.parse(raw), ...updateData };
-        localStorage.setItem(ROOM_STORAGE_PREFIX + pin, JSON.stringify(room));
-        window.dispatchEvent(new CustomEvent('quiz-lc-room-updated', { detail: { pin, room } }));
-      }
-    } catch (_) {}
   },
 
   // 6.2. Giáo viên cộng thêm hoặc bớt thời gian làm câu hỏi (+10s...)
   hostAdjustTime: async (pin: string, addSeconds: number): Promise<void> => {
     await ensureAuthenticated();
-    try {
-      const { db, fs } = await getFirestoreModules();
-      if (db) {
-        const roomRef = fs.doc(db, 'quiz_rooms', pin);
-        const snap = await fs.getDoc(roomRef);
-        if (snap.exists()) {
-          const curLimit = snap.data()?.hostQuestionTimeLimit || 20;
-          await fs.updateDoc(roomRef, {
-            hostQuestionTimeLimit: Math.max(5, curLimit + addSeconds),
-            updatedAt: Date.now(),
-          });
-        }
-      }
-    } catch (err) {
-      console.warn('[Quiz LC] Adjust time error:', err);
+    const now = quizRealtimeService.getServerNow();
+    const room = await quizRealtimeService.getRoom(pin);
+    if (!room) return;
+
+    const curLimit = room.hostQuestionTimeLimit || 20;
+    const newLimit = Math.max(5, curLimit + addSeconds);
+    const deltaMs = (newLimit - curLimit) * 1000;
+
+    const updateData: Record<string, any> = {
+      hostQuestionTimeLimit: newLimit,
+      updatedAt: now,
+    };
+
+    if (room.hostIsPaused) {
+      const curRem = room.hostPausedRemainingMs ?? newLimit * 1000;
+      updateData.hostPausedRemainingMs = Math.max(0, curRem + deltaMs);
+    } else {
+      const curEndsAt =
+        room.hostQuestionEndsAt ||
+        ((room.hostQuestionStartedAt || now) + curLimit * 1000);
+      updateData.hostQuestionEndsAt = Math.max(now, curEndsAt + deltaMs);
     }
 
     try {
       const raw = localStorage.getItem(ROOM_STORAGE_PREFIX + pin);
       if (raw) {
-        const room: QuizRoom = JSON.parse(raw);
-        room.hostQuestionTimeLimit = Math.max(5, (room.hostQuestionTimeLimit || 20) + addSeconds);
-        room.updatedAt = Date.now();
-        localStorage.setItem(ROOM_STORAGE_PREFIX + pin, JSON.stringify(room));
-        window.dispatchEvent(new CustomEvent('quiz-lc-room-updated', { detail: { pin, room } }));
+        const localRoom: QuizRoom = { ...JSON.parse(raw), ...updateData };
+        localStorage.setItem(ROOM_STORAGE_PREFIX + pin, JSON.stringify(localRoom));
+        window.dispatchEvent(new CustomEvent('quiz-lc-room-updated', { detail: { pin, room: localRoom } }));
       }
     } catch (_) {}
+
+    try {
+      const { db, fs } = await getFirestoreModules();
+      if (db) {
+        const roomRef = fs.doc(db, 'quiz_rooms', pin);
+        await fs.updateDoc(roomRef, cleanFirestoreData(updateData));
+      }
+    } catch (err) {
+      console.warn('[Quiz LC] Adjust time error:', err);
+    }
   },
 
-  // 6.3. Giáo viên tạm dừng hoặc tiếp tục đếm ngược
+  // 6.3. Giáo viên tạm dừng hoặc tiếp tục đếm ngược (giữ nguyên thời gian còn lại khi tiếp tục)
   hostTogglePause: async (pin: string, isPaused: boolean): Promise<void> => {
     await ensureAuthenticated();
-    const updateData = {
-      hostIsPaused: isPaused,
-      updatedAt: Date.now(),
-    };
+    const now = quizRealtimeService.getServerNow();
+    const room = await quizRealtimeService.getRoom(pin);
+    if (!room) return;
+
+    const limitSec = room.hostQuestionTimeLimit || 20;
+    const limitMs = limitSec * 1000;
+    let updateData: Record<string, any>;
+
+    if (isPaused) {
+      if (room.hostQuestionStartedAt && now < room.hostQuestionStartedAt) {
+        updateData = {
+          hostIsPaused: true,
+          hostPausedCountdownMs: Math.max(0, room.hostQuestionStartedAt - now),
+          hostPausedRemainingMs: limitMs,
+          updatedAt: now,
+        };
+      } else {
+        const endsAt =
+          room.hostQuestionEndsAt ||
+          ((room.hostQuestionStartedAt || now) + limitMs);
+        updateData = {
+          hostIsPaused: true,
+          hostPausedCountdownMs: null,
+          hostPausedRemainingMs: Math.max(0, endsAt - now),
+          updatedAt: now,
+        };
+      }
+    } else {
+      if (room.hostPausedCountdownMs && room.hostPausedCountdownMs > 0) {
+        const nextStart = now + room.hostPausedCountdownMs;
+        updateData = {
+          hostIsPaused: false,
+          hostPausedCountdownMs: null,
+          hostPausedRemainingMs: null,
+          hostQuestionStartedAt: nextStart,
+          hostQuestionEndsAt: nextStart + limitMs,
+          updatedAt: now,
+        };
+      } else {
+        const remMs = room.hostPausedRemainingMs ?? limitMs;
+        const nextEndsAt = now + remMs;
+        updateData = {
+          hostIsPaused: false,
+          hostPausedCountdownMs: null,
+          hostPausedRemainingMs: null,
+          hostQuestionEndsAt: nextEndsAt,
+          hostQuestionStartedAt: nextEndsAt - limitMs,
+          updatedAt: now,
+        };
+      }
+    }
+
+    try {
+      const raw = localStorage.getItem(ROOM_STORAGE_PREFIX + pin);
+      if (raw) {
+        const localRoom: QuizRoom = { ...JSON.parse(raw), ...updateData };
+        localStorage.setItem(ROOM_STORAGE_PREFIX + pin, JSON.stringify(localRoom));
+        window.dispatchEvent(new CustomEvent('quiz-lc-room-updated', { detail: { pin, room: localRoom } }));
+      }
+    } catch (_) {}
+
     try {
       const { db, fs } = await getFirestoreModules();
       if (db) {
@@ -557,15 +721,6 @@ export const quizRealtimeService = {
     } catch (err) {
       console.warn('[Quiz LC] Toggle pause error:', err);
     }
-
-    try {
-      const raw = localStorage.getItem(ROOM_STORAGE_PREFIX + pin);
-      if (raw) {
-        const room: QuizRoom = { ...JSON.parse(raw), ...updateData };
-        localStorage.setItem(ROOM_STORAGE_PREFIX + pin, JSON.stringify(room));
-        window.dispatchEvent(new CustomEvent('quiz-lc-room-updated', { detail: { pin, room } }));
-      }
-    } catch (_) {}
   },
 
   // 7. Học sinh nộp đáp án một câu hỏi (Tính điểm tốc độ + chuỗi)
@@ -599,7 +754,17 @@ export const quizRealtimeService = {
         selectedOptionIds.every((id) => correctIds.includes(id));
     }
 
-    const currentPlayer = room.players[playerId];
+    const currentPlayer = room.players?.[playerId];
+    const existingAns = currentPlayer?.answers?.[questionIndex];
+    if (existingAns) {
+      return {
+        pointsEarned: existingAns.pointsEarned,
+        isCorrect: existingAns.isCorrect,
+        streak: currentPlayer?.streak || 0,
+        totalScore: currentPlayer?.score || 0,
+      };
+    }
+
     const oldScore = currentPlayer?.score || 0;
     const oldStreak = currentPlayer?.streak || 0;
     const oldMaxStreak = currentPlayer?.maxStreak || 0;
@@ -609,7 +774,7 @@ export const quizRealtimeService = {
 
     if (isCorrect) {
       newStreak = oldStreak + 1;
-      const timeLimit = question.timeLimit || 20;
+      const timeLimit = (room.mode === 'instructor' ? room.hostQuestionTimeLimit : undefined) || question.timeLimit || 20;
       const timeRemaining = Math.max(0, timeLimit - timeSpentSeconds);
 
       // Điểm cơ bản 500 + Tốc độ tối đa 500 + Streak bonus (+50/streak, tối đa +250)
@@ -625,7 +790,11 @@ export const quizRealtimeService = {
 
     const newScore = oldScore + pointsEarned;
     const newMaxStreak = Math.max(oldMaxStreak, newStreak);
-    const isFinished = questionIndex + 1 >= room.questions.length;
+    const answeredKeys = new Set(Object.keys(currentPlayer?.answers || {}).map(Number));
+    answeredKeys.add(questionIndex);
+    const answeredCount = answeredKeys.size;
+    const isFinished = answeredCount >= room.questions.length;
+    const now = quizRealtimeService.getServerNow();
 
     const answerRecord = cleanFirestoreData({
       selectedIds: selectedOptionIds || [],
@@ -633,21 +802,21 @@ export const quizRealtimeService = {
       isCorrect,
       pointsEarned,
       timeSpent: timeSpentSeconds,
-      answeredAt: Date.now(),
+      answeredAt: now,
     });
 
     const updatePayload: Record<string, any> = {
       [`players.${playerId}.score`]: newScore,
       [`players.${playerId}.streak`]: newStreak,
       [`players.${playerId}.maxStreak`]: newMaxStreak,
-      [`players.${playerId}.currentQuestionIndex`]: questionIndex + 1,
+      [`players.${playerId}.currentQuestionIndex`]: answeredCount,
       [`players.${playerId}.isFinished`]: isFinished,
       [`players.${playerId}.answers.${questionIndex}`]: answerRecord,
-      [`players.${playerId}.lastPing`]: Date.now(),
-      updatedAt: Date.now(),
+      [`players.${playerId}.lastPing`]: now,
+      updatedAt: now,
     };
     if (isFinished) {
-      updatePayload[`players.${playerId}.finishedAt`] = Date.now();
+      updatePayload[`players.${playerId}.finishedAt`] = now;
     }
 
     try {
@@ -670,10 +839,10 @@ export const quizRealtimeService = {
             score: newScore,
             streak: newStreak,
             maxStreak: newMaxStreak,
-            currentQuestionIndex: questionIndex + 1,
+            currentQuestionIndex: answeredCount,
             isFinished,
-            lastPing: Date.now(),
-            ...(isFinished ? { finishedAt: Date.now() } : {}),
+            lastPing: now,
+            ...(isFinished ? { finishedAt: now } : {}),
             answers: {
               ...r.players[playerId].answers,
               [questionIndex]: answerRecord,

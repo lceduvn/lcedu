@@ -239,6 +239,91 @@ export const ProctoringConfigModal: React.FC<ProctoringConfigModalProps> = ({
                 </div>
               </label>
 
+              {/* Đưa video giám sát thẳng lên server (dung lượng tối ưu) */}
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 sm:col-span-2 space-y-2.5 text-xs">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <span className="font-extrabold text-slate-800 block">
+                      Truyền video giám sát thẳng lên máy chủ (Cloud Stream)
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      Video nén VP9/Opus được tải trực tiếp từng đoạn lên server để giáo viên xem lại, không lưu file trên máy học sinh.
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={config.streamVideoToServer !== false}
+                    onChange={(e) =>
+                      onChange({
+                        ...config,
+                        streamVideoToServer: e.target.checked,
+                      })
+                    }
+                    className="rounded text-rose-600 focus:ring-rose-500 mt-1"
+                  />
+                </div>
+
+                {config.streamVideoToServer !== false && (
+                  <div className="pt-2 border-t border-slate-200/70 space-y-1.5">
+                    <span className="text-[11px] font-bold text-slate-700 block">
+                      Chế độ nén chất lượng &amp; băng thông video:
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {[
+                        { id: 'ultra_light', label: 'Siêu nhẹ', desc: '420×315 • 3fps (~0.5 MB/phút)' },
+                        { id: 'balanced', label: 'Cân bằng (Khuyên dùng)', desc: '480×360 • 4fps (~0.7 MB/phút)' },
+                        { id: 'sharp', label: 'Sắc nét', desc: '640×480 • 5fps (~1.1 MB/phút)' },
+                      ].map((preset) => {
+                        const active = (config.videoQualityPreset || 'balanced') === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() =>
+                              onChange({
+                                ...config,
+                                videoQualityPreset: preset.id as 'ultra_light' | 'balanced' | 'sharp',
+                              })
+                            }
+                            className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                              active
+                                ? 'bg-rose-50 border-rose-400 text-rose-900 shadow-2xs'
+                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            <span className="font-extrabold text-[11px] block">{preset.label}</span>
+                            <span className="text-[10px] text-slate-500">{preset.desc}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Khóa sao chép, dán, chuột phải & phát hiện DevTools / đa màn hình */}
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100/80 cursor-pointer transition-all sm:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={config.blockDevtoolsAndCopy !== false}
+                  onChange={(e) =>
+                    onChange({
+                      ...config,
+                      blockDevtoolsAndCopy: e.target.checked,
+                    })
+                  }
+                  className="rounded text-rose-600 focus:ring-rose-500 mt-0.5"
+                />
+                <div>
+                  <span className="font-extrabold text-slate-800 block">
+                    Chống can thiệp hệ thống (Khóa Copy/Paste, DevTools, Camera ảo &amp; Màn hình phụ)
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Chặn sao chép/dán/chuột phải, phát hiện mở DevTools, phần mềm webcam ảo và nối màn hình phụ trong lúc thi.
+                  </span>
+                </div>
+              </label>
+
               {/* Giới hạn số lần kiểm tra */}
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                 <div>
