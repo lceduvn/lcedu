@@ -2,6 +2,7 @@ import type { AdminUser, QuizRecord, Question, EduCategoriesConfig } from '../ty
 import { deduplicateAndMergeUsers } from '../../userUtils';
 import { saveBlobToStore, getBlobFromStore } from '../../../utils/blobStore';
 import { uploadFileToCloudChunks, downloadFileFromCloudChunks } from '../../../utils/cloudFileStorage';
+import { formatExamDateTimeParts } from './examAccessTelemetry';
 
 declare global {
   interface Window {
@@ -1415,7 +1416,12 @@ export async function submitStudentExam(data: Omit<import('../types').StudentSub
     'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
   );
 
-  const cleanData = sanitizeForFirestore(data);
+  const nowDt = formatExamDateTimeParts(Date.now());
+  const cleanData = sanitizeForFirestore({
+    ...data,
+    examDate: data.examDate || nowDt.examDate,
+    submittedAtText: data.submittedAtText || nowDt.examDateTime,
+  });
   const docRef = await addDoc(collection(db, 'edu_submissions'), {
     ...cleanData,
     examId: data.examId.toUpperCase(),
@@ -1510,12 +1516,24 @@ export async function saveUserExamSessionProgress(
     logs: any[];
     isSubmitted?: boolean;
     score10?: number;
+    examDate?: string;
+    startedAtMs?: number;
+    startedAtText?: string;
+    clientIp?: string;
+    ipLocation?: string;
+    ipIsp?: string;
+    ipTimezone?: string;
+    browserTimezone?: string;
+    timezoneMismatch?: boolean;
+    deviceSummary?: string;
+    ipHistory?: any[];
   }
 ): Promise<void> {
   if (!examId || !studentNdid) return;
 
   const docId = getProgressDocId(examId, studentNdid);
   const now = Date.now();
+  const nowDt = formatExamDateTimeParts(now);
 
   // 1. Sao lưu tức thời vào LocalStorage
   try {
@@ -1526,6 +1544,8 @@ export async function saveUserExamSessionProgress(
         ...sessionData,
         examId: examId.toUpperCase(),
         studentNdid,
+        examDate: sessionData.examDate || nowDt.examDate,
+        lastHeartbeatAtText: nowDt.examDateTime,
         savedAt: now,
       })
     );
@@ -1541,29 +1561,42 @@ export async function saveUserExamSessionProgress(
     );
 
     const progressRef = doc(db, 'edu_exam_progress', docId);
-    await setDoc(
-      progressRef,
-      {
-        examId: examId.toUpperCase(),
-        studentNdid,
-        examSessionId: sessionData.examSessionId,
-        answers: sanitizeForFirestore(sessionData.answers ?? []),
-        secondsRemaining: sessionData.secondsRemaining,
-        timeSpentSecs: sessionData.timeSpentSecs,
-        currentIndex: sessionData.currentIndex,
-        flagged: sanitizeForFirestore(sessionData.flagged ?? []),
-        testSamplingMode: sessionData.testSamplingMode,
-        runnerMode: sessionData.runnerMode,
-        activeQuestions: sanitizeForFirestore((sessionData.activeQuestions || []).slice(0, 100)), // giới hạn dung lượng
-        logs: sanitizeForFirestore((sessionData.logs || []).slice(-150)), // giữ 150 sự kiện gần nhất
-        isSubmitted: Boolean(sessionData.isSubmitted),
-        sessionStatus: sessionData.isSubmitted ? 'submitted' : 'in_progress',
-        lastHeartbeatAt: serverTimestamp(),
-        score10: sessionData.score10 ?? null,
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true }
-    );
+    const payload: Record<string, any> = {
+      examId: examId.toUpperCase(),
+      studentNdid,
+      examSessionId: sessionData.examSessionId,
+      answers: sanitizeForFirestore(sessionData.answers ?? []),
+      secondsRemaining: sessionData.secondsRemaining,
+      timeSpentSecs: sessionData.timeSpentSecs,
+      currentIndex: sessionData.currentIndex,
+      flagged: sanitizeForFirestore(sessionData.flagged ?? []),
+      testSamplingMode: sessionData.testSamplingMode,
+      runnerMode: sessionData.runnerMode,
+      activeQuestions: sanitizeForFirestore((sessionData.activeQuestions || []).slice(0, 100)), // giới hạn dung lượng
+      logs: sanitizeForFirestore((sessionData.logs || []).slice(-150)), // giữ 150 sự kiện gần nhất
+      isSubmitted: Boolean(sessionData.isSubmitted),
+      sessionStatus: sessionData.isSubmitted ? 'submitted' : 'in_progress',
+      lastHeartbeatAt: serverTimestamp(),
+      lastHeartbeatAtText: nowDt.examDateTime,
+      examDate: sessionData.examDate || nowDt.examDate,
+      score10: sessionData.score10 ?? null,
+      updatedAt: serverTimestamp(),
+    };
+
+    if (sessionData.startedAtMs) payload.startedAtMs = sessionData.startedAtMs;
+    if (sessionData.startedAtText) payload.startedAtText = sessionData.startedAtText;
+    if (sessionData.clientIp) payload.clientIp = sessionData.clientIp;
+    if (sessionData.ipLocation) payload.ipLocation = sessionData.ipLocation;
+    if (sessionData.ipIsp) payload.ipIsp = sessionData.ipIsp;
+    if (sessionData.ipTimezone) payload.ipTimezone = sessionData.ipTimezone;
+    if (sessionData.browserTimezone) payload.browserTimezone = sessionData.browserTimezone;
+    if (sessionData.timezoneMismatch !== undefined) payload.timezoneMismatch = sessionData.timezoneMismatch;
+    if (sessionData.deviceSummary) payload.deviceSummary = sessionData.deviceSummary;
+    if (Array.isArray(sessionData.ipHistory) && sessionData.ipHistory.length > 0) {
+      payload.ipHistory = sanitizeForFirestore(sessionData.ipHistory.slice(-10));
+    }
+
+    await setDoc(progressRef, payload, { merge: true });
   } catch (err) {
     console.warn('Lỗi đồng bộ tiến trình làm bài lên đám mây:', err);
   }
@@ -1826,13 +1859,172 @@ export async function sendTeacherProctoringCommand(
   await setDoc(doc(db, 'edu_exam_progress', docId), patch, { merge: true });
 }
 
+export const DEFAULT_PROCTORING_SYSTEM_FLAGS: import('../types').ProctoringSystemFlags = {
+  enableVideoUpload: true,
+  enableLiveCameraFeed: true,
+  enableLiveAnswersSync: true,
+  enableEyeGazeAnalysis: true,
+  enableAudioAnalysis: true,
+  enableRealtimeLogs: true,
+};
+
+/**
+ * Lắng nghe cấu hình bật/tắt tính năng giám sát toàn hệ thống từ Owner (/admin/owner -> system_config/proctoring_flags)
+ */
+export async function subscribeProctoringSystemFlags(
+  onFlags: (flags: import('../types').ProctoringSystemFlags) => void
+): Promise<() => void> {
+  try {
+    const { db } = await getFirebaseInstance();
+    if (!db) {
+      onFlags(DEFAULT_PROCTORING_SYSTEM_FLAGS);
+      return () => {};
+    }
+
+    const { doc, onSnapshot } = await import(
+      'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+    );
+
+    const unsub = onSnapshot(
+      doc(db, 'system_config', 'proctoring_flags'),
+      (snap: any) => {
+        if (!snap.exists()) {
+          onFlags(DEFAULT_PROCTORING_SYSTEM_FLAGS);
+          return;
+        }
+        const data = snap.data() || {};
+        onFlags({
+          enableVideoUpload: data.enableVideoUpload !== false,
+          enableLiveCameraFeed: data.enableLiveCameraFeed !== false,
+          enableLiveAnswersSync: data.enableLiveAnswersSync !== false,
+          enableEyeGazeAnalysis: data.enableEyeGazeAnalysis !== false,
+          enableAudioAnalysis: data.enableAudioAnalysis !== false,
+          enableRealtimeLogs: data.enableRealtimeLogs !== false,
+          updatedAt: data.updatedAt,
+          updatedBy: data.updatedBy,
+        });
+      },
+      () => {
+        onFlags(DEFAULT_PROCTORING_SYSTEM_FLAGS);
+      }
+    );
+    return unsub;
+  } catch {
+    onFlags(DEFAULT_PROCTORING_SYSTEM_FLAGS);
+    return () => {};
+  }
+}
+
+/**
+ * Owner lưu cấu hình bật/tắt tính năng giám sát để kiểm soát hạn mức
+ */
+export async function saveProctoringSystemFlags(
+  flags: import('../types').ProctoringSystemFlags,
+  updatedBy = 'Owner'
+): Promise<void> {
+  const { db } = await getFirebaseInstance();
+  if (!db) throw new Error('Không thể kết nối cơ sở dữ liệu.');
+
+  const { doc, setDoc, serverTimestamp } = await import(
+    'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+  );
+
+  await setDoc(
+    doc(db, 'system_config', 'proctoring_flags'),
+    {
+      ...sanitizeForFirestore(flags),
+      updatedBy,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+/**
+ * Giáo viên đánh dấu đang mở xem trực tiếp thí sinh để thí sinh chỉ truyền khung hình camera khi có người xem
+ */
+export async function setTeacherWatchingSession(
+  examId: string,
+  studentNdid: string
+): Promise<void> {
+  if (!examId || !studentNdid) return;
+  const docId = getProgressDocId(examId, studentNdid);
+  try {
+    const { db } = await getFirebaseInstance();
+    if (!db) return;
+    const { doc, setDoc } = await import(
+      'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+    );
+    await setDoc(
+      doc(db, 'edu_exam_progress', docId),
+      { watchingByTeacherAt: Date.now() },
+      { merge: true }
+    );
+  } catch {}
+}
+
+/**
+ * Thí sinh đẩy 1 khung hình camera siêu nhẹ (~6KB WebP) khi giáo viên đang theo dõi trực tiếp
+ */
+export async function updateLivePreviewFrame(
+  examId: string,
+  studentNdid: string,
+  frameDataUrl: string
+): Promise<void> {
+  if (!examId || !studentNdid || !frameDataUrl) return;
+  const docId = getProgressDocId(examId, studentNdid);
+  try {
+    const { db } = await getFirebaseInstance();
+    if (!db) return;
+    const { doc, setDoc } = await import(
+      'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+    );
+    await setDoc(
+      doc(db, 'edu_exam_progress', docId),
+      {
+        livePreviewFrame: frameDataUrl,
+        livePreviewUpdatedAt: Date.now(),
+      },
+      { merge: true }
+    );
+  } catch {}
+}
+
+/**
+ * Ghi nhận lỗi tải video lên server để hiển thị rõ trên trang giám sát giáo viên
+ */
+export async function recordProctoringMediaError(
+  examId: string,
+  studentNdid: string,
+  errorMsg: string
+): Promise<void> {
+  if (!examId || !studentNdid || !errorMsg) return;
+  const docId = getProgressDocId(examId, studentNdid);
+  try {
+    const { db } = await getFirebaseInstance();
+    if (!db) return;
+    const { doc, setDoc } = await import(
+      'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js' as any
+    );
+    await setDoc(
+      doc(db, 'edu_exam_progress', docId),
+      {
+        lastMediaError: errorMsg,
+        lastMediaErrorAt: Date.now(),
+      },
+      { merge: true }
+    );
+  } catch {}
+}
+
 /**
  * Thí sinh lắng nghe lệnh giám sát từ giáo viên theo thời gian thực
  */
 export async function subscribeToStudentProctoringCommand(
   examId: string,
   studentNdid: string,
-  onCommand: (cmd: import('../types').TeacherProctoringCommand) => void
+  onCommand: (cmd: import('../types').TeacherProctoringCommand) => void,
+  onWatchingTick?: (watchingAtMs: number) => void
 ): Promise<() => void> {
   if (!examId || !studentNdid) return () => {};
   const docId = getProgressDocId(examId, studentNdid);
@@ -1850,7 +2042,11 @@ export async function subscribeToStudentProctoringCommand(
       doc(db, 'edu_exam_progress', docId),
       (snap: any) => {
         if (!snap.exists()) return;
-        const cmd = snap.data()?.teacherCommand;
+        const data = snap.data() || {};
+        if (onWatchingTick && typeof data.watchingByTeacherAt === 'number') {
+          onWatchingTick(data.watchingByTeacherAt);
+        }
+        const cmd = data.teacherCommand;
         if (cmd?.id && cmd.id !== lastCmdId) {
           lastCmdId = cmd.id;
           // Chỉ xử lý lệnh phát trong vòng 10 phút gần nhất
@@ -2068,14 +2264,20 @@ export function computeCheatSuspicionAnalysis(
     reasons.push(`Thực hiện thao tác chuột phải hoặc phím tắt mở công cụ (${devtools.length} lần).`);
   }
 
-  // Giả lập camera / can thiệp hệ thống / đứng hình / mất mạng bất thường
+  // Giả lập camera / can thiệp hệ thống / đổi IP / đứng hình / mất mạng bất thường
   const frozenLogs = proctoringLogs.filter((l) => l.type === 'CAMERA_FROZEN');
+  const ipChangedLogs = proctoringLogs.filter((l) => l.type === 'IP_CHANGED');
   const systemTamperLogs = proctoringLogs.filter((l) => l.type === 'SYSTEM_TAMPER' || l.type === 'DEVTOOLS_OPENED');
   const virtualCamLogs = proctoringLogs.filter((l) => l.type === 'VIRTUAL_CAMERA');
   const multiScreenLogs = proctoringLogs.filter((l) => l.type === 'MULTI_SCREEN');
   const micMutedLogs = proctoringLogs.filter((l) => l.type === 'MIC_MUTED');
   const networkAbuseLogs = proctoringLogs.filter((l) => l.type === 'NETWORK_ABUSE');
   const networkDisconnectLogs = proctoringLogs.filter((l) => l.type === 'NETWORK_DISCONNECTED');
+
+  if (ipChangedLogs.length > 0) {
+    score += 35;
+    reasons.push(`Thay đổi địa chỉ IP truy cập trong khi đang làm bài (${ipChangedLogs.length} lần).`);
+  }
 
   if (systemTamperLogs.length > 0) {
     score += 45 + Math.min(30, (systemTamperLogs.length - 1) * 15);

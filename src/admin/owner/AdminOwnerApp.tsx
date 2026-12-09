@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import Navbar from '@/src/components/Navbar';
 import {
+  subscribeProctoringSystemFlags,
+  saveProctoringSystemFlags,
+  DEFAULT_PROCTORING_SYSTEM_FLAGS,
+} from '../edu/services/firebaseService';
+import type { ProctoringSystemFlags } from '../edu/types';
+import {
   Users,
   Bell,
   Key,
@@ -110,7 +116,12 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
   const [isDenied, setIsDenied] = useState(false);
 
   // Active Tab
-  const [activeTab, setActiveTab] = useState<'users' | 'notifications' | 'ai-config' | 'support-config' | 'env-config' | 'portal-config'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'notifications' | 'ai-config' | 'support-config' | 'env-config' | 'portal-config' | 'proctoring-flags'>('users');
+
+  // Proctoring System Flags (Tắt/bật các tính năng tốn hạn mức trên toàn hệ thống)
+  const [proctoringFlags, setProctoringFlags] = useState<ProctoringSystemFlags>(DEFAULT_PROCTORING_SYSTEM_FLAGS);
+  const [savingProctoringFlags, setSavingProctoringFlags] = useState(false);
+  const [proctoringFlagsMsg, setProctoringFlagsMsg] = useState('');
 
   // Tab 5: Multi-Site Environment State (Công khai & Thử nghiệm)
   const [stagingActive, setStagingActive] = useState<boolean>(true);
@@ -313,13 +324,13 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
 
     // Sync tab from hash
     const hash = window.location.hash.replace('#/', '');
-    if (hash === 'users' || hash === 'notifications' || hash === 'ai-config' || hash === 'support-config' || hash === 'env-config' || hash === 'portal-config') {
+    if (hash === 'users' || hash === 'notifications' || hash === 'ai-config' || hash === 'support-config' || hash === 'env-config' || hash === 'portal-config' || hash === 'proctoring-flags') {
       setActiveTab(hash as any);
     }
 
     const onHashChange = () => {
       const h = window.location.hash.replace('#/', '');
-      if (h === 'users' || h === 'notifications' || h === 'ai-config' || h === 'support-config' || h === 'env-config' || h === 'portal-config') {
+      if (h === 'users' || h === 'notifications' || h === 'ai-config' || h === 'support-config' || h === 'env-config' || h === 'portal-config' || h === 'proctoring-flags') {
         setActiveTab(h as any);
       }
     };
@@ -452,8 +463,23 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
     setLoginError('');
   };
 
+  useEffect(() => {
+    let unsub: (() => void) | null = null;
+    let active = true;
+    subscribeProctoringSystemFlags((flags) => {
+      if (active) setProctoringFlags(flags);
+    }).then((u) => {
+      if (active) unsub = u;
+      else u();
+    });
+    return () => {
+      active = false;
+      if (unsub) unsub();
+    };
+  }, []);
+
   // Change tab helper
-  const switchTab = (tab: 'users' | 'notifications' | 'ai-config' | 'support-config' | 'env-config' | 'portal-config') => {
+  const switchTab = (tab: 'users' | 'notifications' | 'ai-config' | 'support-config' | 'env-config' | 'portal-config' | 'proctoring-flags') => {
     setActiveTab(tab);
     window.location.hash = `#/${tab}`;
   };
@@ -1720,6 +1746,19 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
 
               <button
                 type="button"
+                onClick={() => switchTab('proctoring-flags')}
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                  activeTab === 'proctoring-flags'
+                    ? 'bg-rose-600 text-white shadow-md shadow-rose-600/20'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <ShieldAlert size={16} />
+                <span>Giám sát &amp; Hạn mức</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => switchTab('env-config')}
                 className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
                   activeTab === 'env-config'
@@ -2600,6 +2639,146 @@ export default function AdminOwnerApp({ hideNavbar = false }: { hideNavbar?: boo
                       </span>
                     )}
                   </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB: PROCTORING SYSTEM FLAGS */}
+            {activeTab === 'proctoring-flags' && (
+              <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-xs max-w-3xl space-y-6">
+                <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-bold text-rose-600 uppercase tracking-wider mb-1">
+                      <ShieldAlert size={16} />
+                      <span>Kiểm soát tài nguyên hệ thống</span>
+                    </div>
+                    <h2 className="text-xl font-black text-slate-900 tracking-tight">
+                      Bật / Tắt Tính Năng Giám Sát Thi
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Tắt nhanh các tính năng truyền video, camera trực tiếp hoặc phân tích realtime khi đưa lên chính thức để tránh vượt hạn mức Firebase.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setProctoringFlags({
+                          enableVideoUpload: true,
+                          enableLiveCameraFeed: true,
+                          enableLiveAnswersSync: true,
+                          enableEyeGazeAnalysis: true,
+                          enableAudioAnalysis: true,
+                          enableRealtimeLogs: true,
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs border border-emerald-200 cursor-pointer"
+                    >
+                      Bật toàn bộ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setProctoringFlags((prev) => ({
+                          ...prev,
+                          enableVideoUpload: false,
+                          enableLiveCameraFeed: false,
+                          enableLiveAnswersSync: false,
+                        }))
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs border border-amber-200 cursor-pointer"
+                    >
+                      Tiết kiệm hạn mức
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {[
+                    {
+                      key: 'enableVideoUpload' as const,
+                      title: 'Đẩy video lên máy chủ',
+                      desc: 'Tải từng đoạn video 45s và ảnh bằng chứng lên Firebase Storage.',
+                    },
+                    {
+                      key: 'enableLiveCameraFeed' as const,
+                      title: 'Xem camera trực tiếp realtime',
+                      desc: 'Truyền khung hình camera siêu nhẹ khi giáo viên mở xem thí sinh.',
+                    },
+                    {
+                      key: 'enableLiveAnswersSync' as const,
+                      title: 'Xem bài làm trực tiếp realtime',
+                      desc: 'Đồng bộ câu đang làm và đáp án thí sinh chọn về trang giám sát.',
+                    },
+                    {
+                      key: 'enableEyeGazeAnalysis' as const,
+                      title: 'Phân tích ánh mắt & quay đầu',
+                      desc: 'Chạy FaceLandmarker trên máy học sinh để cảnh báo liếc mắt / quay người.',
+                    },
+                    {
+                      key: 'enableAudioAnalysis' as const,
+                      title: 'Phân tích âm thanh phòng thi',
+                      desc: 'Lọc dải thoại 300–3400Hz và nhận diện giọng nói bằng YAMNet.',
+                    },
+                    {
+                      key: 'enableRealtimeLogs' as const,
+                      title: 'Ghi nhận nhật ký vi phạm realtime',
+                      desc: 'Đẩy từng sự kiện vi phạm lên Firestore ngay lập tức.',
+                    },
+                  ].map((item) => (
+                    <label
+                      key={item.key}
+                      className={`p-4 rounded-2xl border flex items-start justify-between gap-3 cursor-pointer transition-all ${
+                        proctoringFlags[item.key]
+                          ? 'bg-emerald-50/40 border-emerald-200'
+                          : 'bg-slate-50 border-slate-200'
+                      }`}
+                    >
+                      <div>
+                        <span className="text-xs font-extrabold text-slate-900 block">{item.title}</span>
+                        <span className="text-[11px] text-slate-500 leading-relaxed">{item.desc}</span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={proctoringFlags[item.key]}
+                        onChange={(e) =>
+                          setProctoringFlags((prev) => ({
+                            ...prev,
+                            [item.key]: e.target.checked,
+                          }))
+                        }
+                        className="mt-1 rounded text-rose-600 focus:ring-rose-500"
+                      />
+                    </label>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    disabled={savingProctoringFlags}
+                    onClick={async () => {
+                      setSavingProctoringFlags(true);
+                      setProctoringFlagsMsg('');
+                      try {
+                        await saveProctoringSystemFlags(
+                          proctoringFlags,
+                          ownerProfile?.lcid || ownerProfile?.ndid || 'Owner'
+                        );
+                        setProctoringFlagsMsg('Đã lưu cấu hình giám sát toàn hệ thống!');
+                      } catch (err: any) {
+                        setProctoringFlagsMsg(err?.message || 'Lỗi lưu cấu hình.');
+                      } finally {
+                        setSavingProctoringFlags(false);
+                      }
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-extrabold text-xs cursor-pointer shadow-sm"
+                  >
+                    {savingProctoringFlags ? 'Đang lưu...' : 'Lưu cấu hình giám sát'}
+                  </button>
+                  {proctoringFlagsMsg && (
+                    <span className="text-xs font-bold text-emerald-700">{proctoringFlagsMsg}</span>
+                  )}
                 </div>
               </div>
             )}

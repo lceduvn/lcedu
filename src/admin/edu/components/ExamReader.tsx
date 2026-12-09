@@ -29,6 +29,13 @@ import { VideoEmbed } from './VideoEmbed';
 import { RunnerResultModal } from './modals/RunnerResultModal';
 import { SilentProctoring } from './SilentProctoring';
 import { flushSessionMediaToServer } from '../services/proctoringMediaStore';
+import {
+  formatExamDateTimeParts,
+  resolveClientAccessTelemetry,
+  mergeClientIpHistory,
+  type ClientAccessTelemetry,
+  type ClientIpAccessEntry,
+} from '../services/examAccessTelemetry';
 import { DocumentViewer } from '../../../learn/components/DocumentViewer';
 import { normalizeShortDecimalAnswer } from '../services/aiService';
 import {
@@ -97,6 +104,18 @@ interface ExamReaderProps {
     proctoringLogs: any[];
     runnerMode: 'exam' | 'practice';
     testSamplingMode: 'matrix' | 'full';
+    examDate?: string;
+    startedAtMs?: number;
+    startedAtText?: string;
+    submittedAtText?: string;
+    clientIp?: string;
+    ipLocation?: string;
+    ipIsp?: string;
+    ipTimezone?: string;
+    browserTimezone?: string;
+    timezoneMismatch?: boolean;
+    deviceSummary?: string;
+    ipHistory?: ClientIpAccessEntry[];
   }) => void;
 }
 
@@ -161,13 +180,34 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
     { timestamp: string; type: string; detail: string; severity: 'low' | 'medium' | 'high' }[]
   >([]);
 
+  const sessionStartedAtRef = useRef(formatExamDateTimeParts(Date.now()));
+  const accessTelemetryRef = useRef<ClientAccessTelemetry | null>(null);
+  const ipHistoryRef = useRef<ClientIpAccessEntry[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    resolveClientAccessTelemetry()
+      .then((info) => {
+        if (cancelled) return;
+        accessTelemetryRef.current = info;
+        const merged = mergeClientIpHistory(ipHistoryRef.current, info);
+        ipHistoryRef.current = merged.history;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [examSessionId]);
+
   const recordActivityLog = (
     type: string,
     detail: string,
     severity: 'low' | 'medium' | 'high' = 'low'
   ) => {
+    const dt = formatExamDateTimeParts(Date.now());
     const item = {
-      timestamp: new Date().toLocaleTimeString('vi-VN'),
+      timestamp: dt.examDateTime,
+      occurredAtMs: dt.epochMs,
       type,
       detail,
       severity,
@@ -630,6 +670,22 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
           'high'
         );
         handleSubmitExam();
+      } else {
+        // Kiểm tra lại IP sau khi khôi phục kết nối để phát hiện đổi mạng / VPN giữa giờ
+        resolveClientAccessTelemetry(true)
+          .then((info) => {
+            accessTelemetryRef.current = info;
+            const merged = mergeClientIpHistory(ipHistoryRef.current, info);
+            ipHistoryRef.current = merged.history;
+            if (merged.ipChanged && merged.previousIp) {
+              recordActivityLog(
+                'IP_CHANGED',
+                `Phát hiện thay đổi địa chỉ IP truy cập giữa phiên thi (${merged.previousIp} → ${info.clientIp} • ${info.ipLocation}).`,
+                'high'
+              );
+            }
+          })
+          .catch(() => {});
       }
     };
 
@@ -705,11 +761,23 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
 
       const durationTotal = (snapshot.testSamplingMode === 'matrix' ? matrixDuration : fullDuration) * 60;
       const spentSecs = Math.max(0, durationTotal - snapshot.secondsRemaining);
+      const tel = accessTelemetryRef.current;
       progressWriteInFlightRef.current = true;
       saveUserExamSessionProgress(examId, studentNdid, {
-        examSessionId: `sess_${examId}_${studentNdid}`,
+        examSessionId: examSessionId || `sess_${examId}_${studentNdid}`,
         ...snapshot,
         timeSpentSecs: spentSecs,
+        examDate: sessionStartedAtRef.current.examDate,
+        startedAtMs: sessionStartedAtRef.current.epochMs,
+        startedAtText: sessionStartedAtRef.current.examDateTime,
+        clientIp: tel?.clientIp,
+        ipLocation: tel?.ipLocation,
+        ipIsp: tel?.ipIsp,
+        ipTimezone: tel?.ipTimezone,
+        browserTimezone: tel?.browserTimezone,
+        timezoneMismatch: tel?.timezoneMismatch,
+        deviceSummary: tel?.deviceSummary,
+        ipHistory: ipHistoryRef.current,
       }).catch(() => {}).finally(() => {
         progressWriteInFlightRef.current = false;
       });
@@ -1082,6 +1150,8 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
     }
 
     if (onFinishSubmission) {
+      const submittedDt = formatExamDateTimeParts(Date.now());
+      const tel = accessTelemetryRef.current;
       onFinishSubmission({
         final10,
         achieved,
@@ -1093,6 +1163,18 @@ export const ExamReader: React.FC<ExamReaderProps> = ({
         proctoringLogs: sessionProctoringLogsRef.current,
         runnerMode,
         testSamplingMode,
+        examDate: sessionStartedAtRef.current.examDate,
+        startedAtMs: sessionStartedAtRef.current.epochMs,
+        startedAtText: sessionStartedAtRef.current.examDateTime,
+        submittedAtText: submittedDt.examDateTime,
+        clientIp: tel?.clientIp,
+        ipLocation: tel?.ipLocation,
+        ipIsp: tel?.ipIsp,
+        ipTimezone: tel?.ipTimezone,
+        browserTimezone: tel?.browserTimezone,
+        timezoneMismatch: tel?.timezoneMismatch,
+        deviceSummary: tel?.deviceSummary,
+        ipHistory: ipHistoryRef.current,
       });
     }
   };

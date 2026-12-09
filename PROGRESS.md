@@ -15,11 +15,110 @@
      - **HiDPI / Retina Canvas & Thanh năng lượng 60fps**: Vòng tròn pha và Đồ thị dùng `devicePixelRatio`; gỡ bỏ `transition-all duration-75` trên thanh `Wt`/`Wd` để di chuyển tức thời theo thực tế.
      - **Mốc vị trí tự do & giữ trạng thái dừng**: Thanh kéo vị trí tự do `[-A, +A]` kèm ô nhập số `cm`, giữ nguyên trạng thái dừng khi chỉnh thông số lúc đang tạm dừng.
      - **Kiểm soát chất lượng**: `npm run check` (430/430 PASS), `npm test` (4 files / 7 tests PASS), `npm run build:home` & `npm run build:admin-edu` PASS.
-  2. **Phiên bản hệ thống**: `ver:1.12.7.2035`.
+  2. **Phiên bản hệ thống**: `ver:1.12.7.2335`.
 
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-12-09 12:19] - Đẩy Mã Nguồn Sạch Lên GitHub (`lceduvn/lcedu`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Kiểm tra toàn bộ mã nguồn: xác nhận `.env`, `.env.local`, `env.json`, `service-account.json` đều đã được loại trừ qua `.gitignore`, không chứa dữ liệu người dùng hay database.
+  2. Bổ sung `.firebase/` và `node_modules/.cache/` vào `.gitignore`.
+  3. Cấu hình remote `origin` trỏ tới `https://github.com/lceduvn/lcedu.git`, commit toàn bộ thay đổi hiện tại (`ver:1.12.7.2335`) và push lên nhánh `master`.
+- **Danh sách file đã thay đổi**:
+  - `.gitignore`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã push lên `https://github.com/lceduvn/lcedu`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Tiếp tục phát triển tính năng mới hoặc deploy Firebase Hosting khi được yêu cầu.
+
+### 📌 [2026-12-08 19:41] - Biên Soạn Lại `PHỤ LỤC 3_11A4.docx` Theo `BÁO CÁO.docx` Và Quy Cách `Phụ lục 4`
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo script [build_phu_luc_3.py](file:///d:/Project/WebSite/LCEdu/tools/doc_generators/build_phu_luc_3.py) để biên soạn lại [PHỤ LỤC 3_11A4.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/PHỤ%20LỤC%203_11A4.docx) dựa trên nội dung của [BÁO CÁO.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/BÁO%20CÁO.docx) và bố cục trình bày của `Phụ lục 4_ BÁO CÁO TÓM TẮT KẾT QUẢ NGHIÊN CỨU KHOA HỌC.pdf`.
+  2. Tuân thủ quy định dự thi: trang bìa đóng khung kèm hộp `MÃ DỰ ÁN`, khổ A4 (lề trái 3cm, phải/trên/dưới 2cm), font Times New Roman, mục lục, phần `A. MỞ ĐẦU`, `B. NỘI DUNG BÁO CÁO` (4 chương kèm bảng kế hoạch, bảng thống kê Pre-test/Post-test, bảng phổ điểm), `TÀI LIỆU THAM KHẢO` và `DANH MỤC NHỮNG TỪ VIẾT TẮT`.
+  3. Đã kiểm tra tự động: không chứa tên trường, tên học sinh, tên GVHD, đường dẫn ngoài (`Forbidden hits: []`, 119 đoạn, 5 bảng, 15.076 ký tự — đảm bảo dưới giới hạn 15 trang).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_phu_luc_3.py` (mới)
+  - `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` (cập nhật)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Hoàn thành.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Mở `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` bằng Microsoft Word nếu cần kiểm tra trực quan số trang thực tế trước khi in/nộp.
+
+### 📌 [2026-12-07 23:35] - Lưu Trữ Video Giám Sát Qua Cloudflare R2, Cảnh Báo Hạn Xóa 30 Ngày & Tải Nhiều Video `.zip` (`ver:1.12.7.2335`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Cloudflare Worker bảo mật cho R2 Private Bucket (`workers/r2-proctoring-worker/src/index.ts`, `wrangler.toml`)**:
+     - Xác thực Firebase ID Token bằng Web Crypto + Google JWKS; học sinh chỉ được `PUT` ghi mới vào `proctoring-evidence/...` (cấm ghi đè/xóa/đọc), giáo viên/admin được `GET`/`HEAD` hỗ trợ `Range` stream.
+  2. **Tích hợp R2 + Cảnh báo xóa 30 ngày + Tải nhiều video `.zip` (`proctoringMediaStore.ts`, `types.ts`, `TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`)**:
+     - Tự động upload lên Cloudflare R2 khi `EDU_CONFIG.cloudflareWorkerUrl` được cấu hình (fallback về Firebase Storage nếu chưa cấu hình).
+     - Tính hạn xóa 30 ngày (`computeMediaRetentionStatus`), hiển thị cảnh báo vàng (`<= 7 ngày`), đỏ (`<= 48 giờ`) và quá hạn cho giáo viên.
+     - Tích hợp `jszip` (`downloadProctoringVideosAsZip`) cho phép giáo viên chọn nhiều bài làm cùng lúc hoặc tải toàn bộ đoạn video của một thí sinh thành 1 tệp `.zip` chia thư mục theo mã đề/LCID.
+- **Danh sách file đã thay đổi**:
+  - `workers/r2-proctoring-worker/wrangler.toml`, `workers/r2-proctoring-worker/src/index.ts` (mới)
+  - `package.json`, `src/admin/edu/types.ts`, `src/admin/edu/services/proctoringMediaStore.ts`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run` và `npm run build:admin-edu` ở phiên bản `ver:1.12.7.2335`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Deploy Worker (`cd workers/r2-proctoring-worker && npx wrangler deploy`), gắn R2 Lifecycle 30 ngày và điền URL Worker vào `cloudflareWorkerUrl` trong `assets/js/config.js` & `src/config/index.ts`.
+
+### 📌 [2026-12-07 23:06] - Tối Ưu `check_system_health.js` Với Incremental Cache
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung cơ chế Incremental Cache (`node_modules/.cache/lcedu-health-check.json`) dựa trên `mtimeMs` + `size` vào [check_system_health.js](file:///d:/Project/WebSite/LCEdu/tools/check_system_health.js) cho các file JS, TS/TSX và JSON.
+  2. Hỗ trợ cờ `--force` / `--no-cache` khi cần ép kiểm tra lại toàn bộ.
+  3. Chạy kiểm thử `npm run check` 2 lần liên tiếp: lần 2 tự động bỏ qua `343` file chưa thay đổi, chỉ kiểm tra mới `111` hạng mục (`454/454 PASS`).
+- **Danh sách file đã thay đổi**:
+  - `tools/check_system_health.js`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm thử thành công.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Dùng `npm run check` bình thường; nếu cần kiểm tra lại toàn bộ không dùng cache, chạy `node tools/check_system_health.js --force`.
+
+### 📌 [2026-12-07 22:52] - Phân Tích Ánh Mắt, Cảnh Báo Quay Người, Camera & Bài Làm Realtime + Công Tắc Hạn Mức Owner (`ver:1.12.7.2252`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Công tắc tắt/bật tính năng giám sát tại Owner (`/admin/owner`)**:
+     - Thêm tab `Giám sát & Hạn mức` trong `src/admin/owner/AdminOwnerApp.tsx` đọc/ghi `system_config/proctoring_flags` (`enableVideoUpload`, `enableLiveCameraFeed`, `enableLiveAnswersSync`, `enableEyeGazeAnalysis`, `enableAudioAnalysis`, `enableRealtimeLogs`) kèm preset `Tiết kiệm hạn mức`.
+     - Thêm `subscribeProctoringSystemFlags` trong `firebaseService.ts` để client học sinh & giáo viên tự động đồng bộ tức thì.
+  2. **Phân tích ánh mắt & cảnh báo trên màn hình học sinh (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Tích hợp `FaceLandmarker` (`outputFaceBlendshapes: true`) tính `extractGazeDirectionFromBlendshapes` (`EYE_GAZE_AWAY`).
+     - Gọi `openWarning(...)` hiện modal cảnh báo ngay trên màn hình học sinh khi `LOOKING_AWAY` hoặc `EYE_GAZE_AWAY`.
+  3. **Sửa lỗi báo upload video & xem Camera/Bài làm trực tiếp (`/teacher/proctoring`)**:
+     - Ghi nhận rõ lỗi Firebase Storage vào `edu_exam_progress.lastMediaError` (`recordProctoringMediaError`) để hiển thị trực tiếp cho giáo viên.
+     - Bổ sung `setTeacherWatchingSession` + `updateLivePreviewFrame` truyền khung hình WebP siêu nhẹ (~6KB) chỉ khi giáo viên đang mở xem thí sinh, kèm bảng **Bài làm trực tiếp** (`currentIndex + 1`, `answers`) trên `TeacherProctoringApp.tsx`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`, `onDeviceProctoringModels.ts`, `proctoringMediaStore.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/owner/AdminOwnerApp.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`, `silentProctoring.test.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run`, `npm run build:admin-edu` và `npm run build:admin` ở phiên bản `ver:1.12.7.2252`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npx firebase deploy --only hosting:lcedu-vn,storage` (hoặc `node tools/deploy.js`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 21:55] - Bổ Sung Ngày Tháng Năm Thi, Thời Gian Chi Tiết, Địa Chỉ IP & Địa Điểm Theo IP (`ver:1.12.7.2155`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Dịch vụ `examAccessTelemetry.ts` (`src/admin/edu/services/examAccessTelemetry.ts`)**:
+     - Bổ sung `formatExamDateTimeParts()` chuẩn hóa ngày tháng năm (`dd/MM/yyyy`) và giờ phút giây (`HH:mm:ss`) cho toàn bộ sự kiện giám sát (`SilentProctoring.tsx`, `ExamReader.tsx`), tiến trình thi (`edu_exam_progress`) và bài nộp (`edu_submissions`).
+     - Bổ sung `resolveClientAccessTelemetry()` truy xuất IP truy cập, địa điểm theo IP (`ipLocation`), nhà mạng (`ipIsp`), múi giờ IP so với trình duyệt (`timezoneMismatch`), thiết bị (`deviceSummary`) qua chuỗi nguồn HTTPS dự phòng (`ipwho.is` -> `ipapi.co` -> `ipify`) với cache phiên 5 phút và timeout ngắn.
+     - Bổ sung `mergeClientIpHistory()` theo dõi lịch sử IP truy cập trong phiên và tự động cảnh báo `IP_CHANGED` nếu thí sinh đổi IP giữa giờ làm bài (cập nhật chấm điểm nghi vấn trong `computeCheatSuspicionAnalysis`).
+  2. **Hiển thị rõ ràng trên giao diện Giáo viên & Thí sinh (`TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`)**:
+     - Hiển thị cột/thẻ **Ngày & Thời gian thi** (ngày `dd/MM/yyyy`, giờ vào, giờ cập nhật/nộp bài) và **IP & Địa điểm truy cập** (kèm cảnh báo đổi IP / lệch múi giờ) trên bảng trực tiếp, bảng hồ sơ bài nộp và modal chi tiết. Hỗ trợ tìm kiếm theo IP, địa điểm hoặc ngày thi.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/services/examAccessTelemetry.ts` (mới)
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/components/ExamReader.tsx`, `src/admin/edu/StudentExamApp.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (454/454 PASS), `npm test -- --run` (13 files / 45 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer (`ver:1.12.7.2155`, `pageErrors: []`, ghi nhận được IP thật `clientIp`, vị trí `ipLocation`, nhà mạng `ipIsp`, và hiển thị đầy đủ tại `/teacher/proctoring`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy Hosting + `storage.rules` khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:55] - Tạo Công Cụ Build & Deploy (Beta / Chính Thức / Cả Hai)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo [deploy.js](file:///d:/Project/WebSite/LCEdu/tools/deploy.js) hỗ trợ build (`npm run build` kèm `npm run check`) và deploy Firebase Hosting cho 3 chế độ: `beta` (`lcedu-vn`), `prod` (`lceduvn`), và `both` (`lcedu-vn,lceduvn`).
+  2. Tích hợp sẵn hướng dẫn sử dụng tiếng Việt ở đầu file, cờ `--help` / `-h`, cờ `--skip-build`, và menu tương tác khi chạy không tham số (`node tools/deploy.js`).
+  3. Kiểm tra cú pháp và chạy thử `node tools/deploy.js --help` thành công.
+- **Danh sách file đã thay đổi**:
+  - `tools/deploy.js` (mới)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Sẵn sàng sử dụng.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Có thể dùng `node tools/deploy.js beta|prod|both` khi cần build và deploy nhanh.
 
 ### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
 - **Nhiệm vụ đã thực hiện**:
@@ -814,6 +913,105 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-12-09 12:19] - Đẩy Mã Nguồn Sạch Lên GitHub (`lceduvn/lcedu`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Kiểm tra toàn bộ mã nguồn: xác nhận `.env`, `.env.local`, `env.json`, `service-account.json` đều đã được loại trừ qua `.gitignore`, không chứa dữ liệu người dùng hay database.
+  2. Bổ sung `.firebase/` và `node_modules/.cache/` vào `.gitignore`.
+  3. Cấu hình remote `origin` trỏ tới `https://github.com/lceduvn/lcedu.git`, commit toàn bộ thay đổi hiện tại (`ver:1.12.7.2335`) và push lên nhánh `master`.
+- **Danh sách file đã thay đổi**:
+  - `.gitignore`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã push lên `https://github.com/lceduvn/lcedu`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Tiếp tục phát triển tính năng mới hoặc deploy Firebase Hosting khi được yêu cầu.
+
+### 📌 [2026-12-08 19:41] - Biên Soạn Lại `PHỤ LỤC 3_11A4.docx` Theo `BÁO CÁO.docx` Và Quy Cách `Phụ lục 4`
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo script [build_phu_luc_3.py](file:///d:/Project/WebSite/LCEdu/tools/doc_generators/build_phu_luc_3.py) để biên soạn lại [PHỤ LỤC 3_11A4.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/PHỤ%20LỤC%203_11A4.docx) dựa trên nội dung của [BÁO CÁO.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/BÁO%20CÁO.docx) và bố cục trình bày của `Phụ lục 4_ BÁO CÁO TÓM TẮT KẾT QUẢ NGHIÊN CỨU KHOA HỌC.pdf`.
+  2. Tuân thủ quy định dự thi: trang bìa đóng khung kèm hộp `MÃ DỰ ÁN`, khổ A4 (lề trái 3cm, phải/trên/dưới 2cm), font Times New Roman, mục lục, phần `A. MỞ ĐẦU`, `B. NỘI DUNG BÁO CÁO` (4 chương kèm bảng kế hoạch, bảng thống kê Pre-test/Post-test, bảng phổ điểm), `TÀI LIỆU THAM KHẢO` và `DANH MỤC NHỮNG TỪ VIẾT TẮT`.
+  3. Đã kiểm tra tự động: không chứa tên trường, tên học sinh, tên GVHD, đường dẫn ngoài (`Forbidden hits: []`, 119 đoạn, 5 bảng, 15.076 ký tự — đảm bảo dưới giới hạn 15 trang).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_phu_luc_3.py` (mới)
+  - `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` (cập nhật)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Hoàn thành.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Mở `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` bằng Microsoft Word nếu cần kiểm tra trực quan số trang thực tế trước khi in/nộp.
+
+### 📌 [2026-12-07 23:35] - Lưu Trữ Video Giám Sát Qua Cloudflare R2, Cảnh Báo Hạn Xóa 30 Ngày & Tải Nhiều Video `.zip` (`ver:1.12.7.2335`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Cloudflare Worker bảo mật cho R2 Private Bucket (`workers/r2-proctoring-worker/src/index.ts`, `wrangler.toml`)**:
+     - Xác thực Firebase ID Token bằng Web Crypto + Google JWKS; học sinh chỉ được `PUT` ghi mới vào `proctoring-evidence/...` (cấm ghi đè/xóa/đọc), giáo viên/admin được `GET`/`HEAD` hỗ trợ `Range` stream.
+  2. **Tích hợp R2 + Cảnh báo xóa 30 ngày + Tải nhiều video `.zip` (`proctoringMediaStore.ts`, `types.ts`, `TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`)**:
+     - Tự động upload lên Cloudflare R2 khi `EDU_CONFIG.cloudflareWorkerUrl` được cấu hình (fallback về Firebase Storage nếu chưa cấu hình).
+     - Tính hạn xóa 30 ngày (`computeMediaRetentionStatus`), hiển thị cảnh báo vàng (`<= 7 ngày`), đỏ (`<= 48 giờ`) và quá hạn cho giáo viên.
+     - Tích hợp `jszip` (`downloadProctoringVideosAsZip`) cho phép giáo viên chọn nhiều bài làm cùng lúc hoặc tải toàn bộ đoạn video của một thí sinh thành 1 tệp `.zip` chia thư mục theo mã đề/LCID.
+- **Danh sách file đã thay đổi**:
+  - `workers/r2-proctoring-worker/wrangler.toml`, `workers/r2-proctoring-worker/src/index.ts` (mới)
+  - `package.json`, `src/admin/edu/types.ts`, `src/admin/edu/services/proctoringMediaStore.ts`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run` và `npm run build:admin-edu` ở phiên bản `ver:1.12.7.2335`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Deploy Worker (`cd workers/r2-proctoring-worker && npx wrangler deploy`), gắn R2 Lifecycle 30 ngày và điền URL Worker vào `cloudflareWorkerUrl` trong `assets/js/config.js` & `src/config/index.ts`.
+
+### 📌 [2026-12-07 23:06] - Tối Ưu `check_system_health.js` Với Incremental Cache
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung cơ chế Incremental Cache (`node_modules/.cache/lcedu-health-check.json`) dựa trên `mtimeMs` + `size` vào [check_system_health.js](file:///d:/Project/WebSite/LCEdu/tools/check_system_health.js) cho các file JS, TS/TSX và JSON.
+  2. Hỗ trợ cờ `--force` / `--no-cache` khi cần ép kiểm tra lại toàn bộ.
+  3. Chạy kiểm thử `npm run check` 2 lần liên tiếp: lần 2 tự động bỏ qua `343` file chưa thay đổi, chỉ kiểm tra mới `111` hạng mục (`454/454 PASS`).
+- **Danh sách file đã thay đổi**:
+  - `tools/check_system_health.js`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm thử thành công.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Dùng `npm run check` bình thường; nếu cần kiểm tra lại toàn bộ không dùng cache, chạy `node tools/check_system_health.js --force`.
+
+### 📌 [2026-12-07 22:52] - Phân Tích Ánh Mắt, Cảnh Báo Quay Người, Camera & Bài Làm Realtime + Công Tắc Hạn Mức Owner (`ver:1.12.7.2252`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Công tắc tắt/bật tính năng giám sát tại Owner (`/admin/owner`)**:
+     - Thêm tab `Giám sát & Hạn mức` trong `src/admin/owner/AdminOwnerApp.tsx` đọc/ghi `system_config/proctoring_flags` (`enableVideoUpload`, `enableLiveCameraFeed`, `enableLiveAnswersSync`, `enableEyeGazeAnalysis`, `enableAudioAnalysis`, `enableRealtimeLogs`) kèm preset `Tiết kiệm hạn mức`.
+     - Thêm `subscribeProctoringSystemFlags` trong `firebaseService.ts` để client học sinh & giáo viên tự động đồng bộ tức thì.
+  2. **Phân tích ánh mắt & cảnh báo trên màn hình học sinh (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Tích hợp `FaceLandmarker` (`outputFaceBlendshapes: true`) tính `extractGazeDirectionFromBlendshapes` (`EYE_GAZE_AWAY`).
+     - Gọi `openWarning(...)` hiện modal cảnh báo ngay trên màn hình học sinh khi `LOOKING_AWAY` hoặc `EYE_GAZE_AWAY`.
+  3. **Sửa lỗi báo upload video & xem Camera/Bài làm trực tiếp (`/teacher/proctoring`)**:
+     - Ghi nhận rõ lỗi Firebase Storage vào `edu_exam_progress.lastMediaError` (`recordProctoringMediaError`) để hiển thị trực tiếp cho giáo viên.
+     - Bổ sung `setTeacherWatchingSession` + `updateLivePreviewFrame` truyền khung hình WebP siêu nhẹ (~6KB) chỉ khi giáo viên đang mở xem thí sinh, kèm bảng **Bài làm trực tiếp** (`currentIndex + 1`, `answers`) trên `TeacherProctoringApp.tsx`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`, `onDeviceProctoringModels.ts`, `proctoringMediaStore.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/owner/AdminOwnerApp.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`, `silentProctoring.test.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run`, `npm run build:admin-edu` và `npm run build:admin` ở phiên bản `ver:1.12.7.2252`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npx firebase deploy --only hosting:lcedu-vn,storage` (hoặc `node tools/deploy.js`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 21:55] - Bổ Sung Ngày Tháng Năm Thi, Thời Gian Chi Tiết, Địa Chỉ IP & Địa Điểm Theo IP (`ver:1.12.7.2155`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Dịch vụ `examAccessTelemetry.ts` (`src/admin/edu/services/examAccessTelemetry.ts`)**:
+     - Bổ sung `formatExamDateTimeParts()` chuẩn hóa ngày tháng năm (`dd/MM/yyyy`) và giờ phút giây (`HH:mm:ss`) cho toàn bộ sự kiện giám sát (`SilentProctoring.tsx`, `ExamReader.tsx`), tiến trình thi (`edu_exam_progress`) và bài nộp (`edu_submissions`).
+     - Bổ sung `resolveClientAccessTelemetry()` truy xuất IP truy cập, địa điểm theo IP (`ipLocation`), nhà mạng (`ipIsp`), múi giờ IP so với trình duyệt (`timezoneMismatch`), thiết bị (`deviceSummary`) qua chuỗi nguồn HTTPS dự phòng (`ipwho.is` -> `ipapi.co` -> `ipify`) với cache phiên 5 phút và timeout ngắn.
+     - Bổ sung `mergeClientIpHistory()` theo dõi lịch sử IP truy cập trong phiên và tự động cảnh báo `IP_CHANGED` nếu thí sinh đổi IP giữa giờ làm bài (cập nhật chấm điểm nghi vấn trong `computeCheatSuspicionAnalysis`).
+  2. **Hiển thị rõ ràng trên giao diện Giáo viên & Thí sinh (`TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`)**:
+     - Hiển thị cột/thẻ **Ngày & Thời gian thi** (ngày `dd/MM/yyyy`, giờ vào, giờ cập nhật/nộp bài) và **IP & Địa điểm truy cập** (kèm cảnh báo đổi IP / lệch múi giờ) trên bảng trực tiếp, bảng hồ sơ bài nộp và modal chi tiết. Hỗ trợ tìm kiếm theo IP, địa điểm hoặc ngày thi.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/services/examAccessTelemetry.ts` (mới)
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/components/ExamReader.tsx`, `src/admin/edu/StudentExamApp.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (454/454 PASS), `npm test -- --run` (13 files / 45 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer (`ver:1.12.7.2155`, `pageErrors: []`, ghi nhận được IP thật `clientIp`, vị trí `ipLocation`, nhà mạng `ipIsp`, và hiển thị đầy đủ tại `/teacher/proctoring`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy Hosting + `storage.rules` khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:55] - Tạo Công Cụ Build & Deploy (Beta / Chính Thức / Cả Hai)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo [deploy.js](file:///d:/Project/WebSite/LCEdu/tools/deploy.js) hỗ trợ build (`npm run build` kèm `npm run check`) và deploy Firebase Hosting cho 3 chế độ: `beta` (`lcedu-vn`), `prod` (`lceduvn`), và `both` (`lcedu-vn,lceduvn`).
+  2. Tích hợp sẵn hướng dẫn sử dụng tiếng Việt ở đầu file, cờ `--help` / `-h`, cờ `--skip-build`, và menu tương tác khi chạy không tham số (`node tools/deploy.js`).
+  3. Kiểm tra cú pháp và chạy thử `node tools/deploy.js --help` thành công.
+- **Danh sách file đã thay đổi**:
+  - `tools/deploy.js` (mới)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Sẵn sàng sử dụng.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Có thể dùng `node tools/deploy.js beta|prod|both` khi cần build và deploy nhanh.
+
 ### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
 - **Nhiệm vụ đã thực hiện**:
   1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
@@ -1216,6 +1414,105 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-12-09 12:19] - Đẩy Mã Nguồn Sạch Lên GitHub (`lceduvn/lcedu`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Kiểm tra toàn bộ mã nguồn: xác nhận `.env`, `.env.local`, `env.json`, `service-account.json` đều đã được loại trừ qua `.gitignore`, không chứa dữ liệu người dùng hay database.
+  2. Bổ sung `.firebase/` và `node_modules/.cache/` vào `.gitignore`.
+  3. Cấu hình remote `origin` trỏ tới `https://github.com/lceduvn/lcedu.git`, commit toàn bộ thay đổi hiện tại (`ver:1.12.7.2335`) và push lên nhánh `master`.
+- **Danh sách file đã thay đổi**:
+  - `.gitignore`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã push lên `https://github.com/lceduvn/lcedu`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Tiếp tục phát triển tính năng mới hoặc deploy Firebase Hosting khi được yêu cầu.
+
+### 📌 [2026-12-08 19:41] - Biên Soạn Lại `PHỤ LỤC 3_11A4.docx` Theo `BÁO CÁO.docx` Và Quy Cách `Phụ lục 4`
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo script [build_phu_luc_3.py](file:///d:/Project/WebSite/LCEdu/tools/doc_generators/build_phu_luc_3.py) để biên soạn lại [PHỤ LỤC 3_11A4.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/PHỤ%20LỤC%203_11A4.docx) dựa trên nội dung của [BÁO CÁO.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/BÁO%20CÁO.docx) và bố cục trình bày của `Phụ lục 4_ BÁO CÁO TÓM TẮT KẾT QUẢ NGHIÊN CỨU KHOA HỌC.pdf`.
+  2. Tuân thủ quy định dự thi: trang bìa đóng khung kèm hộp `MÃ DỰ ÁN`, khổ A4 (lề trái 3cm, phải/trên/dưới 2cm), font Times New Roman, mục lục, phần `A. MỞ ĐẦU`, `B. NỘI DUNG BÁO CÁO` (4 chương kèm bảng kế hoạch, bảng thống kê Pre-test/Post-test, bảng phổ điểm), `TÀI LIỆU THAM KHẢO` và `DANH MỤC NHỮNG TỪ VIẾT TẮT`.
+  3. Đã kiểm tra tự động: không chứa tên trường, tên học sinh, tên GVHD, đường dẫn ngoài (`Forbidden hits: []`, 119 đoạn, 5 bảng, 15.076 ký tự — đảm bảo dưới giới hạn 15 trang).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_phu_luc_3.py` (mới)
+  - `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` (cập nhật)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Hoàn thành.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Mở `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` bằng Microsoft Word nếu cần kiểm tra trực quan số trang thực tế trước khi in/nộp.
+
+### 📌 [2026-12-07 23:35] - Lưu Trữ Video Giám Sát Qua Cloudflare R2, Cảnh Báo Hạn Xóa 30 Ngày & Tải Nhiều Video `.zip` (`ver:1.12.7.2335`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Cloudflare Worker bảo mật cho R2 Private Bucket (`workers/r2-proctoring-worker/src/index.ts`, `wrangler.toml`)**:
+     - Xác thực Firebase ID Token bằng Web Crypto + Google JWKS; học sinh chỉ được `PUT` ghi mới vào `proctoring-evidence/...` (cấm ghi đè/xóa/đọc), giáo viên/admin được `GET`/`HEAD` hỗ trợ `Range` stream.
+  2. **Tích hợp R2 + Cảnh báo xóa 30 ngày + Tải nhiều video `.zip` (`proctoringMediaStore.ts`, `types.ts`, `TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`)**:
+     - Tự động upload lên Cloudflare R2 khi `EDU_CONFIG.cloudflareWorkerUrl` được cấu hình (fallback về Firebase Storage nếu chưa cấu hình).
+     - Tính hạn xóa 30 ngày (`computeMediaRetentionStatus`), hiển thị cảnh báo vàng (`<= 7 ngày`), đỏ (`<= 48 giờ`) và quá hạn cho giáo viên.
+     - Tích hợp `jszip` (`downloadProctoringVideosAsZip`) cho phép giáo viên chọn nhiều bài làm cùng lúc hoặc tải toàn bộ đoạn video của một thí sinh thành 1 tệp `.zip` chia thư mục theo mã đề/LCID.
+- **Danh sách file đã thay đổi**:
+  - `workers/r2-proctoring-worker/wrangler.toml`, `workers/r2-proctoring-worker/src/index.ts` (mới)
+  - `package.json`, `src/admin/edu/types.ts`, `src/admin/edu/services/proctoringMediaStore.ts`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run` và `npm run build:admin-edu` ở phiên bản `ver:1.12.7.2335`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Deploy Worker (`cd workers/r2-proctoring-worker && npx wrangler deploy`), gắn R2 Lifecycle 30 ngày và điền URL Worker vào `cloudflareWorkerUrl` trong `assets/js/config.js` & `src/config/index.ts`.
+
+### 📌 [2026-12-07 23:06] - Tối Ưu `check_system_health.js` Với Incremental Cache
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung cơ chế Incremental Cache (`node_modules/.cache/lcedu-health-check.json`) dựa trên `mtimeMs` + `size` vào [check_system_health.js](file:///d:/Project/WebSite/LCEdu/tools/check_system_health.js) cho các file JS, TS/TSX và JSON.
+  2. Hỗ trợ cờ `--force` / `--no-cache` khi cần ép kiểm tra lại toàn bộ.
+  3. Chạy kiểm thử `npm run check` 2 lần liên tiếp: lần 2 tự động bỏ qua `343` file chưa thay đổi, chỉ kiểm tra mới `111` hạng mục (`454/454 PASS`).
+- **Danh sách file đã thay đổi**:
+  - `tools/check_system_health.js`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm thử thành công.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Dùng `npm run check` bình thường; nếu cần kiểm tra lại toàn bộ không dùng cache, chạy `node tools/check_system_health.js --force`.
+
+### 📌 [2026-12-07 22:52] - Phân Tích Ánh Mắt, Cảnh Báo Quay Người, Camera & Bài Làm Realtime + Công Tắc Hạn Mức Owner (`ver:1.12.7.2252`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Công tắc tắt/bật tính năng giám sát tại Owner (`/admin/owner`)**:
+     - Thêm tab `Giám sát & Hạn mức` trong `src/admin/owner/AdminOwnerApp.tsx` đọc/ghi `system_config/proctoring_flags` (`enableVideoUpload`, `enableLiveCameraFeed`, `enableLiveAnswersSync`, `enableEyeGazeAnalysis`, `enableAudioAnalysis`, `enableRealtimeLogs`) kèm preset `Tiết kiệm hạn mức`.
+     - Thêm `subscribeProctoringSystemFlags` trong `firebaseService.ts` để client học sinh & giáo viên tự động đồng bộ tức thì.
+  2. **Phân tích ánh mắt & cảnh báo trên màn hình học sinh (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Tích hợp `FaceLandmarker` (`outputFaceBlendshapes: true`) tính `extractGazeDirectionFromBlendshapes` (`EYE_GAZE_AWAY`).
+     - Gọi `openWarning(...)` hiện modal cảnh báo ngay trên màn hình học sinh khi `LOOKING_AWAY` hoặc `EYE_GAZE_AWAY`.
+  3. **Sửa lỗi báo upload video & xem Camera/Bài làm trực tiếp (`/teacher/proctoring`)**:
+     - Ghi nhận rõ lỗi Firebase Storage vào `edu_exam_progress.lastMediaError` (`recordProctoringMediaError`) để hiển thị trực tiếp cho giáo viên.
+     - Bổ sung `setTeacherWatchingSession` + `updateLivePreviewFrame` truyền khung hình WebP siêu nhẹ (~6KB) chỉ khi giáo viên đang mở xem thí sinh, kèm bảng **Bài làm trực tiếp** (`currentIndex + 1`, `answers`) trên `TeacherProctoringApp.tsx`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`, `onDeviceProctoringModels.ts`, `proctoringMediaStore.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/owner/AdminOwnerApp.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`, `silentProctoring.test.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run`, `npm run build:admin-edu` và `npm run build:admin` ở phiên bản `ver:1.12.7.2252`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npx firebase deploy --only hosting:lcedu-vn,storage` (hoặc `node tools/deploy.js`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 21:55] - Bổ Sung Ngày Tháng Năm Thi, Thời Gian Chi Tiết, Địa Chỉ IP & Địa Điểm Theo IP (`ver:1.12.7.2155`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Dịch vụ `examAccessTelemetry.ts` (`src/admin/edu/services/examAccessTelemetry.ts`)**:
+     - Bổ sung `formatExamDateTimeParts()` chuẩn hóa ngày tháng năm (`dd/MM/yyyy`) và giờ phút giây (`HH:mm:ss`) cho toàn bộ sự kiện giám sát (`SilentProctoring.tsx`, `ExamReader.tsx`), tiến trình thi (`edu_exam_progress`) và bài nộp (`edu_submissions`).
+     - Bổ sung `resolveClientAccessTelemetry()` truy xuất IP truy cập, địa điểm theo IP (`ipLocation`), nhà mạng (`ipIsp`), múi giờ IP so với trình duyệt (`timezoneMismatch`), thiết bị (`deviceSummary`) qua chuỗi nguồn HTTPS dự phòng (`ipwho.is` -> `ipapi.co` -> `ipify`) với cache phiên 5 phút và timeout ngắn.
+     - Bổ sung `mergeClientIpHistory()` theo dõi lịch sử IP truy cập trong phiên và tự động cảnh báo `IP_CHANGED` nếu thí sinh đổi IP giữa giờ làm bài (cập nhật chấm điểm nghi vấn trong `computeCheatSuspicionAnalysis`).
+  2. **Hiển thị rõ ràng trên giao diện Giáo viên & Thí sinh (`TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`)**:
+     - Hiển thị cột/thẻ **Ngày & Thời gian thi** (ngày `dd/MM/yyyy`, giờ vào, giờ cập nhật/nộp bài) và **IP & Địa điểm truy cập** (kèm cảnh báo đổi IP / lệch múi giờ) trên bảng trực tiếp, bảng hồ sơ bài nộp và modal chi tiết. Hỗ trợ tìm kiếm theo IP, địa điểm hoặc ngày thi.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/services/examAccessTelemetry.ts` (mới)
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/components/ExamReader.tsx`, `src/admin/edu/StudentExamApp.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (454/454 PASS), `npm test -- --run` (13 files / 45 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer (`ver:1.12.7.2155`, `pageErrors: []`, ghi nhận được IP thật `clientIp`, vị trí `ipLocation`, nhà mạng `ipIsp`, và hiển thị đầy đủ tại `/teacher/proctoring`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy Hosting + `storage.rules` khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:55] - Tạo Công Cụ Build & Deploy (Beta / Chính Thức / Cả Hai)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo [deploy.js](file:///d:/Project/WebSite/LCEdu/tools/deploy.js) hỗ trợ build (`npm run build` kèm `npm run check`) và deploy Firebase Hosting cho 3 chế độ: `beta` (`lcedu-vn`), `prod` (`lceduvn`), và `both` (`lcedu-vn,lceduvn`).
+  2. Tích hợp sẵn hướng dẫn sử dụng tiếng Việt ở đầu file, cờ `--help` / `-h`, cờ `--skip-build`, và menu tương tác khi chạy không tham số (`node tools/deploy.js`).
+  3. Kiểm tra cú pháp và chạy thử `node tools/deploy.js --help` thành công.
+- **Danh sách file đã thay đổi**:
+  - `tools/deploy.js` (mới)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Sẵn sàng sử dụng.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Có thể dùng `node tools/deploy.js beta|prod|both` khi cần build và deploy nhanh.
 
 ### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
 - **Nhiệm vụ đã thực hiện**:
@@ -1907,6 +2204,105 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-12-09 12:19] - Đẩy Mã Nguồn Sạch Lên GitHub (`lceduvn/lcedu`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Kiểm tra toàn bộ mã nguồn: xác nhận `.env`, `.env.local`, `env.json`, `service-account.json` đều đã được loại trừ qua `.gitignore`, không chứa dữ liệu người dùng hay database.
+  2. Bổ sung `.firebase/` và `node_modules/.cache/` vào `.gitignore`.
+  3. Cấu hình remote `origin` trỏ tới `https://github.com/lceduvn/lcedu.git`, commit toàn bộ thay đổi hiện tại (`ver:1.12.7.2335`) và push lên nhánh `master`.
+- **Danh sách file đã thay đổi**:
+  - `.gitignore`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã push lên `https://github.com/lceduvn/lcedu`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Tiếp tục phát triển tính năng mới hoặc deploy Firebase Hosting khi được yêu cầu.
+
+### 📌 [2026-12-08 19:41] - Biên Soạn Lại `PHỤ LỤC 3_11A4.docx` Theo `BÁO CÁO.docx` Và Quy Cách `Phụ lục 4`
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo script [build_phu_luc_3.py](file:///d:/Project/WebSite/LCEdu/tools/doc_generators/build_phu_luc_3.py) để biên soạn lại [PHỤ LỤC 3_11A4.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/PHỤ%20LỤC%203_11A4.docx) dựa trên nội dung của [BÁO CÁO.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/BÁO%20CÁO.docx) và bố cục trình bày của `Phụ lục 4_ BÁO CÁO TÓM TẮT KẾT QUẢ NGHIÊN CỨU KHOA HỌC.pdf`.
+  2. Tuân thủ quy định dự thi: trang bìa đóng khung kèm hộp `MÃ DỰ ÁN`, khổ A4 (lề trái 3cm, phải/trên/dưới 2cm), font Times New Roman, mục lục, phần `A. MỞ ĐẦU`, `B. NỘI DUNG BÁO CÁO` (4 chương kèm bảng kế hoạch, bảng thống kê Pre-test/Post-test, bảng phổ điểm), `TÀI LIỆU THAM KHẢO` và `DANH MỤC NHỮNG TỪ VIẾT TẮT`.
+  3. Đã kiểm tra tự động: không chứa tên trường, tên học sinh, tên GVHD, đường dẫn ngoài (`Forbidden hits: []`, 119 đoạn, 5 bảng, 15.076 ký tự — đảm bảo dưới giới hạn 15 trang).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_phu_luc_3.py` (mới)
+  - `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` (cập nhật)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Hoàn thành.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Mở `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` bằng Microsoft Word nếu cần kiểm tra trực quan số trang thực tế trước khi in/nộp.
+
+### 📌 [2026-12-07 23:35] - Lưu Trữ Video Giám Sát Qua Cloudflare R2, Cảnh Báo Hạn Xóa 30 Ngày & Tải Nhiều Video `.zip` (`ver:1.12.7.2335`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Cloudflare Worker bảo mật cho R2 Private Bucket (`workers/r2-proctoring-worker/src/index.ts`, `wrangler.toml`)**:
+     - Xác thực Firebase ID Token bằng Web Crypto + Google JWKS; học sinh chỉ được `PUT` ghi mới vào `proctoring-evidence/...` (cấm ghi đè/xóa/đọc), giáo viên/admin được `GET`/`HEAD` hỗ trợ `Range` stream.
+  2. **Tích hợp R2 + Cảnh báo xóa 30 ngày + Tải nhiều video `.zip` (`proctoringMediaStore.ts`, `types.ts`, `TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`)**:
+     - Tự động upload lên Cloudflare R2 khi `EDU_CONFIG.cloudflareWorkerUrl` được cấu hình (fallback về Firebase Storage nếu chưa cấu hình).
+     - Tính hạn xóa 30 ngày (`computeMediaRetentionStatus`), hiển thị cảnh báo vàng (`<= 7 ngày`), đỏ (`<= 48 giờ`) và quá hạn cho giáo viên.
+     - Tích hợp `jszip` (`downloadProctoringVideosAsZip`) cho phép giáo viên chọn nhiều bài làm cùng lúc hoặc tải toàn bộ đoạn video của một thí sinh thành 1 tệp `.zip` chia thư mục theo mã đề/LCID.
+- **Danh sách file đã thay đổi**:
+  - `workers/r2-proctoring-worker/wrangler.toml`, `workers/r2-proctoring-worker/src/index.ts` (mới)
+  - `package.json`, `src/admin/edu/types.ts`, `src/admin/edu/services/proctoringMediaStore.ts`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run` và `npm run build:admin-edu` ở phiên bản `ver:1.12.7.2335`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Deploy Worker (`cd workers/r2-proctoring-worker && npx wrangler deploy`), gắn R2 Lifecycle 30 ngày và điền URL Worker vào `cloudflareWorkerUrl` trong `assets/js/config.js` & `src/config/index.ts`.
+
+### 📌 [2026-12-07 23:06] - Tối Ưu `check_system_health.js` Với Incremental Cache
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung cơ chế Incremental Cache (`node_modules/.cache/lcedu-health-check.json`) dựa trên `mtimeMs` + `size` vào [check_system_health.js](file:///d:/Project/WebSite/LCEdu/tools/check_system_health.js) cho các file JS, TS/TSX và JSON.
+  2. Hỗ trợ cờ `--force` / `--no-cache` khi cần ép kiểm tra lại toàn bộ.
+  3. Chạy kiểm thử `npm run check` 2 lần liên tiếp: lần 2 tự động bỏ qua `343` file chưa thay đổi, chỉ kiểm tra mới `111` hạng mục (`454/454 PASS`).
+- **Danh sách file đã thay đổi**:
+  - `tools/check_system_health.js`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm thử thành công.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Dùng `npm run check` bình thường; nếu cần kiểm tra lại toàn bộ không dùng cache, chạy `node tools/check_system_health.js --force`.
+
+### 📌 [2026-12-07 22:52] - Phân Tích Ánh Mắt, Cảnh Báo Quay Người, Camera & Bài Làm Realtime + Công Tắc Hạn Mức Owner (`ver:1.12.7.2252`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Công tắc tắt/bật tính năng giám sát tại Owner (`/admin/owner`)**:
+     - Thêm tab `Giám sát & Hạn mức` trong `src/admin/owner/AdminOwnerApp.tsx` đọc/ghi `system_config/proctoring_flags` (`enableVideoUpload`, `enableLiveCameraFeed`, `enableLiveAnswersSync`, `enableEyeGazeAnalysis`, `enableAudioAnalysis`, `enableRealtimeLogs`) kèm preset `Tiết kiệm hạn mức`.
+     - Thêm `subscribeProctoringSystemFlags` trong `firebaseService.ts` để client học sinh & giáo viên tự động đồng bộ tức thì.
+  2. **Phân tích ánh mắt & cảnh báo trên màn hình học sinh (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Tích hợp `FaceLandmarker` (`outputFaceBlendshapes: true`) tính `extractGazeDirectionFromBlendshapes` (`EYE_GAZE_AWAY`).
+     - Gọi `openWarning(...)` hiện modal cảnh báo ngay trên màn hình học sinh khi `LOOKING_AWAY` hoặc `EYE_GAZE_AWAY`.
+  3. **Sửa lỗi báo upload video & xem Camera/Bài làm trực tiếp (`/teacher/proctoring`)**:
+     - Ghi nhận rõ lỗi Firebase Storage vào `edu_exam_progress.lastMediaError` (`recordProctoringMediaError`) để hiển thị trực tiếp cho giáo viên.
+     - Bổ sung `setTeacherWatchingSession` + `updateLivePreviewFrame` truyền khung hình WebP siêu nhẹ (~6KB) chỉ khi giáo viên đang mở xem thí sinh, kèm bảng **Bài làm trực tiếp** (`currentIndex + 1`, `answers`) trên `TeacherProctoringApp.tsx`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`, `onDeviceProctoringModels.ts`, `proctoringMediaStore.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/owner/AdminOwnerApp.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`, `silentProctoring.test.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run`, `npm run build:admin-edu` và `npm run build:admin` ở phiên bản `ver:1.12.7.2252`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npx firebase deploy --only hosting:lcedu-vn,storage` (hoặc `node tools/deploy.js`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 21:55] - Bổ Sung Ngày Tháng Năm Thi, Thời Gian Chi Tiết, Địa Chỉ IP & Địa Điểm Theo IP (`ver:1.12.7.2155`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Dịch vụ `examAccessTelemetry.ts` (`src/admin/edu/services/examAccessTelemetry.ts`)**:
+     - Bổ sung `formatExamDateTimeParts()` chuẩn hóa ngày tháng năm (`dd/MM/yyyy`) và giờ phút giây (`HH:mm:ss`) cho toàn bộ sự kiện giám sát (`SilentProctoring.tsx`, `ExamReader.tsx`), tiến trình thi (`edu_exam_progress`) và bài nộp (`edu_submissions`).
+     - Bổ sung `resolveClientAccessTelemetry()` truy xuất IP truy cập, địa điểm theo IP (`ipLocation`), nhà mạng (`ipIsp`), múi giờ IP so với trình duyệt (`timezoneMismatch`), thiết bị (`deviceSummary`) qua chuỗi nguồn HTTPS dự phòng (`ipwho.is` -> `ipapi.co` -> `ipify`) với cache phiên 5 phút và timeout ngắn.
+     - Bổ sung `mergeClientIpHistory()` theo dõi lịch sử IP truy cập trong phiên và tự động cảnh báo `IP_CHANGED` nếu thí sinh đổi IP giữa giờ làm bài (cập nhật chấm điểm nghi vấn trong `computeCheatSuspicionAnalysis`).
+  2. **Hiển thị rõ ràng trên giao diện Giáo viên & Thí sinh (`TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`)**:
+     - Hiển thị cột/thẻ **Ngày & Thời gian thi** (ngày `dd/MM/yyyy`, giờ vào, giờ cập nhật/nộp bài) và **IP & Địa điểm truy cập** (kèm cảnh báo đổi IP / lệch múi giờ) trên bảng trực tiếp, bảng hồ sơ bài nộp và modal chi tiết. Hỗ trợ tìm kiếm theo IP, địa điểm hoặc ngày thi.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/services/examAccessTelemetry.ts` (mới)
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/components/ExamReader.tsx`, `src/admin/edu/StudentExamApp.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (454/454 PASS), `npm test -- --run` (13 files / 45 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer (`ver:1.12.7.2155`, `pageErrors: []`, ghi nhận được IP thật `clientIp`, vị trí `ipLocation`, nhà mạng `ipIsp`, và hiển thị đầy đủ tại `/teacher/proctoring`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy Hosting + `storage.rules` khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:55] - Tạo Công Cụ Build & Deploy (Beta / Chính Thức / Cả Hai)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo [deploy.js](file:///d:/Project/WebSite/LCEdu/tools/deploy.js) hỗ trợ build (`npm run build` kèm `npm run check`) và deploy Firebase Hosting cho 3 chế độ: `beta` (`lcedu-vn`), `prod` (`lceduvn`), và `both` (`lcedu-vn,lceduvn`).
+  2. Tích hợp sẵn hướng dẫn sử dụng tiếng Việt ở đầu file, cờ `--help` / `-h`, cờ `--skip-build`, và menu tương tác khi chạy không tham số (`node tools/deploy.js`).
+  3. Kiểm tra cú pháp và chạy thử `node tools/deploy.js --help` thành công.
+- **Danh sách file đã thay đổi**:
+  - `tools/deploy.js` (mới)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Sẵn sàng sử dụng.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Có thể dùng `node tools/deploy.js beta|prod|both` khi cần build và deploy nhanh.
+
 ### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
 - **Nhiệm vụ đã thực hiện**:
   1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
@@ -2294,6 +2690,105 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-12-09 12:19] - Đẩy Mã Nguồn Sạch Lên GitHub (`lceduvn/lcedu`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Kiểm tra toàn bộ mã nguồn: xác nhận `.env`, `.env.local`, `env.json`, `service-account.json` đều đã được loại trừ qua `.gitignore`, không chứa dữ liệu người dùng hay database.
+  2. Bổ sung `.firebase/` và `node_modules/.cache/` vào `.gitignore`.
+  3. Cấu hình remote `origin` trỏ tới `https://github.com/lceduvn/lcedu.git`, commit toàn bộ thay đổi hiện tại (`ver:1.12.7.2335`) và push lên nhánh `master`.
+- **Danh sách file đã thay đổi**:
+  - `.gitignore`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã push lên `https://github.com/lceduvn/lcedu`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Tiếp tục phát triển tính năng mới hoặc deploy Firebase Hosting khi được yêu cầu.
+
+### 📌 [2026-12-08 19:41] - Biên Soạn Lại `PHỤ LỤC 3_11A4.docx` Theo `BÁO CÁO.docx` Và Quy Cách `Phụ lục 4`
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo script [build_phu_luc_3.py](file:///d:/Project/WebSite/LCEdu/tools/doc_generators/build_phu_luc_3.py) để biên soạn lại [PHỤ LỤC 3_11A4.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/PHỤ%20LỤC%203_11A4.docx) dựa trên nội dung của [BÁO CÁO.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/BÁO%20CÁO.docx) và bố cục trình bày của `Phụ lục 4_ BÁO CÁO TÓM TẮT KẾT QUẢ NGHIÊN CỨU KHOA HỌC.pdf`.
+  2. Tuân thủ quy định dự thi: trang bìa đóng khung kèm hộp `MÃ DỰ ÁN`, khổ A4 (lề trái 3cm, phải/trên/dưới 2cm), font Times New Roman, mục lục, phần `A. MỞ ĐẦU`, `B. NỘI DUNG BÁO CÁO` (4 chương kèm bảng kế hoạch, bảng thống kê Pre-test/Post-test, bảng phổ điểm), `TÀI LIỆU THAM KHẢO` và `DANH MỤC NHỮNG TỪ VIẾT TẮT`.
+  3. Đã kiểm tra tự động: không chứa tên trường, tên học sinh, tên GVHD, đường dẫn ngoài (`Forbidden hits: []`, 119 đoạn, 5 bảng, 15.076 ký tự — đảm bảo dưới giới hạn 15 trang).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_phu_luc_3.py` (mới)
+  - `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` (cập nhật)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Hoàn thành.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Mở `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` bằng Microsoft Word nếu cần kiểm tra trực quan số trang thực tế trước khi in/nộp.
+
+### 📌 [2026-12-07 23:35] - Lưu Trữ Video Giám Sát Qua Cloudflare R2, Cảnh Báo Hạn Xóa 30 Ngày & Tải Nhiều Video `.zip` (`ver:1.12.7.2335`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Cloudflare Worker bảo mật cho R2 Private Bucket (`workers/r2-proctoring-worker/src/index.ts`, `wrangler.toml`)**:
+     - Xác thực Firebase ID Token bằng Web Crypto + Google JWKS; học sinh chỉ được `PUT` ghi mới vào `proctoring-evidence/...` (cấm ghi đè/xóa/đọc), giáo viên/admin được `GET`/`HEAD` hỗ trợ `Range` stream.
+  2. **Tích hợp R2 + Cảnh báo xóa 30 ngày + Tải nhiều video `.zip` (`proctoringMediaStore.ts`, `types.ts`, `TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`)**:
+     - Tự động upload lên Cloudflare R2 khi `EDU_CONFIG.cloudflareWorkerUrl` được cấu hình (fallback về Firebase Storage nếu chưa cấu hình).
+     - Tính hạn xóa 30 ngày (`computeMediaRetentionStatus`), hiển thị cảnh báo vàng (`<= 7 ngày`), đỏ (`<= 48 giờ`) và quá hạn cho giáo viên.
+     - Tích hợp `jszip` (`downloadProctoringVideosAsZip`) cho phép giáo viên chọn nhiều bài làm cùng lúc hoặc tải toàn bộ đoạn video của một thí sinh thành 1 tệp `.zip` chia thư mục theo mã đề/LCID.
+- **Danh sách file đã thay đổi**:
+  - `workers/r2-proctoring-worker/wrangler.toml`, `workers/r2-proctoring-worker/src/index.ts` (mới)
+  - `package.json`, `src/admin/edu/types.ts`, `src/admin/edu/services/proctoringMediaStore.ts`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run` và `npm run build:admin-edu` ở phiên bản `ver:1.12.7.2335`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Deploy Worker (`cd workers/r2-proctoring-worker && npx wrangler deploy`), gắn R2 Lifecycle 30 ngày và điền URL Worker vào `cloudflareWorkerUrl` trong `assets/js/config.js` & `src/config/index.ts`.
+
+### 📌 [2026-12-07 23:06] - Tối Ưu `check_system_health.js` Với Incremental Cache
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung cơ chế Incremental Cache (`node_modules/.cache/lcedu-health-check.json`) dựa trên `mtimeMs` + `size` vào [check_system_health.js](file:///d:/Project/WebSite/LCEdu/tools/check_system_health.js) cho các file JS, TS/TSX và JSON.
+  2. Hỗ trợ cờ `--force` / `--no-cache` khi cần ép kiểm tra lại toàn bộ.
+  3. Chạy kiểm thử `npm run check` 2 lần liên tiếp: lần 2 tự động bỏ qua `343` file chưa thay đổi, chỉ kiểm tra mới `111` hạng mục (`454/454 PASS`).
+- **Danh sách file đã thay đổi**:
+  - `tools/check_system_health.js`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm thử thành công.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Dùng `npm run check` bình thường; nếu cần kiểm tra lại toàn bộ không dùng cache, chạy `node tools/check_system_health.js --force`.
+
+### 📌 [2026-12-07 22:52] - Phân Tích Ánh Mắt, Cảnh Báo Quay Người, Camera & Bài Làm Realtime + Công Tắc Hạn Mức Owner (`ver:1.12.7.2252`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Công tắc tắt/bật tính năng giám sát tại Owner (`/admin/owner`)**:
+     - Thêm tab `Giám sát & Hạn mức` trong `src/admin/owner/AdminOwnerApp.tsx` đọc/ghi `system_config/proctoring_flags` (`enableVideoUpload`, `enableLiveCameraFeed`, `enableLiveAnswersSync`, `enableEyeGazeAnalysis`, `enableAudioAnalysis`, `enableRealtimeLogs`) kèm preset `Tiết kiệm hạn mức`.
+     - Thêm `subscribeProctoringSystemFlags` trong `firebaseService.ts` để client học sinh & giáo viên tự động đồng bộ tức thì.
+  2. **Phân tích ánh mắt & cảnh báo trên màn hình học sinh (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Tích hợp `FaceLandmarker` (`outputFaceBlendshapes: true`) tính `extractGazeDirectionFromBlendshapes` (`EYE_GAZE_AWAY`).
+     - Gọi `openWarning(...)` hiện modal cảnh báo ngay trên màn hình học sinh khi `LOOKING_AWAY` hoặc `EYE_GAZE_AWAY`.
+  3. **Sửa lỗi báo upload video & xem Camera/Bài làm trực tiếp (`/teacher/proctoring`)**:
+     - Ghi nhận rõ lỗi Firebase Storage vào `edu_exam_progress.lastMediaError` (`recordProctoringMediaError`) để hiển thị trực tiếp cho giáo viên.
+     - Bổ sung `setTeacherWatchingSession` + `updateLivePreviewFrame` truyền khung hình WebP siêu nhẹ (~6KB) chỉ khi giáo viên đang mở xem thí sinh, kèm bảng **Bài làm trực tiếp** (`currentIndex + 1`, `answers`) trên `TeacherProctoringApp.tsx`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`, `onDeviceProctoringModels.ts`, `proctoringMediaStore.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/owner/AdminOwnerApp.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`, `silentProctoring.test.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run`, `npm run build:admin-edu` và `npm run build:admin` ở phiên bản `ver:1.12.7.2252`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npx firebase deploy --only hosting:lcedu-vn,storage` (hoặc `node tools/deploy.js`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 21:55] - Bổ Sung Ngày Tháng Năm Thi, Thời Gian Chi Tiết, Địa Chỉ IP & Địa Điểm Theo IP (`ver:1.12.7.2155`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Dịch vụ `examAccessTelemetry.ts` (`src/admin/edu/services/examAccessTelemetry.ts`)**:
+     - Bổ sung `formatExamDateTimeParts()` chuẩn hóa ngày tháng năm (`dd/MM/yyyy`) và giờ phút giây (`HH:mm:ss`) cho toàn bộ sự kiện giám sát (`SilentProctoring.tsx`, `ExamReader.tsx`), tiến trình thi (`edu_exam_progress`) và bài nộp (`edu_submissions`).
+     - Bổ sung `resolveClientAccessTelemetry()` truy xuất IP truy cập, địa điểm theo IP (`ipLocation`), nhà mạng (`ipIsp`), múi giờ IP so với trình duyệt (`timezoneMismatch`), thiết bị (`deviceSummary`) qua chuỗi nguồn HTTPS dự phòng (`ipwho.is` -> `ipapi.co` -> `ipify`) với cache phiên 5 phút và timeout ngắn.
+     - Bổ sung `mergeClientIpHistory()` theo dõi lịch sử IP truy cập trong phiên và tự động cảnh báo `IP_CHANGED` nếu thí sinh đổi IP giữa giờ làm bài (cập nhật chấm điểm nghi vấn trong `computeCheatSuspicionAnalysis`).
+  2. **Hiển thị rõ ràng trên giao diện Giáo viên & Thí sinh (`TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`)**:
+     - Hiển thị cột/thẻ **Ngày & Thời gian thi** (ngày `dd/MM/yyyy`, giờ vào, giờ cập nhật/nộp bài) và **IP & Địa điểm truy cập** (kèm cảnh báo đổi IP / lệch múi giờ) trên bảng trực tiếp, bảng hồ sơ bài nộp và modal chi tiết. Hỗ trợ tìm kiếm theo IP, địa điểm hoặc ngày thi.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/services/examAccessTelemetry.ts` (mới)
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/components/ExamReader.tsx`, `src/admin/edu/StudentExamApp.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (454/454 PASS), `npm test -- --run` (13 files / 45 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer (`ver:1.12.7.2155`, `pageErrors: []`, ghi nhận được IP thật `clientIp`, vị trí `ipLocation`, nhà mạng `ipIsp`, và hiển thị đầy đủ tại `/teacher/proctoring`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy Hosting + `storage.rules` khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:55] - Tạo Công Cụ Build & Deploy (Beta / Chính Thức / Cả Hai)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo [deploy.js](file:///d:/Project/WebSite/LCEdu/tools/deploy.js) hỗ trợ build (`npm run build` kèm `npm run check`) và deploy Firebase Hosting cho 3 chế độ: `beta` (`lcedu-vn`), `prod` (`lceduvn`), và `both` (`lcedu-vn,lceduvn`).
+  2. Tích hợp sẵn hướng dẫn sử dụng tiếng Việt ở đầu file, cờ `--help` / `-h`, cờ `--skip-build`, và menu tương tác khi chạy không tham số (`node tools/deploy.js`).
+  3. Kiểm tra cú pháp và chạy thử `node tools/deploy.js --help` thành công.
+- **Danh sách file đã thay đổi**:
+  - `tools/deploy.js` (mới)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Sẵn sàng sử dụng.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Có thể dùng `node tools/deploy.js beta|prod|both` khi cần build và deploy nhanh.
+
 ### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
 - **Nhiệm vụ đã thực hiện**:
   1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
@@ -2624,6 +3119,105 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-12-09 12:19] - Đẩy Mã Nguồn Sạch Lên GitHub (`lceduvn/lcedu`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Kiểm tra toàn bộ mã nguồn: xác nhận `.env`, `.env.local`, `env.json`, `service-account.json` đều đã được loại trừ qua `.gitignore`, không chứa dữ liệu người dùng hay database.
+  2. Bổ sung `.firebase/` và `node_modules/.cache/` vào `.gitignore`.
+  3. Cấu hình remote `origin` trỏ tới `https://github.com/lceduvn/lcedu.git`, commit toàn bộ thay đổi hiện tại (`ver:1.12.7.2335`) và push lên nhánh `master`.
+- **Danh sách file đã thay đổi**:
+  - `.gitignore`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã push lên `https://github.com/lceduvn/lcedu`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Tiếp tục phát triển tính năng mới hoặc deploy Firebase Hosting khi được yêu cầu.
+
+### 📌 [2026-12-08 19:41] - Biên Soạn Lại `PHỤ LỤC 3_11A4.docx` Theo `BÁO CÁO.docx` Và Quy Cách `Phụ lục 4`
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo script [build_phu_luc_3.py](file:///d:/Project/WebSite/LCEdu/tools/doc_generators/build_phu_luc_3.py) để biên soạn lại [PHỤ LỤC 3_11A4.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/PHỤ%20LỤC%203_11A4.docx) dựa trên nội dung của [BÁO CÁO.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/BÁO%20CÁO.docx) và bố cục trình bày của `Phụ lục 4_ BÁO CÁO TÓM TẮT KẾT QUẢ NGHIÊN CỨU KHOA HỌC.pdf`.
+  2. Tuân thủ quy định dự thi: trang bìa đóng khung kèm hộp `MÃ DỰ ÁN`, khổ A4 (lề trái 3cm, phải/trên/dưới 2cm), font Times New Roman, mục lục, phần `A. MỞ ĐẦU`, `B. NỘI DUNG BÁO CÁO` (4 chương kèm bảng kế hoạch, bảng thống kê Pre-test/Post-test, bảng phổ điểm), `TÀI LIỆU THAM KHẢO` và `DANH MỤC NHỮNG TỪ VIẾT TẮT`.
+  3. Đã kiểm tra tự động: không chứa tên trường, tên học sinh, tên GVHD, đường dẫn ngoài (`Forbidden hits: []`, 119 đoạn, 5 bảng, 15.076 ký tự — đảm bảo dưới giới hạn 15 trang).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_phu_luc_3.py` (mới)
+  - `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` (cập nhật)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Hoàn thành.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Mở `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` bằng Microsoft Word nếu cần kiểm tra trực quan số trang thực tế trước khi in/nộp.
+
+### 📌 [2026-12-07 23:35] - Lưu Trữ Video Giám Sát Qua Cloudflare R2, Cảnh Báo Hạn Xóa 30 Ngày & Tải Nhiều Video `.zip` (`ver:1.12.7.2335`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Cloudflare Worker bảo mật cho R2 Private Bucket (`workers/r2-proctoring-worker/src/index.ts`, `wrangler.toml`)**:
+     - Xác thực Firebase ID Token bằng Web Crypto + Google JWKS; học sinh chỉ được `PUT` ghi mới vào `proctoring-evidence/...` (cấm ghi đè/xóa/đọc), giáo viên/admin được `GET`/`HEAD` hỗ trợ `Range` stream.
+  2. **Tích hợp R2 + Cảnh báo xóa 30 ngày + Tải nhiều video `.zip` (`proctoringMediaStore.ts`, `types.ts`, `TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`)**:
+     - Tự động upload lên Cloudflare R2 khi `EDU_CONFIG.cloudflareWorkerUrl` được cấu hình (fallback về Firebase Storage nếu chưa cấu hình).
+     - Tính hạn xóa 30 ngày (`computeMediaRetentionStatus`), hiển thị cảnh báo vàng (`<= 7 ngày`), đỏ (`<= 48 giờ`) và quá hạn cho giáo viên.
+     - Tích hợp `jszip` (`downloadProctoringVideosAsZip`) cho phép giáo viên chọn nhiều bài làm cùng lúc hoặc tải toàn bộ đoạn video của một thí sinh thành 1 tệp `.zip` chia thư mục theo mã đề/LCID.
+- **Danh sách file đã thay đổi**:
+  - `workers/r2-proctoring-worker/wrangler.toml`, `workers/r2-proctoring-worker/src/index.ts` (mới)
+  - `package.json`, `src/admin/edu/types.ts`, `src/admin/edu/services/proctoringMediaStore.ts`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run` và `npm run build:admin-edu` ở phiên bản `ver:1.12.7.2335`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Deploy Worker (`cd workers/r2-proctoring-worker && npx wrangler deploy`), gắn R2 Lifecycle 30 ngày và điền URL Worker vào `cloudflareWorkerUrl` trong `assets/js/config.js` & `src/config/index.ts`.
+
+### 📌 [2026-12-07 23:06] - Tối Ưu `check_system_health.js` Với Incremental Cache
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung cơ chế Incremental Cache (`node_modules/.cache/lcedu-health-check.json`) dựa trên `mtimeMs` + `size` vào [check_system_health.js](file:///d:/Project/WebSite/LCEdu/tools/check_system_health.js) cho các file JS, TS/TSX và JSON.
+  2. Hỗ trợ cờ `--force` / `--no-cache` khi cần ép kiểm tra lại toàn bộ.
+  3. Chạy kiểm thử `npm run check` 2 lần liên tiếp: lần 2 tự động bỏ qua `343` file chưa thay đổi, chỉ kiểm tra mới `111` hạng mục (`454/454 PASS`).
+- **Danh sách file đã thay đổi**:
+  - `tools/check_system_health.js`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm thử thành công.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Dùng `npm run check` bình thường; nếu cần kiểm tra lại toàn bộ không dùng cache, chạy `node tools/check_system_health.js --force`.
+
+### 📌 [2026-12-07 22:52] - Phân Tích Ánh Mắt, Cảnh Báo Quay Người, Camera & Bài Làm Realtime + Công Tắc Hạn Mức Owner (`ver:1.12.7.2252`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Công tắc tắt/bật tính năng giám sát tại Owner (`/admin/owner`)**:
+     - Thêm tab `Giám sát & Hạn mức` trong `src/admin/owner/AdminOwnerApp.tsx` đọc/ghi `system_config/proctoring_flags` (`enableVideoUpload`, `enableLiveCameraFeed`, `enableLiveAnswersSync`, `enableEyeGazeAnalysis`, `enableAudioAnalysis`, `enableRealtimeLogs`) kèm preset `Tiết kiệm hạn mức`.
+     - Thêm `subscribeProctoringSystemFlags` trong `firebaseService.ts` để client học sinh & giáo viên tự động đồng bộ tức thì.
+  2. **Phân tích ánh mắt & cảnh báo trên màn hình học sinh (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Tích hợp `FaceLandmarker` (`outputFaceBlendshapes: true`) tính `extractGazeDirectionFromBlendshapes` (`EYE_GAZE_AWAY`).
+     - Gọi `openWarning(...)` hiện modal cảnh báo ngay trên màn hình học sinh khi `LOOKING_AWAY` hoặc `EYE_GAZE_AWAY`.
+  3. **Sửa lỗi báo upload video & xem Camera/Bài làm trực tiếp (`/teacher/proctoring`)**:
+     - Ghi nhận rõ lỗi Firebase Storage vào `edu_exam_progress.lastMediaError` (`recordProctoringMediaError`) để hiển thị trực tiếp cho giáo viên.
+     - Bổ sung `setTeacherWatchingSession` + `updateLivePreviewFrame` truyền khung hình WebP siêu nhẹ (~6KB) chỉ khi giáo viên đang mở xem thí sinh, kèm bảng **Bài làm trực tiếp** (`currentIndex + 1`, `answers`) trên `TeacherProctoringApp.tsx`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`, `onDeviceProctoringModels.ts`, `proctoringMediaStore.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/owner/AdminOwnerApp.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`, `silentProctoring.test.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run`, `npm run build:admin-edu` và `npm run build:admin` ở phiên bản `ver:1.12.7.2252`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npx firebase deploy --only hosting:lcedu-vn,storage` (hoặc `node tools/deploy.js`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 21:55] - Bổ Sung Ngày Tháng Năm Thi, Thời Gian Chi Tiết, Địa Chỉ IP & Địa Điểm Theo IP (`ver:1.12.7.2155`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Dịch vụ `examAccessTelemetry.ts` (`src/admin/edu/services/examAccessTelemetry.ts`)**:
+     - Bổ sung `formatExamDateTimeParts()` chuẩn hóa ngày tháng năm (`dd/MM/yyyy`) và giờ phút giây (`HH:mm:ss`) cho toàn bộ sự kiện giám sát (`SilentProctoring.tsx`, `ExamReader.tsx`), tiến trình thi (`edu_exam_progress`) và bài nộp (`edu_submissions`).
+     - Bổ sung `resolveClientAccessTelemetry()` truy xuất IP truy cập, địa điểm theo IP (`ipLocation`), nhà mạng (`ipIsp`), múi giờ IP so với trình duyệt (`timezoneMismatch`), thiết bị (`deviceSummary`) qua chuỗi nguồn HTTPS dự phòng (`ipwho.is` -> `ipapi.co` -> `ipify`) với cache phiên 5 phút và timeout ngắn.
+     - Bổ sung `mergeClientIpHistory()` theo dõi lịch sử IP truy cập trong phiên và tự động cảnh báo `IP_CHANGED` nếu thí sinh đổi IP giữa giờ làm bài (cập nhật chấm điểm nghi vấn trong `computeCheatSuspicionAnalysis`).
+  2. **Hiển thị rõ ràng trên giao diện Giáo viên & Thí sinh (`TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`)**:
+     - Hiển thị cột/thẻ **Ngày & Thời gian thi** (ngày `dd/MM/yyyy`, giờ vào, giờ cập nhật/nộp bài) và **IP & Địa điểm truy cập** (kèm cảnh báo đổi IP / lệch múi giờ) trên bảng trực tiếp, bảng hồ sơ bài nộp và modal chi tiết. Hỗ trợ tìm kiếm theo IP, địa điểm hoặc ngày thi.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/services/examAccessTelemetry.ts` (mới)
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/components/ExamReader.tsx`, `src/admin/edu/StudentExamApp.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (454/454 PASS), `npm test -- --run` (13 files / 45 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer (`ver:1.12.7.2155`, `pageErrors: []`, ghi nhận được IP thật `clientIp`, vị trí `ipLocation`, nhà mạng `ipIsp`, và hiển thị đầy đủ tại `/teacher/proctoring`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy Hosting + `storage.rules` khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:55] - Tạo Công Cụ Build & Deploy (Beta / Chính Thức / Cả Hai)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo [deploy.js](file:///d:/Project/WebSite/LCEdu/tools/deploy.js) hỗ trợ build (`npm run build` kèm `npm run check`) và deploy Firebase Hosting cho 3 chế độ: `beta` (`lcedu-vn`), `prod` (`lceduvn`), và `both` (`lcedu-vn,lceduvn`).
+  2. Tích hợp sẵn hướng dẫn sử dụng tiếng Việt ở đầu file, cờ `--help` / `-h`, cờ `--skip-build`, và menu tương tác khi chạy không tham số (`node tools/deploy.js`).
+  3. Kiểm tra cú pháp và chạy thử `node tools/deploy.js --help` thành công.
+- **Danh sách file đã thay đổi**:
+  - `tools/deploy.js` (mới)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Sẵn sàng sử dụng.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Có thể dùng `node tools/deploy.js beta|prod|both` khi cần build và deploy nhanh.
 
 ### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
 - **Nhiệm vụ đã thực hiện**:
@@ -3587,6 +4181,105 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 - **Chỉ dẫn cho Agent tiếp theo**: Tiếp tục hỗ trợ người dùng theo dõi và nâng cao trải nghiệm khảo thí.
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-12-09 12:19] - Đẩy Mã Nguồn Sạch Lên GitHub (`lceduvn/lcedu`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Kiểm tra toàn bộ mã nguồn: xác nhận `.env`, `.env.local`, `env.json`, `service-account.json` đều đã được loại trừ qua `.gitignore`, không chứa dữ liệu người dùng hay database.
+  2. Bổ sung `.firebase/` và `node_modules/.cache/` vào `.gitignore`.
+  3. Cấu hình remote `origin` trỏ tới `https://github.com/lceduvn/lcedu.git`, commit toàn bộ thay đổi hiện tại (`ver:1.12.7.2335`) và push lên nhánh `master`.
+- **Danh sách file đã thay đổi**:
+  - `.gitignore`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã push lên `https://github.com/lceduvn/lcedu`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Tiếp tục phát triển tính năng mới hoặc deploy Firebase Hosting khi được yêu cầu.
+
+### 📌 [2026-12-08 19:41] - Biên Soạn Lại `PHỤ LỤC 3_11A4.docx` Theo `BÁO CÁO.docx` Và Quy Cách `Phụ lục 4`
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo script [build_phu_luc_3.py](file:///d:/Project/WebSite/LCEdu/tools/doc_generators/build_phu_luc_3.py) để biên soạn lại [PHỤ LỤC 3_11A4.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/PHỤ%20LỤC%203_11A4.docx) dựa trên nội dung của [BÁO CÁO.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/BÁO%20CÁO.docx) và bố cục trình bày của `Phụ lục 4_ BÁO CÁO TÓM TẮT KẾT QUẢ NGHIÊN CỨU KHOA HỌC.pdf`.
+  2. Tuân thủ quy định dự thi: trang bìa đóng khung kèm hộp `MÃ DỰ ÁN`, khổ A4 (lề trái 3cm, phải/trên/dưới 2cm), font Times New Roman, mục lục, phần `A. MỞ ĐẦU`, `B. NỘI DUNG BÁO CÁO` (4 chương kèm bảng kế hoạch, bảng thống kê Pre-test/Post-test, bảng phổ điểm), `TÀI LIỆU THAM KHẢO` và `DANH MỤC NHỮNG TỪ VIẾT TẮT`.
+  3. Đã kiểm tra tự động: không chứa tên trường, tên học sinh, tên GVHD, đường dẫn ngoài (`Forbidden hits: []`, 119 đoạn, 5 bảng, 15.076 ký tự — đảm bảo dưới giới hạn 15 trang).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_phu_luc_3.py` (mới)
+  - `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` (cập nhật)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Hoàn thành.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Mở `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` bằng Microsoft Word nếu cần kiểm tra trực quan số trang thực tế trước khi in/nộp.
+
+### 📌 [2026-12-07 23:35] - Lưu Trữ Video Giám Sát Qua Cloudflare R2, Cảnh Báo Hạn Xóa 30 Ngày & Tải Nhiều Video `.zip` (`ver:1.12.7.2335`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Cloudflare Worker bảo mật cho R2 Private Bucket (`workers/r2-proctoring-worker/src/index.ts`, `wrangler.toml`)**:
+     - Xác thực Firebase ID Token bằng Web Crypto + Google JWKS; học sinh chỉ được `PUT` ghi mới vào `proctoring-evidence/...` (cấm ghi đè/xóa/đọc), giáo viên/admin được `GET`/`HEAD` hỗ trợ `Range` stream.
+  2. **Tích hợp R2 + Cảnh báo xóa 30 ngày + Tải nhiều video `.zip` (`proctoringMediaStore.ts`, `types.ts`, `TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`)**:
+     - Tự động upload lên Cloudflare R2 khi `EDU_CONFIG.cloudflareWorkerUrl` được cấu hình (fallback về Firebase Storage nếu chưa cấu hình).
+     - Tính hạn xóa 30 ngày (`computeMediaRetentionStatus`), hiển thị cảnh báo vàng (`<= 7 ngày`), đỏ (`<= 48 giờ`) và quá hạn cho giáo viên.
+     - Tích hợp `jszip` (`downloadProctoringVideosAsZip`) cho phép giáo viên chọn nhiều bài làm cùng lúc hoặc tải toàn bộ đoạn video của một thí sinh thành 1 tệp `.zip` chia thư mục theo mã đề/LCID.
+- **Danh sách file đã thay đổi**:
+  - `workers/r2-proctoring-worker/wrangler.toml`, `workers/r2-proctoring-worker/src/index.ts` (mới)
+  - `package.json`, `src/admin/edu/types.ts`, `src/admin/edu/services/proctoringMediaStore.ts`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run` và `npm run build:admin-edu` ở phiên bản `ver:1.12.7.2335`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Deploy Worker (`cd workers/r2-proctoring-worker && npx wrangler deploy`), gắn R2 Lifecycle 30 ngày và điền URL Worker vào `cloudflareWorkerUrl` trong `assets/js/config.js` & `src/config/index.ts`.
+
+### 📌 [2026-12-07 23:06] - Tối Ưu `check_system_health.js` Với Incremental Cache
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung cơ chế Incremental Cache (`node_modules/.cache/lcedu-health-check.json`) dựa trên `mtimeMs` + `size` vào [check_system_health.js](file:///d:/Project/WebSite/LCEdu/tools/check_system_health.js) cho các file JS, TS/TSX và JSON.
+  2. Hỗ trợ cờ `--force` / `--no-cache` khi cần ép kiểm tra lại toàn bộ.
+  3. Chạy kiểm thử `npm run check` 2 lần liên tiếp: lần 2 tự động bỏ qua `343` file chưa thay đổi, chỉ kiểm tra mới `111` hạng mục (`454/454 PASS`).
+- **Danh sách file đã thay đổi**:
+  - `tools/check_system_health.js`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm thử thành công.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Dùng `npm run check` bình thường; nếu cần kiểm tra lại toàn bộ không dùng cache, chạy `node tools/check_system_health.js --force`.
+
+### 📌 [2026-12-07 22:52] - Phân Tích Ánh Mắt, Cảnh Báo Quay Người, Camera & Bài Làm Realtime + Công Tắc Hạn Mức Owner (`ver:1.12.7.2252`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Công tắc tắt/bật tính năng giám sát tại Owner (`/admin/owner`)**:
+     - Thêm tab `Giám sát & Hạn mức` trong `src/admin/owner/AdminOwnerApp.tsx` đọc/ghi `system_config/proctoring_flags` (`enableVideoUpload`, `enableLiveCameraFeed`, `enableLiveAnswersSync`, `enableEyeGazeAnalysis`, `enableAudioAnalysis`, `enableRealtimeLogs`) kèm preset `Tiết kiệm hạn mức`.
+     - Thêm `subscribeProctoringSystemFlags` trong `firebaseService.ts` để client học sinh & giáo viên tự động đồng bộ tức thì.
+  2. **Phân tích ánh mắt & cảnh báo trên màn hình học sinh (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Tích hợp `FaceLandmarker` (`outputFaceBlendshapes: true`) tính `extractGazeDirectionFromBlendshapes` (`EYE_GAZE_AWAY`).
+     - Gọi `openWarning(...)` hiện modal cảnh báo ngay trên màn hình học sinh khi `LOOKING_AWAY` hoặc `EYE_GAZE_AWAY`.
+  3. **Sửa lỗi báo upload video & xem Camera/Bài làm trực tiếp (`/teacher/proctoring`)**:
+     - Ghi nhận rõ lỗi Firebase Storage vào `edu_exam_progress.lastMediaError` (`recordProctoringMediaError`) để hiển thị trực tiếp cho giáo viên.
+     - Bổ sung `setTeacherWatchingSession` + `updateLivePreviewFrame` truyền khung hình WebP siêu nhẹ (~6KB) chỉ khi giáo viên đang mở xem thí sinh, kèm bảng **Bài làm trực tiếp** (`currentIndex + 1`, `answers`) trên `TeacherProctoringApp.tsx`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`, `onDeviceProctoringModels.ts`, `proctoringMediaStore.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/owner/AdminOwnerApp.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`, `silentProctoring.test.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run`, `npm run build:admin-edu` và `npm run build:admin` ở phiên bản `ver:1.12.7.2252`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npx firebase deploy --only hosting:lcedu-vn,storage` (hoặc `node tools/deploy.js`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 21:55] - Bổ Sung Ngày Tháng Năm Thi, Thời Gian Chi Tiết, Địa Chỉ IP & Địa Điểm Theo IP (`ver:1.12.7.2155`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Dịch vụ `examAccessTelemetry.ts` (`src/admin/edu/services/examAccessTelemetry.ts`)**:
+     - Bổ sung `formatExamDateTimeParts()` chuẩn hóa ngày tháng năm (`dd/MM/yyyy`) và giờ phút giây (`HH:mm:ss`) cho toàn bộ sự kiện giám sát (`SilentProctoring.tsx`, `ExamReader.tsx`), tiến trình thi (`edu_exam_progress`) và bài nộp (`edu_submissions`).
+     - Bổ sung `resolveClientAccessTelemetry()` truy xuất IP truy cập, địa điểm theo IP (`ipLocation`), nhà mạng (`ipIsp`), múi giờ IP so với trình duyệt (`timezoneMismatch`), thiết bị (`deviceSummary`) qua chuỗi nguồn HTTPS dự phòng (`ipwho.is` -> `ipapi.co` -> `ipify`) với cache phiên 5 phút và timeout ngắn.
+     - Bổ sung `mergeClientIpHistory()` theo dõi lịch sử IP truy cập trong phiên và tự động cảnh báo `IP_CHANGED` nếu thí sinh đổi IP giữa giờ làm bài (cập nhật chấm điểm nghi vấn trong `computeCheatSuspicionAnalysis`).
+  2. **Hiển thị rõ ràng trên giao diện Giáo viên & Thí sinh (`TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`)**:
+     - Hiển thị cột/thẻ **Ngày & Thời gian thi** (ngày `dd/MM/yyyy`, giờ vào, giờ cập nhật/nộp bài) và **IP & Địa điểm truy cập** (kèm cảnh báo đổi IP / lệch múi giờ) trên bảng trực tiếp, bảng hồ sơ bài nộp và modal chi tiết. Hỗ trợ tìm kiếm theo IP, địa điểm hoặc ngày thi.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/services/examAccessTelemetry.ts` (mới)
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/components/ExamReader.tsx`, `src/admin/edu/StudentExamApp.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (454/454 PASS), `npm test -- --run` (13 files / 45 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer (`ver:1.12.7.2155`, `pageErrors: []`, ghi nhận được IP thật `clientIp`, vị trí `ipLocation`, nhà mạng `ipIsp`, và hiển thị đầy đủ tại `/teacher/proctoring`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy Hosting + `storage.rules` khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:55] - Tạo Công Cụ Build & Deploy (Beta / Chính Thức / Cả Hai)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo [deploy.js](file:///d:/Project/WebSite/LCEdu/tools/deploy.js) hỗ trợ build (`npm run build` kèm `npm run check`) và deploy Firebase Hosting cho 3 chế độ: `beta` (`lcedu-vn`), `prod` (`lceduvn`), và `both` (`lcedu-vn,lceduvn`).
+  2. Tích hợp sẵn hướng dẫn sử dụng tiếng Việt ở đầu file, cờ `--help` / `-h`, cờ `--skip-build`, và menu tương tác khi chạy không tham số (`node tools/deploy.js`).
+  3. Kiểm tra cú pháp và chạy thử `node tools/deploy.js --help` thành công.
+- **Danh sách file đã thay đổi**:
+  - `tools/deploy.js` (mới)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Sẵn sàng sử dụng.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Có thể dùng `node tools/deploy.js beta|prod|both` khi cần build và deploy nhanh.
 
 ### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
 - **Nhiệm vụ đã thực hiện**:
@@ -4600,6 +5293,105 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-12-09 12:19] - Đẩy Mã Nguồn Sạch Lên GitHub (`lceduvn/lcedu`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Kiểm tra toàn bộ mã nguồn: xác nhận `.env`, `.env.local`, `env.json`, `service-account.json` đều đã được loại trừ qua `.gitignore`, không chứa dữ liệu người dùng hay database.
+  2. Bổ sung `.firebase/` và `node_modules/.cache/` vào `.gitignore`.
+  3. Cấu hình remote `origin` trỏ tới `https://github.com/lceduvn/lcedu.git`, commit toàn bộ thay đổi hiện tại (`ver:1.12.7.2335`) và push lên nhánh `master`.
+- **Danh sách file đã thay đổi**:
+  - `.gitignore`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã push lên `https://github.com/lceduvn/lcedu`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Tiếp tục phát triển tính năng mới hoặc deploy Firebase Hosting khi được yêu cầu.
+
+### 📌 [2026-12-08 19:41] - Biên Soạn Lại `PHỤ LỤC 3_11A4.docx` Theo `BÁO CÁO.docx` Và Quy Cách `Phụ lục 4`
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo script [build_phu_luc_3.py](file:///d:/Project/WebSite/LCEdu/tools/doc_generators/build_phu_luc_3.py) để biên soạn lại [PHỤ LỤC 3_11A4.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/PHỤ%20LỤC%203_11A4.docx) dựa trên nội dung của [BÁO CÁO.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/BÁO%20CÁO.docx) và bố cục trình bày của `Phụ lục 4_ BÁO CÁO TÓM TẮT KẾT QUẢ NGHIÊN CỨU KHOA HỌC.pdf`.
+  2. Tuân thủ quy định dự thi: trang bìa đóng khung kèm hộp `MÃ DỰ ÁN`, khổ A4 (lề trái 3cm, phải/trên/dưới 2cm), font Times New Roman, mục lục, phần `A. MỞ ĐẦU`, `B. NỘI DUNG BÁO CÁO` (4 chương kèm bảng kế hoạch, bảng thống kê Pre-test/Post-test, bảng phổ điểm), `TÀI LIỆU THAM KHẢO` và `DANH MỤC NHỮNG TỪ VIẾT TẮT`.
+  3. Đã kiểm tra tự động: không chứa tên trường, tên học sinh, tên GVHD, đường dẫn ngoài (`Forbidden hits: []`, 119 đoạn, 5 bảng, 15.076 ký tự — đảm bảo dưới giới hạn 15 trang).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_phu_luc_3.py` (mới)
+  - `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` (cập nhật)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Hoàn thành.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Mở `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` bằng Microsoft Word nếu cần kiểm tra trực quan số trang thực tế trước khi in/nộp.
+
+### 📌 [2026-12-07 23:35] - Lưu Trữ Video Giám Sát Qua Cloudflare R2, Cảnh Báo Hạn Xóa 30 Ngày & Tải Nhiều Video `.zip` (`ver:1.12.7.2335`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Cloudflare Worker bảo mật cho R2 Private Bucket (`workers/r2-proctoring-worker/src/index.ts`, `wrangler.toml`)**:
+     - Xác thực Firebase ID Token bằng Web Crypto + Google JWKS; học sinh chỉ được `PUT` ghi mới vào `proctoring-evidence/...` (cấm ghi đè/xóa/đọc), giáo viên/admin được `GET`/`HEAD` hỗ trợ `Range` stream.
+  2. **Tích hợp R2 + Cảnh báo xóa 30 ngày + Tải nhiều video `.zip` (`proctoringMediaStore.ts`, `types.ts`, `TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`)**:
+     - Tự động upload lên Cloudflare R2 khi `EDU_CONFIG.cloudflareWorkerUrl` được cấu hình (fallback về Firebase Storage nếu chưa cấu hình).
+     - Tính hạn xóa 30 ngày (`computeMediaRetentionStatus`), hiển thị cảnh báo vàng (`<= 7 ngày`), đỏ (`<= 48 giờ`) và quá hạn cho giáo viên.
+     - Tích hợp `jszip` (`downloadProctoringVideosAsZip`) cho phép giáo viên chọn nhiều bài làm cùng lúc hoặc tải toàn bộ đoạn video của một thí sinh thành 1 tệp `.zip` chia thư mục theo mã đề/LCID.
+- **Danh sách file đã thay đổi**:
+  - `workers/r2-proctoring-worker/wrangler.toml`, `workers/r2-proctoring-worker/src/index.ts` (mới)
+  - `package.json`, `src/admin/edu/types.ts`, `src/admin/edu/services/proctoringMediaStore.ts`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run` và `npm run build:admin-edu` ở phiên bản `ver:1.12.7.2335`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Deploy Worker (`cd workers/r2-proctoring-worker && npx wrangler deploy`), gắn R2 Lifecycle 30 ngày và điền URL Worker vào `cloudflareWorkerUrl` trong `assets/js/config.js` & `src/config/index.ts`.
+
+### 📌 [2026-12-07 23:06] - Tối Ưu `check_system_health.js` Với Incremental Cache
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung cơ chế Incremental Cache (`node_modules/.cache/lcedu-health-check.json`) dựa trên `mtimeMs` + `size` vào [check_system_health.js](file:///d:/Project/WebSite/LCEdu/tools/check_system_health.js) cho các file JS, TS/TSX và JSON.
+  2. Hỗ trợ cờ `--force` / `--no-cache` khi cần ép kiểm tra lại toàn bộ.
+  3. Chạy kiểm thử `npm run check` 2 lần liên tiếp: lần 2 tự động bỏ qua `343` file chưa thay đổi, chỉ kiểm tra mới `111` hạng mục (`454/454 PASS`).
+- **Danh sách file đã thay đổi**:
+  - `tools/check_system_health.js`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm thử thành công.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Dùng `npm run check` bình thường; nếu cần kiểm tra lại toàn bộ không dùng cache, chạy `node tools/check_system_health.js --force`.
+
+### 📌 [2026-12-07 22:52] - Phân Tích Ánh Mắt, Cảnh Báo Quay Người, Camera & Bài Làm Realtime + Công Tắc Hạn Mức Owner (`ver:1.12.7.2252`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Công tắc tắt/bật tính năng giám sát tại Owner (`/admin/owner`)**:
+     - Thêm tab `Giám sát & Hạn mức` trong `src/admin/owner/AdminOwnerApp.tsx` đọc/ghi `system_config/proctoring_flags` (`enableVideoUpload`, `enableLiveCameraFeed`, `enableLiveAnswersSync`, `enableEyeGazeAnalysis`, `enableAudioAnalysis`, `enableRealtimeLogs`) kèm preset `Tiết kiệm hạn mức`.
+     - Thêm `subscribeProctoringSystemFlags` trong `firebaseService.ts` để client học sinh & giáo viên tự động đồng bộ tức thì.
+  2. **Phân tích ánh mắt & cảnh báo trên màn hình học sinh (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Tích hợp `FaceLandmarker` (`outputFaceBlendshapes: true`) tính `extractGazeDirectionFromBlendshapes` (`EYE_GAZE_AWAY`).
+     - Gọi `openWarning(...)` hiện modal cảnh báo ngay trên màn hình học sinh khi `LOOKING_AWAY` hoặc `EYE_GAZE_AWAY`.
+  3. **Sửa lỗi báo upload video & xem Camera/Bài làm trực tiếp (`/teacher/proctoring`)**:
+     - Ghi nhận rõ lỗi Firebase Storage vào `edu_exam_progress.lastMediaError` (`recordProctoringMediaError`) để hiển thị trực tiếp cho giáo viên.
+     - Bổ sung `setTeacherWatchingSession` + `updateLivePreviewFrame` truyền khung hình WebP siêu nhẹ (~6KB) chỉ khi giáo viên đang mở xem thí sinh, kèm bảng **Bài làm trực tiếp** (`currentIndex + 1`, `answers`) trên `TeacherProctoringApp.tsx`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`, `onDeviceProctoringModels.ts`, `proctoringMediaStore.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/owner/AdminOwnerApp.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`, `silentProctoring.test.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run`, `npm run build:admin-edu` và `npm run build:admin` ở phiên bản `ver:1.12.7.2252`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npx firebase deploy --only hosting:lcedu-vn,storage` (hoặc `node tools/deploy.js`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 21:55] - Bổ Sung Ngày Tháng Năm Thi, Thời Gian Chi Tiết, Địa Chỉ IP & Địa Điểm Theo IP (`ver:1.12.7.2155`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Dịch vụ `examAccessTelemetry.ts` (`src/admin/edu/services/examAccessTelemetry.ts`)**:
+     - Bổ sung `formatExamDateTimeParts()` chuẩn hóa ngày tháng năm (`dd/MM/yyyy`) và giờ phút giây (`HH:mm:ss`) cho toàn bộ sự kiện giám sát (`SilentProctoring.tsx`, `ExamReader.tsx`), tiến trình thi (`edu_exam_progress`) và bài nộp (`edu_submissions`).
+     - Bổ sung `resolveClientAccessTelemetry()` truy xuất IP truy cập, địa điểm theo IP (`ipLocation`), nhà mạng (`ipIsp`), múi giờ IP so với trình duyệt (`timezoneMismatch`), thiết bị (`deviceSummary`) qua chuỗi nguồn HTTPS dự phòng (`ipwho.is` -> `ipapi.co` -> `ipify`) với cache phiên 5 phút và timeout ngắn.
+     - Bổ sung `mergeClientIpHistory()` theo dõi lịch sử IP truy cập trong phiên và tự động cảnh báo `IP_CHANGED` nếu thí sinh đổi IP giữa giờ làm bài (cập nhật chấm điểm nghi vấn trong `computeCheatSuspicionAnalysis`).
+  2. **Hiển thị rõ ràng trên giao diện Giáo viên & Thí sinh (`TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`)**:
+     - Hiển thị cột/thẻ **Ngày & Thời gian thi** (ngày `dd/MM/yyyy`, giờ vào, giờ cập nhật/nộp bài) và **IP & Địa điểm truy cập** (kèm cảnh báo đổi IP / lệch múi giờ) trên bảng trực tiếp, bảng hồ sơ bài nộp và modal chi tiết. Hỗ trợ tìm kiếm theo IP, địa điểm hoặc ngày thi.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/services/examAccessTelemetry.ts` (mới)
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/components/ExamReader.tsx`, `src/admin/edu/StudentExamApp.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (454/454 PASS), `npm test -- --run` (13 files / 45 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer (`ver:1.12.7.2155`, `pageErrors: []`, ghi nhận được IP thật `clientIp`, vị trí `ipLocation`, nhà mạng `ipIsp`, và hiển thị đầy đủ tại `/teacher/proctoring`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy Hosting + `storage.rules` khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:55] - Tạo Công Cụ Build & Deploy (Beta / Chính Thức / Cả Hai)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo [deploy.js](file:///d:/Project/WebSite/LCEdu/tools/deploy.js) hỗ trợ build (`npm run build` kèm `npm run check`) và deploy Firebase Hosting cho 3 chế độ: `beta` (`lcedu-vn`), `prod` (`lceduvn`), và `both` (`lcedu-vn,lceduvn`).
+  2. Tích hợp sẵn hướng dẫn sử dụng tiếng Việt ở đầu file, cờ `--help` / `-h`, cờ `--skip-build`, và menu tương tác khi chạy không tham số (`node tools/deploy.js`).
+  3. Kiểm tra cú pháp và chạy thử `node tools/deploy.js --help` thành công.
+- **Danh sách file đã thay đổi**:
+  - `tools/deploy.js` (mới)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Sẵn sàng sử dụng.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Có thể dùng `node tools/deploy.js beta|prod|both` khi cần build và deploy nhanh.
+
 ### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
 - **Nhiệm vụ đã thực hiện**:
   1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
@@ -4966,6 +5758,105 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-12-09 12:19] - Đẩy Mã Nguồn Sạch Lên GitHub (`lceduvn/lcedu`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Kiểm tra toàn bộ mã nguồn: xác nhận `.env`, `.env.local`, `env.json`, `service-account.json` đều đã được loại trừ qua `.gitignore`, không chứa dữ liệu người dùng hay database.
+  2. Bổ sung `.firebase/` và `node_modules/.cache/` vào `.gitignore`.
+  3. Cấu hình remote `origin` trỏ tới `https://github.com/lceduvn/lcedu.git`, commit toàn bộ thay đổi hiện tại (`ver:1.12.7.2335`) và push lên nhánh `master`.
+- **Danh sách file đã thay đổi**:
+  - `.gitignore`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã push lên `https://github.com/lceduvn/lcedu`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Tiếp tục phát triển tính năng mới hoặc deploy Firebase Hosting khi được yêu cầu.
+
+### 📌 [2026-12-08 19:41] - Biên Soạn Lại `PHỤ LỤC 3_11A4.docx` Theo `BÁO CÁO.docx` Và Quy Cách `Phụ lục 4`
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo script [build_phu_luc_3.py](file:///d:/Project/WebSite/LCEdu/tools/doc_generators/build_phu_luc_3.py) để biên soạn lại [PHỤ LỤC 3_11A4.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/PHỤ%20LỤC%203_11A4.docx) dựa trên nội dung của [BÁO CÁO.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/BÁO%20CÁO.docx) và bố cục trình bày của `Phụ lục 4_ BÁO CÁO TÓM TẮT KẾT QUẢ NGHIÊN CỨU KHOA HỌC.pdf`.
+  2. Tuân thủ quy định dự thi: trang bìa đóng khung kèm hộp `MÃ DỰ ÁN`, khổ A4 (lề trái 3cm, phải/trên/dưới 2cm), font Times New Roman, mục lục, phần `A. MỞ ĐẦU`, `B. NỘI DUNG BÁO CÁO` (4 chương kèm bảng kế hoạch, bảng thống kê Pre-test/Post-test, bảng phổ điểm), `TÀI LIỆU THAM KHẢO` và `DANH MỤC NHỮNG TỪ VIẾT TẮT`.
+  3. Đã kiểm tra tự động: không chứa tên trường, tên học sinh, tên GVHD, đường dẫn ngoài (`Forbidden hits: []`, 119 đoạn, 5 bảng, 15.076 ký tự — đảm bảo dưới giới hạn 15 trang).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_phu_luc_3.py` (mới)
+  - `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` (cập nhật)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Hoàn thành.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Mở `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` bằng Microsoft Word nếu cần kiểm tra trực quan số trang thực tế trước khi in/nộp.
+
+### 📌 [2026-12-07 23:35] - Lưu Trữ Video Giám Sát Qua Cloudflare R2, Cảnh Báo Hạn Xóa 30 Ngày & Tải Nhiều Video `.zip` (`ver:1.12.7.2335`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Cloudflare Worker bảo mật cho R2 Private Bucket (`workers/r2-proctoring-worker/src/index.ts`, `wrangler.toml`)**:
+     - Xác thực Firebase ID Token bằng Web Crypto + Google JWKS; học sinh chỉ được `PUT` ghi mới vào `proctoring-evidence/...` (cấm ghi đè/xóa/đọc), giáo viên/admin được `GET`/`HEAD` hỗ trợ `Range` stream.
+  2. **Tích hợp R2 + Cảnh báo xóa 30 ngày + Tải nhiều video `.zip` (`proctoringMediaStore.ts`, `types.ts`, `TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`)**:
+     - Tự động upload lên Cloudflare R2 khi `EDU_CONFIG.cloudflareWorkerUrl` được cấu hình (fallback về Firebase Storage nếu chưa cấu hình).
+     - Tính hạn xóa 30 ngày (`computeMediaRetentionStatus`), hiển thị cảnh báo vàng (`<= 7 ngày`), đỏ (`<= 48 giờ`) và quá hạn cho giáo viên.
+     - Tích hợp `jszip` (`downloadProctoringVideosAsZip`) cho phép giáo viên chọn nhiều bài làm cùng lúc hoặc tải toàn bộ đoạn video của một thí sinh thành 1 tệp `.zip` chia thư mục theo mã đề/LCID.
+- **Danh sách file đã thay đổi**:
+  - `workers/r2-proctoring-worker/wrangler.toml`, `workers/r2-proctoring-worker/src/index.ts` (mới)
+  - `package.json`, `src/admin/edu/types.ts`, `src/admin/edu/services/proctoringMediaStore.ts`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run` và `npm run build:admin-edu` ở phiên bản `ver:1.12.7.2335`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Deploy Worker (`cd workers/r2-proctoring-worker && npx wrangler deploy`), gắn R2 Lifecycle 30 ngày và điền URL Worker vào `cloudflareWorkerUrl` trong `assets/js/config.js` & `src/config/index.ts`.
+
+### 📌 [2026-12-07 23:06] - Tối Ưu `check_system_health.js` Với Incremental Cache
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung cơ chế Incremental Cache (`node_modules/.cache/lcedu-health-check.json`) dựa trên `mtimeMs` + `size` vào [check_system_health.js](file:///d:/Project/WebSite/LCEdu/tools/check_system_health.js) cho các file JS, TS/TSX và JSON.
+  2. Hỗ trợ cờ `--force` / `--no-cache` khi cần ép kiểm tra lại toàn bộ.
+  3. Chạy kiểm thử `npm run check` 2 lần liên tiếp: lần 2 tự động bỏ qua `343` file chưa thay đổi, chỉ kiểm tra mới `111` hạng mục (`454/454 PASS`).
+- **Danh sách file đã thay đổi**:
+  - `tools/check_system_health.js`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm thử thành công.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Dùng `npm run check` bình thường; nếu cần kiểm tra lại toàn bộ không dùng cache, chạy `node tools/check_system_health.js --force`.
+
+### 📌 [2026-12-07 22:52] - Phân Tích Ánh Mắt, Cảnh Báo Quay Người, Camera & Bài Làm Realtime + Công Tắc Hạn Mức Owner (`ver:1.12.7.2252`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Công tắc tắt/bật tính năng giám sát tại Owner (`/admin/owner`)**:
+     - Thêm tab `Giám sát & Hạn mức` trong `src/admin/owner/AdminOwnerApp.tsx` đọc/ghi `system_config/proctoring_flags` (`enableVideoUpload`, `enableLiveCameraFeed`, `enableLiveAnswersSync`, `enableEyeGazeAnalysis`, `enableAudioAnalysis`, `enableRealtimeLogs`) kèm preset `Tiết kiệm hạn mức`.
+     - Thêm `subscribeProctoringSystemFlags` trong `firebaseService.ts` để client học sinh & giáo viên tự động đồng bộ tức thì.
+  2. **Phân tích ánh mắt & cảnh báo trên màn hình học sinh (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Tích hợp `FaceLandmarker` (`outputFaceBlendshapes: true`) tính `extractGazeDirectionFromBlendshapes` (`EYE_GAZE_AWAY`).
+     - Gọi `openWarning(...)` hiện modal cảnh báo ngay trên màn hình học sinh khi `LOOKING_AWAY` hoặc `EYE_GAZE_AWAY`.
+  3. **Sửa lỗi báo upload video & xem Camera/Bài làm trực tiếp (`/teacher/proctoring`)**:
+     - Ghi nhận rõ lỗi Firebase Storage vào `edu_exam_progress.lastMediaError` (`recordProctoringMediaError`) để hiển thị trực tiếp cho giáo viên.
+     - Bổ sung `setTeacherWatchingSession` + `updateLivePreviewFrame` truyền khung hình WebP siêu nhẹ (~6KB) chỉ khi giáo viên đang mở xem thí sinh, kèm bảng **Bài làm trực tiếp** (`currentIndex + 1`, `answers`) trên `TeacherProctoringApp.tsx`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`, `onDeviceProctoringModels.ts`, `proctoringMediaStore.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/owner/AdminOwnerApp.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`, `silentProctoring.test.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run`, `npm run build:admin-edu` và `npm run build:admin` ở phiên bản `ver:1.12.7.2252`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npx firebase deploy --only hosting:lcedu-vn,storage` (hoặc `node tools/deploy.js`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 21:55] - Bổ Sung Ngày Tháng Năm Thi, Thời Gian Chi Tiết, Địa Chỉ IP & Địa Điểm Theo IP (`ver:1.12.7.2155`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Dịch vụ `examAccessTelemetry.ts` (`src/admin/edu/services/examAccessTelemetry.ts`)**:
+     - Bổ sung `formatExamDateTimeParts()` chuẩn hóa ngày tháng năm (`dd/MM/yyyy`) và giờ phút giây (`HH:mm:ss`) cho toàn bộ sự kiện giám sát (`SilentProctoring.tsx`, `ExamReader.tsx`), tiến trình thi (`edu_exam_progress`) và bài nộp (`edu_submissions`).
+     - Bổ sung `resolveClientAccessTelemetry()` truy xuất IP truy cập, địa điểm theo IP (`ipLocation`), nhà mạng (`ipIsp`), múi giờ IP so với trình duyệt (`timezoneMismatch`), thiết bị (`deviceSummary`) qua chuỗi nguồn HTTPS dự phòng (`ipwho.is` -> `ipapi.co` -> `ipify`) với cache phiên 5 phút và timeout ngắn.
+     - Bổ sung `mergeClientIpHistory()` theo dõi lịch sử IP truy cập trong phiên và tự động cảnh báo `IP_CHANGED` nếu thí sinh đổi IP giữa giờ làm bài (cập nhật chấm điểm nghi vấn trong `computeCheatSuspicionAnalysis`).
+  2. **Hiển thị rõ ràng trên giao diện Giáo viên & Thí sinh (`TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`)**:
+     - Hiển thị cột/thẻ **Ngày & Thời gian thi** (ngày `dd/MM/yyyy`, giờ vào, giờ cập nhật/nộp bài) và **IP & Địa điểm truy cập** (kèm cảnh báo đổi IP / lệch múi giờ) trên bảng trực tiếp, bảng hồ sơ bài nộp và modal chi tiết. Hỗ trợ tìm kiếm theo IP, địa điểm hoặc ngày thi.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/services/examAccessTelemetry.ts` (mới)
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/components/ExamReader.tsx`, `src/admin/edu/StudentExamApp.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (454/454 PASS), `npm test -- --run` (13 files / 45 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer (`ver:1.12.7.2155`, `pageErrors: []`, ghi nhận được IP thật `clientIp`, vị trí `ipLocation`, nhà mạng `ipIsp`, và hiển thị đầy đủ tại `/teacher/proctoring`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy Hosting + `storage.rules` khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:55] - Tạo Công Cụ Build & Deploy (Beta / Chính Thức / Cả Hai)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo [deploy.js](file:///d:/Project/WebSite/LCEdu/tools/deploy.js) hỗ trợ build (`npm run build` kèm `npm run check`) và deploy Firebase Hosting cho 3 chế độ: `beta` (`lcedu-vn`), `prod` (`lceduvn`), và `both` (`lcedu-vn,lceduvn`).
+  2. Tích hợp sẵn hướng dẫn sử dụng tiếng Việt ở đầu file, cờ `--help` / `-h`, cờ `--skip-build`, và menu tương tác khi chạy không tham số (`node tools/deploy.js`).
+  3. Kiểm tra cú pháp và chạy thử `node tools/deploy.js --help` thành công.
+- **Danh sách file đã thay đổi**:
+  - `tools/deploy.js` (mới)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Sẵn sàng sử dụng.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Có thể dùng `node tools/deploy.js beta|prod|both` khi cần build và deploy nhanh.
 
 ### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
 - **Nhiệm vụ đã thực hiện**:
@@ -5365,6 +6256,105 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
 
+### 📌 [2026-12-09 12:19] - Đẩy Mã Nguồn Sạch Lên GitHub (`lceduvn/lcedu`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Kiểm tra toàn bộ mã nguồn: xác nhận `.env`, `.env.local`, `env.json`, `service-account.json` đều đã được loại trừ qua `.gitignore`, không chứa dữ liệu người dùng hay database.
+  2. Bổ sung `.firebase/` và `node_modules/.cache/` vào `.gitignore`.
+  3. Cấu hình remote `origin` trỏ tới `https://github.com/lceduvn/lcedu.git`, commit toàn bộ thay đổi hiện tại (`ver:1.12.7.2335`) và push lên nhánh `master`.
+- **Danh sách file đã thay đổi**:
+  - `.gitignore`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã push lên `https://github.com/lceduvn/lcedu`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Tiếp tục phát triển tính năng mới hoặc deploy Firebase Hosting khi được yêu cầu.
+
+### 📌 [2026-12-08 19:41] - Biên Soạn Lại `PHỤ LỤC 3_11A4.docx` Theo `BÁO CÁO.docx` Và Quy Cách `Phụ lục 4`
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo script [build_phu_luc_3.py](file:///d:/Project/WebSite/LCEdu/tools/doc_generators/build_phu_luc_3.py) để biên soạn lại [PHỤ LỤC 3_11A4.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/PHỤ%20LỤC%203_11A4.docx) dựa trên nội dung của [BÁO CÁO.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/BÁO%20CÁO.docx) và bố cục trình bày của `Phụ lục 4_ BÁO CÁO TÓM TẮT KẾT QUẢ NGHIÊN CỨU KHOA HỌC.pdf`.
+  2. Tuân thủ quy định dự thi: trang bìa đóng khung kèm hộp `MÃ DỰ ÁN`, khổ A4 (lề trái 3cm, phải/trên/dưới 2cm), font Times New Roman, mục lục, phần `A. MỞ ĐẦU`, `B. NỘI DUNG BÁO CÁO` (4 chương kèm bảng kế hoạch, bảng thống kê Pre-test/Post-test, bảng phổ điểm), `TÀI LIỆU THAM KHẢO` và `DANH MỤC NHỮNG TỪ VIẾT TẮT`.
+  3. Đã kiểm tra tự động: không chứa tên trường, tên học sinh, tên GVHD, đường dẫn ngoài (`Forbidden hits: []`, 119 đoạn, 5 bảng, 15.076 ký tự — đảm bảo dưới giới hạn 15 trang).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_phu_luc_3.py` (mới)
+  - `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` (cập nhật)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Hoàn thành.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Mở `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` bằng Microsoft Word nếu cần kiểm tra trực quan số trang thực tế trước khi in/nộp.
+
+### 📌 [2026-12-07 23:35] - Lưu Trữ Video Giám Sát Qua Cloudflare R2, Cảnh Báo Hạn Xóa 30 Ngày & Tải Nhiều Video `.zip` (`ver:1.12.7.2335`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Cloudflare Worker bảo mật cho R2 Private Bucket (`workers/r2-proctoring-worker/src/index.ts`, `wrangler.toml`)**:
+     - Xác thực Firebase ID Token bằng Web Crypto + Google JWKS; học sinh chỉ được `PUT` ghi mới vào `proctoring-evidence/...` (cấm ghi đè/xóa/đọc), giáo viên/admin được `GET`/`HEAD` hỗ trợ `Range` stream.
+  2. **Tích hợp R2 + Cảnh báo xóa 30 ngày + Tải nhiều video `.zip` (`proctoringMediaStore.ts`, `types.ts`, `TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`)**:
+     - Tự động upload lên Cloudflare R2 khi `EDU_CONFIG.cloudflareWorkerUrl` được cấu hình (fallback về Firebase Storage nếu chưa cấu hình).
+     - Tính hạn xóa 30 ngày (`computeMediaRetentionStatus`), hiển thị cảnh báo vàng (`<= 7 ngày`), đỏ (`<= 48 giờ`) và quá hạn cho giáo viên.
+     - Tích hợp `jszip` (`downloadProctoringVideosAsZip`) cho phép giáo viên chọn nhiều bài làm cùng lúc hoặc tải toàn bộ đoạn video của một thí sinh thành 1 tệp `.zip` chia thư mục theo mã đề/LCID.
+- **Danh sách file đã thay đổi**:
+  - `workers/r2-proctoring-worker/wrangler.toml`, `workers/r2-proctoring-worker/src/index.ts` (mới)
+  - `package.json`, `src/admin/edu/types.ts`, `src/admin/edu/services/proctoringMediaStore.ts`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run` và `npm run build:admin-edu` ở phiên bản `ver:1.12.7.2335`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Deploy Worker (`cd workers/r2-proctoring-worker && npx wrangler deploy`), gắn R2 Lifecycle 30 ngày và điền URL Worker vào `cloudflareWorkerUrl` trong `assets/js/config.js` & `src/config/index.ts`.
+
+### 📌 [2026-12-07 23:06] - Tối Ưu `check_system_health.js` Với Incremental Cache
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung cơ chế Incremental Cache (`node_modules/.cache/lcedu-health-check.json`) dựa trên `mtimeMs` + `size` vào [check_system_health.js](file:///d:/Project/WebSite/LCEdu/tools/check_system_health.js) cho các file JS, TS/TSX và JSON.
+  2. Hỗ trợ cờ `--force` / `--no-cache` khi cần ép kiểm tra lại toàn bộ.
+  3. Chạy kiểm thử `npm run check` 2 lần liên tiếp: lần 2 tự động bỏ qua `343` file chưa thay đổi, chỉ kiểm tra mới `111` hạng mục (`454/454 PASS`).
+- **Danh sách file đã thay đổi**:
+  - `tools/check_system_health.js`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm thử thành công.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Dùng `npm run check` bình thường; nếu cần kiểm tra lại toàn bộ không dùng cache, chạy `node tools/check_system_health.js --force`.
+
+### 📌 [2026-12-07 22:52] - Phân Tích Ánh Mắt, Cảnh Báo Quay Người, Camera & Bài Làm Realtime + Công Tắc Hạn Mức Owner (`ver:1.12.7.2252`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Công tắc tắt/bật tính năng giám sát tại Owner (`/admin/owner`)**:
+     - Thêm tab `Giám sát & Hạn mức` trong `src/admin/owner/AdminOwnerApp.tsx` đọc/ghi `system_config/proctoring_flags` (`enableVideoUpload`, `enableLiveCameraFeed`, `enableLiveAnswersSync`, `enableEyeGazeAnalysis`, `enableAudioAnalysis`, `enableRealtimeLogs`) kèm preset `Tiết kiệm hạn mức`.
+     - Thêm `subscribeProctoringSystemFlags` trong `firebaseService.ts` để client học sinh & giáo viên tự động đồng bộ tức thì.
+  2. **Phân tích ánh mắt & cảnh báo trên màn hình học sinh (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Tích hợp `FaceLandmarker` (`outputFaceBlendshapes: true`) tính `extractGazeDirectionFromBlendshapes` (`EYE_GAZE_AWAY`).
+     - Gọi `openWarning(...)` hiện modal cảnh báo ngay trên màn hình học sinh khi `LOOKING_AWAY` hoặc `EYE_GAZE_AWAY`.
+  3. **Sửa lỗi báo upload video & xem Camera/Bài làm trực tiếp (`/teacher/proctoring`)**:
+     - Ghi nhận rõ lỗi Firebase Storage vào `edu_exam_progress.lastMediaError` (`recordProctoringMediaError`) để hiển thị trực tiếp cho giáo viên.
+     - Bổ sung `setTeacherWatchingSession` + `updateLivePreviewFrame` truyền khung hình WebP siêu nhẹ (~6KB) chỉ khi giáo viên đang mở xem thí sinh, kèm bảng **Bài làm trực tiếp** (`currentIndex + 1`, `answers`) trên `TeacherProctoringApp.tsx`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`, `onDeviceProctoringModels.ts`, `proctoringMediaStore.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/owner/AdminOwnerApp.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`, `silentProctoring.test.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run`, `npm run build:admin-edu` và `npm run build:admin` ở phiên bản `ver:1.12.7.2252`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npx firebase deploy --only hosting:lcedu-vn,storage` (hoặc `node tools/deploy.js`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 21:55] - Bổ Sung Ngày Tháng Năm Thi, Thời Gian Chi Tiết, Địa Chỉ IP & Địa Điểm Theo IP (`ver:1.12.7.2155`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Dịch vụ `examAccessTelemetry.ts` (`src/admin/edu/services/examAccessTelemetry.ts`)**:
+     - Bổ sung `formatExamDateTimeParts()` chuẩn hóa ngày tháng năm (`dd/MM/yyyy`) và giờ phút giây (`HH:mm:ss`) cho toàn bộ sự kiện giám sát (`SilentProctoring.tsx`, `ExamReader.tsx`), tiến trình thi (`edu_exam_progress`) và bài nộp (`edu_submissions`).
+     - Bổ sung `resolveClientAccessTelemetry()` truy xuất IP truy cập, địa điểm theo IP (`ipLocation`), nhà mạng (`ipIsp`), múi giờ IP so với trình duyệt (`timezoneMismatch`), thiết bị (`deviceSummary`) qua chuỗi nguồn HTTPS dự phòng (`ipwho.is` -> `ipapi.co` -> `ipify`) với cache phiên 5 phút và timeout ngắn.
+     - Bổ sung `mergeClientIpHistory()` theo dõi lịch sử IP truy cập trong phiên và tự động cảnh báo `IP_CHANGED` nếu thí sinh đổi IP giữa giờ làm bài (cập nhật chấm điểm nghi vấn trong `computeCheatSuspicionAnalysis`).
+  2. **Hiển thị rõ ràng trên giao diện Giáo viên & Thí sinh (`TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`)**:
+     - Hiển thị cột/thẻ **Ngày & Thời gian thi** (ngày `dd/MM/yyyy`, giờ vào, giờ cập nhật/nộp bài) và **IP & Địa điểm truy cập** (kèm cảnh báo đổi IP / lệch múi giờ) trên bảng trực tiếp, bảng hồ sơ bài nộp và modal chi tiết. Hỗ trợ tìm kiếm theo IP, địa điểm hoặc ngày thi.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/services/examAccessTelemetry.ts` (mới)
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/components/ExamReader.tsx`, `src/admin/edu/StudentExamApp.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (454/454 PASS), `npm test -- --run` (13 files / 45 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer (`ver:1.12.7.2155`, `pageErrors: []`, ghi nhận được IP thật `clientIp`, vị trí `ipLocation`, nhà mạng `ipIsp`, và hiển thị đầy đủ tại `/teacher/proctoring`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy Hosting + `storage.rules` khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:55] - Tạo Công Cụ Build & Deploy (Beta / Chính Thức / Cả Hai)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo [deploy.js](file:///d:/Project/WebSite/LCEdu/tools/deploy.js) hỗ trợ build (`npm run build` kèm `npm run check`) và deploy Firebase Hosting cho 3 chế độ: `beta` (`lcedu-vn`), `prod` (`lceduvn`), và `both` (`lcedu-vn,lceduvn`).
+  2. Tích hợp sẵn hướng dẫn sử dụng tiếng Việt ở đầu file, cờ `--help` / `-h`, cờ `--skip-build`, và menu tương tác khi chạy không tham số (`node tools/deploy.js`).
+  3. Kiểm tra cú pháp và chạy thử `node tools/deploy.js --help` thành công.
+- **Danh sách file đã thay đổi**:
+  - `tools/deploy.js` (mới)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Sẵn sàng sử dụng.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Có thể dùng `node tools/deploy.js beta|prod|both` khi cần build và deploy nhanh.
+
 ### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
 - **Nhiệm vụ đã thực hiện**:
   1. **Video giám sát thẳng lên máy chủ tối ưu dung lượng (`proctoringMediaStore.ts`, `storage.rules`, `SilentProctoring.tsx`, `ExamReader.tsx`, `ProctoringConfigModal.tsx`)**:
@@ -5742,6 +6732,105 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-12-09 12:19] - Đẩy Mã Nguồn Sạch Lên GitHub (`lceduvn/lcedu`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Kiểm tra toàn bộ mã nguồn: xác nhận `.env`, `.env.local`, `env.json`, `service-account.json` đều đã được loại trừ qua `.gitignore`, không chứa dữ liệu người dùng hay database.
+  2. Bổ sung `.firebase/` và `node_modules/.cache/` vào `.gitignore`.
+  3. Cấu hình remote `origin` trỏ tới `https://github.com/lceduvn/lcedu.git`, commit toàn bộ thay đổi hiện tại (`ver:1.12.7.2335`) và push lên nhánh `master`.
+- **Danh sách file đã thay đổi**:
+  - `.gitignore`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã push lên `https://github.com/lceduvn/lcedu`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Tiếp tục phát triển tính năng mới hoặc deploy Firebase Hosting khi được yêu cầu.
+
+### 📌 [2026-12-08 19:41] - Biên Soạn Lại `PHỤ LỤC 3_11A4.docx` Theo `BÁO CÁO.docx` Và Quy Cách `Phụ lục 4`
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo script [build_phu_luc_3.py](file:///d:/Project/WebSite/LCEdu/tools/doc_generators/build_phu_luc_3.py) để biên soạn lại [PHỤ LỤC 3_11A4.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/PHỤ%20LỤC%203_11A4.docx) dựa trên nội dung của [BÁO CÁO.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/BÁO%20CÁO.docx) và bố cục trình bày của `Phụ lục 4_ BÁO CÁO TÓM TẮT KẾT QUẢ NGHIÊN CỨU KHOA HỌC.pdf`.
+  2. Tuân thủ quy định dự thi: trang bìa đóng khung kèm hộp `MÃ DỰ ÁN`, khổ A4 (lề trái 3cm, phải/trên/dưới 2cm), font Times New Roman, mục lục, phần `A. MỞ ĐẦU`, `B. NỘI DUNG BÁO CÁO` (4 chương kèm bảng kế hoạch, bảng thống kê Pre-test/Post-test, bảng phổ điểm), `TÀI LIỆU THAM KHẢO` và `DANH MỤC NHỮNG TỪ VIẾT TẮT`.
+  3. Đã kiểm tra tự động: không chứa tên trường, tên học sinh, tên GVHD, đường dẫn ngoài (`Forbidden hits: []`, 119 đoạn, 5 bảng, 15.076 ký tự — đảm bảo dưới giới hạn 15 trang).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_phu_luc_3.py` (mới)
+  - `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` (cập nhật)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Hoàn thành.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Mở `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` bằng Microsoft Word nếu cần kiểm tra trực quan số trang thực tế trước khi in/nộp.
+
+### 📌 [2026-12-07 23:35] - Lưu Trữ Video Giám Sát Qua Cloudflare R2, Cảnh Báo Hạn Xóa 30 Ngày & Tải Nhiều Video `.zip` (`ver:1.12.7.2335`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Cloudflare Worker bảo mật cho R2 Private Bucket (`workers/r2-proctoring-worker/src/index.ts`, `wrangler.toml`)**:
+     - Xác thực Firebase ID Token bằng Web Crypto + Google JWKS; học sinh chỉ được `PUT` ghi mới vào `proctoring-evidence/...` (cấm ghi đè/xóa/đọc), giáo viên/admin được `GET`/`HEAD` hỗ trợ `Range` stream.
+  2. **Tích hợp R2 + Cảnh báo xóa 30 ngày + Tải nhiều video `.zip` (`proctoringMediaStore.ts`, `types.ts`, `TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`)**:
+     - Tự động upload lên Cloudflare R2 khi `EDU_CONFIG.cloudflareWorkerUrl` được cấu hình (fallback về Firebase Storage nếu chưa cấu hình).
+     - Tính hạn xóa 30 ngày (`computeMediaRetentionStatus`), hiển thị cảnh báo vàng (`<= 7 ngày`), đỏ (`<= 48 giờ`) và quá hạn cho giáo viên.
+     - Tích hợp `jszip` (`downloadProctoringVideosAsZip`) cho phép giáo viên chọn nhiều bài làm cùng lúc hoặc tải toàn bộ đoạn video của một thí sinh thành 1 tệp `.zip` chia thư mục theo mã đề/LCID.
+- **Danh sách file đã thay đổi**:
+  - `workers/r2-proctoring-worker/wrangler.toml`, `workers/r2-proctoring-worker/src/index.ts` (mới)
+  - `package.json`, `src/admin/edu/types.ts`, `src/admin/edu/services/proctoringMediaStore.ts`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run` và `npm run build:admin-edu` ở phiên bản `ver:1.12.7.2335`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Deploy Worker (`cd workers/r2-proctoring-worker && npx wrangler deploy`), gắn R2 Lifecycle 30 ngày và điền URL Worker vào `cloudflareWorkerUrl` trong `assets/js/config.js` & `src/config/index.ts`.
+
+### 📌 [2026-12-07 23:06] - Tối Ưu `check_system_health.js` Với Incremental Cache
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung cơ chế Incremental Cache (`node_modules/.cache/lcedu-health-check.json`) dựa trên `mtimeMs` + `size` vào [check_system_health.js](file:///d:/Project/WebSite/LCEdu/tools/check_system_health.js) cho các file JS, TS/TSX và JSON.
+  2. Hỗ trợ cờ `--force` / `--no-cache` khi cần ép kiểm tra lại toàn bộ.
+  3. Chạy kiểm thử `npm run check` 2 lần liên tiếp: lần 2 tự động bỏ qua `343` file chưa thay đổi, chỉ kiểm tra mới `111` hạng mục (`454/454 PASS`).
+- **Danh sách file đã thay đổi**:
+  - `tools/check_system_health.js`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm thử thành công.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Dùng `npm run check` bình thường; nếu cần kiểm tra lại toàn bộ không dùng cache, chạy `node tools/check_system_health.js --force`.
+
+### 📌 [2026-12-07 22:52] - Phân Tích Ánh Mắt, Cảnh Báo Quay Người, Camera & Bài Làm Realtime + Công Tắc Hạn Mức Owner (`ver:1.12.7.2252`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Công tắc tắt/bật tính năng giám sát tại Owner (`/admin/owner`)**:
+     - Thêm tab `Giám sát & Hạn mức` trong `src/admin/owner/AdminOwnerApp.tsx` đọc/ghi `system_config/proctoring_flags` (`enableVideoUpload`, `enableLiveCameraFeed`, `enableLiveAnswersSync`, `enableEyeGazeAnalysis`, `enableAudioAnalysis`, `enableRealtimeLogs`) kèm preset `Tiết kiệm hạn mức`.
+     - Thêm `subscribeProctoringSystemFlags` trong `firebaseService.ts` để client học sinh & giáo viên tự động đồng bộ tức thì.
+  2. **Phân tích ánh mắt & cảnh báo trên màn hình học sinh (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Tích hợp `FaceLandmarker` (`outputFaceBlendshapes: true`) tính `extractGazeDirectionFromBlendshapes` (`EYE_GAZE_AWAY`).
+     - Gọi `openWarning(...)` hiện modal cảnh báo ngay trên màn hình học sinh khi `LOOKING_AWAY` hoặc `EYE_GAZE_AWAY`.
+  3. **Sửa lỗi báo upload video & xem Camera/Bài làm trực tiếp (`/teacher/proctoring`)**:
+     - Ghi nhận rõ lỗi Firebase Storage vào `edu_exam_progress.lastMediaError` (`recordProctoringMediaError`) để hiển thị trực tiếp cho giáo viên.
+     - Bổ sung `setTeacherWatchingSession` + `updateLivePreviewFrame` truyền khung hình WebP siêu nhẹ (~6KB) chỉ khi giáo viên đang mở xem thí sinh, kèm bảng **Bài làm trực tiếp** (`currentIndex + 1`, `answers`) trên `TeacherProctoringApp.tsx`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`, `onDeviceProctoringModels.ts`, `proctoringMediaStore.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/owner/AdminOwnerApp.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`, `silentProctoring.test.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run`, `npm run build:admin-edu` và `npm run build:admin` ở phiên bản `ver:1.12.7.2252`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npx firebase deploy --only hosting:lcedu-vn,storage` (hoặc `node tools/deploy.js`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 21:55] - Bổ Sung Ngày Tháng Năm Thi, Thời Gian Chi Tiết, Địa Chỉ IP & Địa Điểm Theo IP (`ver:1.12.7.2155`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Dịch vụ `examAccessTelemetry.ts` (`src/admin/edu/services/examAccessTelemetry.ts`)**:
+     - Bổ sung `formatExamDateTimeParts()` chuẩn hóa ngày tháng năm (`dd/MM/yyyy`) và giờ phút giây (`HH:mm:ss`) cho toàn bộ sự kiện giám sát (`SilentProctoring.tsx`, `ExamReader.tsx`), tiến trình thi (`edu_exam_progress`) và bài nộp (`edu_submissions`).
+     - Bổ sung `resolveClientAccessTelemetry()` truy xuất IP truy cập, địa điểm theo IP (`ipLocation`), nhà mạng (`ipIsp`), múi giờ IP so với trình duyệt (`timezoneMismatch`), thiết bị (`deviceSummary`) qua chuỗi nguồn HTTPS dự phòng (`ipwho.is` -> `ipapi.co` -> `ipify`) với cache phiên 5 phút và timeout ngắn.
+     - Bổ sung `mergeClientIpHistory()` theo dõi lịch sử IP truy cập trong phiên và tự động cảnh báo `IP_CHANGED` nếu thí sinh đổi IP giữa giờ làm bài (cập nhật chấm điểm nghi vấn trong `computeCheatSuspicionAnalysis`).
+  2. **Hiển thị rõ ràng trên giao diện Giáo viên & Thí sinh (`TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`)**:
+     - Hiển thị cột/thẻ **Ngày & Thời gian thi** (ngày `dd/MM/yyyy`, giờ vào, giờ cập nhật/nộp bài) và **IP & Địa điểm truy cập** (kèm cảnh báo đổi IP / lệch múi giờ) trên bảng trực tiếp, bảng hồ sơ bài nộp và modal chi tiết. Hỗ trợ tìm kiếm theo IP, địa điểm hoặc ngày thi.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/services/examAccessTelemetry.ts` (mới)
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/components/ExamReader.tsx`, `src/admin/edu/StudentExamApp.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (454/454 PASS), `npm test -- --run` (13 files / 45 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer (`ver:1.12.7.2155`, `pageErrors: []`, ghi nhận được IP thật `clientIp`, vị trí `ipLocation`, nhà mạng `ipIsp`, và hiển thị đầy đủ tại `/teacher/proctoring`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy Hosting + `storage.rules` khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:55] - Tạo Công Cụ Build & Deploy (Beta / Chính Thức / Cả Hai)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo [deploy.js](file:///d:/Project/WebSite/LCEdu/tools/deploy.js) hỗ trợ build (`npm run build` kèm `npm run check`) và deploy Firebase Hosting cho 3 chế độ: `beta` (`lcedu-vn`), `prod` (`lceduvn`), và `both` (`lcedu-vn,lceduvn`).
+  2. Tích hợp sẵn hướng dẫn sử dụng tiếng Việt ở đầu file, cờ `--help` / `-h`, cờ `--skip-build`, và menu tương tác khi chạy không tham số (`node tools/deploy.js`).
+  3. Kiểm tra cú pháp và chạy thử `node tools/deploy.js --help` thành công.
+- **Danh sách file đã thay đổi**:
+  - `tools/deploy.js` (mới)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Sẵn sàng sử dụng.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Có thể dùng `node tools/deploy.js beta|prod|both` khi cần build và deploy nhanh.
 
 ### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
 - **Nhiệm vụ đã thực hiện**:
@@ -6514,6 +7603,105 @@ px firebase deploy --only hosting:lcedu-vn) hoặc web chính thức khi ngườ
 ---
 
 ## 2. NHẬT KÝ BÀN GIAO (MỚI NHẤT LÊN ĐẦU)
+
+### 📌 [2026-12-09 12:19] - Đẩy Mã Nguồn Sạch Lên GitHub (`lceduvn/lcedu`)
+- **Nhiệm vụ đã thực hiện**:
+  1. Kiểm tra toàn bộ mã nguồn: xác nhận `.env`, `.env.local`, `env.json`, `service-account.json` đều đã được loại trừ qua `.gitignore`, không chứa dữ liệu người dùng hay database.
+  2. Bổ sung `.firebase/` và `node_modules/.cache/` vào `.gitignore`.
+  3. Cấu hình remote `origin` trỏ tới `https://github.com/lceduvn/lcedu.git`, commit toàn bộ thay đổi hiện tại (`ver:1.12.7.2335`) và push lên nhánh `master`.
+- **Danh sách file đã thay đổi**:
+  - `.gitignore`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã push lên `https://github.com/lceduvn/lcedu`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Tiếp tục phát triển tính năng mới hoặc deploy Firebase Hosting khi được yêu cầu.
+
+### 📌 [2026-12-08 19:41] - Biên Soạn Lại `PHỤ LỤC 3_11A4.docx` Theo `BÁO CÁO.docx` Và Quy Cách `Phụ lục 4`
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo script [build_phu_luc_3.py](file:///d:/Project/WebSite/LCEdu/tools/doc_generators/build_phu_luc_3.py) để biên soạn lại [PHỤ LỤC 3_11A4.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/PHỤ%20LỤC%203_11A4.docx) dựa trên nội dung của [BÁO CÁO.docx](file:///d:/Project/WebSite/LCEdu/docs/Phụ%20lục/BÁO%20CÁO.docx) và bố cục trình bày của `Phụ lục 4_ BÁO CÁO TÓM TẮT KẾT QUẢ NGHIÊN CỨU KHOA HỌC.pdf`.
+  2. Tuân thủ quy định dự thi: trang bìa đóng khung kèm hộp `MÃ DỰ ÁN`, khổ A4 (lề trái 3cm, phải/trên/dưới 2cm), font Times New Roman, mục lục, phần `A. MỞ ĐẦU`, `B. NỘI DUNG BÁO CÁO` (4 chương kèm bảng kế hoạch, bảng thống kê Pre-test/Post-test, bảng phổ điểm), `TÀI LIỆU THAM KHẢO` và `DANH MỤC NHỮNG TỪ VIẾT TẮT`.
+  3. Đã kiểm tra tự động: không chứa tên trường, tên học sinh, tên GVHD, đường dẫn ngoài (`Forbidden hits: []`, 119 đoạn, 5 bảng, 15.076 ký tự — đảm bảo dưới giới hạn 15 trang).
+- **Danh sách file đã thay đổi**:
+  - `tools/doc_generators/build_phu_luc_3.py` (mới)
+  - `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` (cập nhật)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Hoàn thành.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Mở `docs/Phụ lục/PHỤ LỤC 3_11A4.docx` bằng Microsoft Word nếu cần kiểm tra trực quan số trang thực tế trước khi in/nộp.
+
+### 📌 [2026-12-07 23:35] - Lưu Trữ Video Giám Sát Qua Cloudflare R2, Cảnh Báo Hạn Xóa 30 Ngày & Tải Nhiều Video `.zip` (`ver:1.12.7.2335`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Cloudflare Worker bảo mật cho R2 Private Bucket (`workers/r2-proctoring-worker/src/index.ts`, `wrangler.toml`)**:
+     - Xác thực Firebase ID Token bằng Web Crypto + Google JWKS; học sinh chỉ được `PUT` ghi mới vào `proctoring-evidence/...` (cấm ghi đè/xóa/đọc), giáo viên/admin được `GET`/`HEAD` hỗ trợ `Range` stream.
+  2. **Tích hợp R2 + Cảnh báo xóa 30 ngày + Tải nhiều video `.zip` (`proctoringMediaStore.ts`, `types.ts`, `TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`)**:
+     - Tự động upload lên Cloudflare R2 khi `EDU_CONFIG.cloudflareWorkerUrl` được cấu hình (fallback về Firebase Storage nếu chưa cấu hình).
+     - Tính hạn xóa 30 ngày (`computeMediaRetentionStatus`), hiển thị cảnh báo vàng (`<= 7 ngày`), đỏ (`<= 48 giờ`) và quá hạn cho giáo viên.
+     - Tích hợp `jszip` (`downloadProctoringVideosAsZip`) cho phép giáo viên chọn nhiều bài làm cùng lúc hoặc tải toàn bộ đoạn video của một thí sinh thành 1 tệp `.zip` chia thư mục theo mã đề/LCID.
+- **Danh sách file đã thay đổi**:
+  - `workers/r2-proctoring-worker/wrangler.toml`, `workers/r2-proctoring-worker/src/index.ts` (mới)
+  - `package.json`, `src/admin/edu/types.ts`, `src/admin/edu/services/proctoringMediaStore.ts`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run` và `npm run build:admin-edu` ở phiên bản `ver:1.12.7.2335`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Deploy Worker (`cd workers/r2-proctoring-worker && npx wrangler deploy`), gắn R2 Lifecycle 30 ngày và điền URL Worker vào `cloudflareWorkerUrl` trong `assets/js/config.js` & `src/config/index.ts`.
+
+### 📌 [2026-12-07 23:06] - Tối Ưu `check_system_health.js` Với Incremental Cache
+- **Nhiệm vụ đã thực hiện**:
+  1. Bổ sung cơ chế Incremental Cache (`node_modules/.cache/lcedu-health-check.json`) dựa trên `mtimeMs` + `size` vào [check_system_health.js](file:///d:/Project/WebSite/LCEdu/tools/check_system_health.js) cho các file JS, TS/TSX và JSON.
+  2. Hỗ trợ cờ `--force` / `--no-cache` khi cần ép kiểm tra lại toàn bộ.
+  3. Chạy kiểm thử `npm run check` 2 lần liên tiếp: lần 2 tự động bỏ qua `343` file chưa thay đổi, chỉ kiểm tra mới `111` hạng mục (`454/454 PASS`).
+- **Danh sách file đã thay đổi**:
+  - `tools/check_system_health.js`
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã kiểm thử thành công.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Dùng `npm run check` bình thường; nếu cần kiểm tra lại toàn bộ không dùng cache, chạy `node tools/check_system_health.js --force`.
+
+### 📌 [2026-12-07 22:52] - Phân Tích Ánh Mắt, Cảnh Báo Quay Người, Camera & Bài Làm Realtime + Công Tắc Hạn Mức Owner (`ver:1.12.7.2252`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Công tắc tắt/bật tính năng giám sát tại Owner (`/admin/owner`)**:
+     - Thêm tab `Giám sát & Hạn mức` trong `src/admin/owner/AdminOwnerApp.tsx` đọc/ghi `system_config/proctoring_flags` (`enableVideoUpload`, `enableLiveCameraFeed`, `enableLiveAnswersSync`, `enableEyeGazeAnalysis`, `enableAudioAnalysis`, `enableRealtimeLogs`) kèm preset `Tiết kiệm hạn mức`.
+     - Thêm `subscribeProctoringSystemFlags` trong `firebaseService.ts` để client học sinh & giáo viên tự động đồng bộ tức thì.
+  2. **Phân tích ánh mắt & cảnh báo trên màn hình học sinh (`onDeviceProctoringModels.ts`, `SilentProctoring.tsx`)**:
+     - Tích hợp `FaceLandmarker` (`outputFaceBlendshapes: true`) tính `extractGazeDirectionFromBlendshapes` (`EYE_GAZE_AWAY`).
+     - Gọi `openWarning(...)` hiện modal cảnh báo ngay trên màn hình học sinh khi `LOOKING_AWAY` hoặc `EYE_GAZE_AWAY`.
+  3. **Sửa lỗi báo upload video & xem Camera/Bài làm trực tiếp (`/teacher/proctoring`)**:
+     - Ghi nhận rõ lỗi Firebase Storage vào `edu_exam_progress.lastMediaError` (`recordProctoringMediaError`) để hiển thị trực tiếp cho giáo viên.
+     - Bổ sung `setTeacherWatchingSession` + `updateLivePreviewFrame` truyền khung hình WebP siêu nhẹ (~6KB) chỉ khi giáo viên đang mở xem thí sinh, kèm bảng **Bài làm trực tiếp** (`currentIndex + 1`, `answers`) trên `TeacherProctoringApp.tsx`.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`, `onDeviceProctoringModels.ts`, `proctoringMediaStore.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/owner/AdminOwnerApp.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`, `silentProctoring.test.tsx`
+  - `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đang chạy `npm run check`, `npm test -- --run`, `npm run build:admin-edu` và `npm run build:admin` ở phiên bản `ver:1.12.7.2252`.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npx firebase deploy --only hosting:lcedu-vn,storage` (hoặc `node tools/deploy.js`) khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 21:55] - Bổ Sung Ngày Tháng Năm Thi, Thời Gian Chi Tiết, Địa Chỉ IP & Địa Điểm Theo IP (`ver:1.12.7.2155`)
+- **Nhiệm vụ đã thực hiện**:
+  1. **Dịch vụ `examAccessTelemetry.ts` (`src/admin/edu/services/examAccessTelemetry.ts`)**:
+     - Bổ sung `formatExamDateTimeParts()` chuẩn hóa ngày tháng năm (`dd/MM/yyyy`) và giờ phút giây (`HH:mm:ss`) cho toàn bộ sự kiện giám sát (`SilentProctoring.tsx`, `ExamReader.tsx`), tiến trình thi (`edu_exam_progress`) và bài nộp (`edu_submissions`).
+     - Bổ sung `resolveClientAccessTelemetry()` truy xuất IP truy cập, địa điểm theo IP (`ipLocation`), nhà mạng (`ipIsp`), múi giờ IP so với trình duyệt (`timezoneMismatch`), thiết bị (`deviceSummary`) qua chuỗi nguồn HTTPS dự phòng (`ipwho.is` -> `ipapi.co` -> `ipify`) với cache phiên 5 phút và timeout ngắn.
+     - Bổ sung `mergeClientIpHistory()` theo dõi lịch sử IP truy cập trong phiên và tự động cảnh báo `IP_CHANGED` nếu thí sinh đổi IP giữa giờ làm bài (cập nhật chấm điểm nghi vấn trong `computeCheatSuspicionAnalysis`).
+  2. **Hiển thị rõ ràng trên giao diện Giáo viên & Thí sinh (`TeacherProctoringApp.tsx`, `StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`)**:
+     - Hiển thị cột/thẻ **Ngày & Thời gian thi** (ngày `dd/MM/yyyy`, giờ vào, giờ cập nhật/nộp bài) và **IP & Địa điểm truy cập** (kèm cảnh báo đổi IP / lệch múi giờ) trên bảng trực tiếp, bảng hồ sơ bài nộp và modal chi tiết. Hỗ trợ tìm kiếm theo IP, địa điểm hoặc ngày thi.
+- **Danh sách file đã thay đổi**:
+  - `src/admin/edu/services/examAccessTelemetry.ts` (mới)
+  - `src/admin/edu/types.ts`, `src/admin/edu/services/firebaseService.ts`
+  - `src/admin/edu/components/SilentProctoring.tsx`, `src/admin/edu/components/ExamReader.tsx`, `src/admin/edu/StudentExamApp.tsx`
+  - `src/admin/edu/TeacherProctoringApp.tsx`, `src/admin/edu/components/modals/StudentTelemetryModal.tsx`, `ExamAnalyticsModal.tsx`, `ClassManagementTab.tsx`
+  - `src/admin/edu/__tests__/proctoringEnhancements.test.ts`
+  - `FEATURE_CATALOG.md`, `src/config/version.ts`, `assets/js/version.js`, `PROGRESS.md`
+- **Trạng thái hiện tại**: Đã hoàn tất `npm run check` (454/454 PASS), `npm test -- --run` (13 files / 45 tests PASS), `npm run build:admin-edu` PASS, và xác minh trực tiếp qua Puppeteer (`ver:1.12.7.2155`, `pageErrors: []`, ghi nhận được IP thật `clientIp`, vị trí `ipLocation`, nhà mạng `ipIsp`, và hiển thị đầy đủ tại `/teacher/proctoring`).
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Chạy `npm run build` và deploy Hosting + `storage.rules` khi người dùng yêu cầu triển khai.
+
+### 📌 [2026-12-07 20:55] - Tạo Công Cụ Build & Deploy (Beta / Chính Thức / Cả Hai)
+- **Nhiệm vụ đã thực hiện**:
+  1. Tạo [deploy.js](file:///d:/Project/WebSite/LCEdu/tools/deploy.js) hỗ trợ build (`npm run build` kèm `npm run check`) và deploy Firebase Hosting cho 3 chế độ: `beta` (`lcedu-vn`), `prod` (`lceduvn`), và `both` (`lcedu-vn,lceduvn`).
+  2. Tích hợp sẵn hướng dẫn sử dụng tiếng Việt ở đầu file, cờ `--help` / `-h`, cờ `--skip-build`, và menu tương tác khi chạy không tham số (`node tools/deploy.js`).
+  3. Kiểm tra cú pháp và chạy thử `node tools/deploy.js --help` thành công.
+- **Danh sách file đã thay đổi**:
+  - `tools/deploy.js` (mới)
+  - `PROGRESS.md`
+- **Trạng thái hiện tại**: Sẵn sàng sử dụng.
+- **Chỉ dẫn cho Agent tiếp theo (Next Steps)**: Có thể dùng `node tools/deploy.js beta|prod|both` khi cần build và deploy nhanh.
 
 ### 📌 [2026-12-07 20:35] - Hoàn Thiện Hệ Thống Giám Sát Chống Can Thiệp, Video Server VP9+Opus Nhỏ Gọn & Mục Giám Sát Riêng Cho Giáo Viên (`ver:1.12.7.2035`)
 - **Nhiệm vụ đã thực hiện**:

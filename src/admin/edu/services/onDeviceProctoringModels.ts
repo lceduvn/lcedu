@@ -5,13 +5,17 @@
  */
 
 let faceDetectorInstance: any = null;
+let faceLandmarkerInstance: any = null;
 let audioClassifierInstance: any = null;
 let visionInitPromise: Promise<any> | null = null;
+let landmarkerInitPromise: Promise<any> | null = null;
 let audioInitPromise: Promise<any> | null = null;
 
 const VISION_WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
 const BLAZEFACE_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+const FACE_LANDMARKER_MODEL_URL =
+  'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 
 const AUDIO_WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@0.10.14/wasm';
 const YAMNET_MODEL_URL =
@@ -53,6 +57,43 @@ async function initFaceDetector(): Promise<any> {
   }
 }
 
+async function initFaceLandmarker(): Promise<any> {
+  if (faceLandmarkerInstance) return faceLandmarkerInstance;
+  if (landmarkerInitPromise) return landmarkerInitPromise;
+
+  landmarkerInitPromise = (async () => {
+    const { FilesetResolver, FaceLandmarker } = await import('@mediapipe/tasks-vision');
+    const vision = await FilesetResolver.forVisionTasks(VISION_WASM_URL);
+    faceLandmarkerInstance = await FaceLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath: FACE_LANDMARKER_MODEL_URL,
+        delegate: 'GPU',
+      },
+      outputFaceBlendshapes: true,
+      runningMode: 'VIDEO',
+      numFaces: 1,
+    }).catch(async () => {
+      return FaceLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: FACE_LANDMARKER_MODEL_URL,
+          delegate: 'CPU',
+        },
+        outputFaceBlendshapes: true,
+        runningMode: 'VIDEO',
+        numFaces: 1,
+      });
+    });
+    return faceLandmarkerInstance;
+  })();
+
+  try {
+    return await landmarkerInitPromise;
+  } catch (err) {
+    landmarkerInitPromise = null;
+    return null;
+  }
+}
+
 async function initAudioClassifier(): Promise<any> {
   if (audioClassifierInstance) return audioClassifierInstance;
   if (audioInitPromise) return audioInitPromise;
@@ -81,6 +122,7 @@ async function initAudioClassifier(): Promise<any> {
 export async function preloadProctoringModels(options: {
   vision: boolean;
   audio: boolean;
+  gaze?: boolean;
   retries?: number;
 }): Promise<{ visionReady: boolean; audioReady: boolean; error?: string }> {
   const maxRetries = options.retries ?? 2;
@@ -93,6 +135,9 @@ export async function preloadProctoringModels(options: {
       if (options.vision && !visionReady) {
         await initFaceDetector();
         visionReady = true;
+        if (options.gaze !== false) {
+          initFaceLandmarker().catch(() => {});
+        }
       }
       if (options.audio && !audioReady) {
         await initAudioClassifier();
@@ -112,6 +157,47 @@ export async function preloadProctoringModels(options: {
     audioReady,
     error: lastError || 'Không thể khởi tạo model AI giám sát.',
   };
+}
+
+export type GazeDirection = 'center' | 'left' | 'right' | 'up' | 'down';
+
+/**
+ * Phân tích hướng ánh mắt từ FaceLandmarker blendshapes (chạy thuần on-device).
+ */
+export function extractGazeDirectionFromBlendshapes(
+  categories: Array<{ categoryName?: string; score?: number }>
+): GazeDirection {
+  if (!Array.isArray(categories) || categories.length === 0) return 'center';
+  const map: Record<string, number> = {};
+  for (const c of categories) {
+    if (c?.categoryName) map[c.categoryName] = Number(c.score || 0);
+  }
+
+  const lookLeft = Math.max(map.eyeLookOutLeft || 0, map.eyeLookInRight || 0);
+  const lookRight = Math.max(map.eyeLookOutRight || 0, map.eyeLookInLeft || 0);
+  const lookUp = Math.max(map.eyeLookUpLeft || 0, map.eyeLookUpRight || 0);
+  const lookDown = Math.max(map.eyeLookDownLeft || 0, map.eyeLookDownRight || 0);
+
+  if (lookLeft >= 0.52 && lookLeft > lookRight + 0.1) return 'left';
+  if (lookRight >= 0.52 && lookRight > lookLeft + 0.1) return 'right';
+  if (lookUp >= 0.55) return 'up';
+  if (lookDown >= 0.55) return 'down';
+  return 'center';
+}
+
+export function detectGazeOnVideo(
+  video: HTMLVideoElement,
+  timestampMs: number
+): GazeDirection | null {
+  if (!faceLandmarkerInstance || video.readyState < 2) return null;
+  try {
+    const res = faceLandmarkerInstance.detectForVideo(video, timestampMs);
+    const categories = res?.faceBlendshapes?.[0]?.categories;
+    if (!categories) return null;
+    return extractGazeDirectionFromBlendshapes(categories);
+  } catch {
+    return null;
+  }
 }
 
 export interface OnDeviceVisionResult {

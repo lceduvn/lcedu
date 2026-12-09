@@ -7,12 +7,18 @@
  * tự động đồng bộ lên server và xóa sạch khỏi trình duyệt ngay khi máy chủ xác nhận.
  */
 
+import JSZip from 'jszip';
 import {
   getFirebaseInstance,
   ensureAuthReady,
   appendUploadedMediaSegment,
+  recordProctoringMediaError,
 } from './firebaseService';
+import { EDU_CONFIG } from '../../../config';
 import type { ProctoringMediaSegment } from '../types';
+
+export const PROCTORING_RETENTION_DAYS = 30;
+const RETENTION_MS = PROCTORING_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
 const DB_NAME = 'lcedu_proctoring_media';
 const STORE_NAME = 'chunks';
@@ -201,15 +207,82 @@ export async function clearSessionPendingMedia(sessionId: string): Promise<void>
   } catch {}
 }
 
-async function uploadBlobToFirebaseStorage(
+async function getAuthIdToken(): Promise<string | null> {
+  try {
+    await ensureAuthReady();
+    const { auth } = await getFirebaseInstance();
+    const user = auth?.currentUser;
+    if (user && typeof user.getIdToken === 'function') {
+      return await user.getIdToken();
+    }
+  } catch {}
+  return null;
+}
+
+export function getConfiguredR2WorkerUrl(): string | null {
+  try {
+    const winUrl = typeof window !== 'undefined' ? (window as any).EDU_CONFIG?.cloudflareWorkerUrl : '';
+    const raw = String(winUrl || EDU_CONFIG.cloudflareWorkerUrl || '').trim();
+    if (!raw || raw.includes('PLACEHOLDER') || !raw.startsWith('http')) return null;
+    return raw.replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
+}
+
+export async function resolveAuthorizedMediaUrl(url: string): Promise<string> {
+  if (!url) return url;
+  const workerUrl = getConfiguredR2WorkerUrl();
+  if (!workerUrl || !url.startsWith(workerUrl)) return url;
+  if (url.includes('token=')) return url;
+  const token = await getAuthIdToken();
+  if (!token) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}token=${encodeURIComponent(token)}`;
+}
+
+async function uploadBlobToCloudServer(
   storagePath: string,
   blob: Blob,
   contentType: string
-): Promise<{ url: string; path: string }> {
+): Promise<{
+  url: string;
+  path: string;
+  storageProvider: 'r2' | 'firebase';
+  expiresAtMs: number;
+}> {
+  const workerUrl = getConfiguredR2WorkerUrl();
+  if (workerUrl) {
+    const idToken = await getAuthIdToken();
+    if (idToken) {
+      const res = await fetch(
+        `${workerUrl}/upload?key=${encodeURIComponent(storagePath)}`,
+        {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${idToken}`,
+            'Content-Type': contentType,
+          },
+          body: blob,
+        }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        return {
+          url: data.mediaUrl || `${workerUrl}/media/${storagePath}`,
+          path: storagePath,
+          storageProvider: 'r2',
+          expiresAtMs: Number(data.expiresAt || Date.now() + RETENTION_MS),
+        };
+      }
+      console.warn(`Cloudflare R2 Worker trả về HTTP ${res.status}, chuyển sang fallback.`);
+    }
+  }
+
   await ensureAuthReady();
   const { app } = await getFirebaseInstance();
   if (!app) {
-    throw new Error('Firebase app chưa sẵn sàng để tải lên bằng chứng.');
+    throw new Error('Dịch vụ lưu trữ chưa sẵn sàng để tải lên bằng chứng.');
   }
 
   const { getStorage, ref, uploadBytes, getDownloadURL } = await import(
@@ -223,7 +296,12 @@ async function uploadBlobToFirebaseStorage(
     cacheControl: 'private, max-age=86400',
   });
   const url = await getDownloadURL(snapshot.ref);
-  return { url, path: storagePath };
+  return {
+    url,
+    path: storagePath,
+    storageProvider: 'firebase',
+    expiresAtMs: Date.now() + RETENTION_MS,
+  };
 }
 
 /**
@@ -254,7 +332,7 @@ export async function uploadProctoringVideoSegment(params: {
 
   if (!shouldQueueOnly) {
     try {
-      const { url, path } = await uploadBlobToFirebaseStorage(
+      const { url, path, storageProvider, expiresAtMs } = await uploadBlobToCloudServer(
         storagePath,
         blob,
         blob.type || 'video/webm'
@@ -267,12 +345,16 @@ export async function uploadProctoringVideoSegment(params: {
         durationSec: Math.max(1, Math.round(durationSec)),
         codec: codec || 'webm',
         uploadedAt: Date.now(),
+        expiresAtMs,
+        storageProvider,
         hasViolation: Boolean(hasViolation),
       };
       await appendUploadedMediaSegment(cleanExam, studentNdid, segment);
       return segment;
-    } catch (err) {
+    } catch (err: any) {
+      const msg = err?.message || 'Lỗi tải video lên Firebase Storage.';
       console.warn('Tải đoạn video giám sát lên server thất bại tạm thời, đưa vào hàng đợi retry:', err);
+      recordProctoringMediaError(cleanExam, studentNdid, msg).catch(() => {});
     }
   }
 
@@ -325,7 +407,7 @@ export async function flushPendingMediaSegments(sessionId: string): Promise<numb
       const storagePath = `proctoring-evidence/${cleanExam}/${cleanStudent}/${cleanSession}/seg_${String(segIdx).padStart(4, '0')}_${row.createdAt}.webm`;
 
       try {
-        const { url, path } = await uploadBlobToFirebaseStorage(
+        const { url, path, storageProvider, expiresAtMs } = await uploadBlobToCloudServer(
           storagePath,
           row.blob,
           row.blob.type || 'video/webm'
@@ -338,6 +420,8 @@ export async function flushPendingMediaSegments(sessionId: string): Promise<numb
           durationSec: Math.max(1, Math.round(row.durationSec || 30)),
           codec: row.codec || 'webm',
           uploadedAt: Date.now(),
+          expiresAtMs,
+          storageProvider,
           hasViolation: Boolean(row.hasViolation),
         };
         await appendUploadedMediaSegment(cleanExam, row.studentNdid, segment);
@@ -379,7 +463,7 @@ export async function uploadProctoringSnapshotToServer(params: {
     const cleanSession = sanitizeStorageSegment(sessionId, 'SES');
     const storagePath = `proctoring-evidence/${cleanExam}/${cleanStudent}/${cleanSession}/snap_${seq}_${Date.now()}.${ext}`;
 
-    return await uploadBlobToFirebaseStorage(storagePath, blob, blob.type || 'image/png');
+    return await uploadBlobToCloudServer(storagePath, blob, blob.type || 'image/png');
   } catch {
     return null;
   }
@@ -422,4 +506,175 @@ export async function exportAndDownloadSessionMedia(
   _evidenceId: string
 ): Promise<boolean> {
   return flushSessionMediaToServer(sessionId);
+}
+
+export interface MediaRetentionStatus {
+  earliestExpiresAtMs: number | null;
+  remainingMs: number;
+  daysLeft: number;
+  hoursLeft: number;
+  level: 'none' | 'ok' | 'warning' | 'critical' | 'expired';
+  label: string;
+}
+
+export function computeMediaRetentionStatus(
+  segments: ProctoringMediaSegment[] | undefined,
+  nowMs = Date.now(),
+  retentionDays = PROCTORING_RETENTION_DAYS
+): MediaRetentionStatus {
+  if (!Array.isArray(segments) || segments.length === 0) {
+    return {
+      earliestExpiresAtMs: null,
+      remainingMs: 0,
+      daysLeft: 0,
+      hoursLeft: 0,
+      level: 'none',
+      label: 'Chưa có video',
+    };
+  }
+
+  const retentionMs = retentionDays * 24 * 60 * 60 * 1000;
+  let earliest = Infinity;
+  for (const s of segments) {
+    const exp = s.expiresAtMs || (s.uploadedAt ? s.uploadedAt + retentionMs : 0);
+    if (exp > 0 && exp < earliest) earliest = exp;
+  }
+
+  if (!Number.isFinite(earliest)) {
+    return {
+      earliestExpiresAtMs: null,
+      remainingMs: 0,
+      daysLeft: 0,
+      hoursLeft: 0,
+      level: 'none',
+      label: 'Chưa rõ hạn lưu trữ',
+    };
+  }
+
+  const remainingMs = earliest - nowMs;
+  if (remainingMs <= 0) {
+    return {
+      earliestExpiresAtMs: earliest,
+      remainingMs: 0,
+      daysLeft: 0,
+      hoursLeft: 0,
+      level: 'expired',
+      label: `Đã quá hạn ${retentionDays} ngày — dữ liệu có thể đã bị xóa`,
+    };
+  }
+
+  const hoursLeft = Math.max(1, Math.ceil(remainingMs / 3600_000));
+  const daysLeft = Math.max(1, Math.ceil(remainingMs / (24 * 3600_000)));
+
+  if (remainingMs <= 48 * 3600_000) {
+    return {
+      earliestExpiresAtMs: earliest,
+      remainingMs,
+      daysLeft,
+      hoursLeft,
+      level: 'critical',
+      label: `Sắp xóa sau ${hoursLeft} giờ — hãy tải về ngay`,
+    };
+  }
+
+  if (remainingMs <= 7 * 24 * 3600_000) {
+    return {
+      earliestExpiresAtMs: earliest,
+      remainingMs,
+      daysLeft,
+      hoursLeft,
+      level: 'warning',
+      label: `Còn ${daysLeft} ngày trước khi tự xóa`,
+    };
+  }
+
+  return {
+    earliestExpiresAtMs: earliest,
+    remainingMs,
+    daysLeft,
+    hoursLeft,
+    level: 'ok',
+    label: `Còn ${daysLeft} ngày lưu trữ`,
+  };
+}
+
+export interface BatchVideoZipItem {
+  examId: string;
+  studentNdid: string;
+  segment: ProctoringMediaSegment;
+}
+
+export async function downloadProctoringVideosAsZip(
+  items: BatchVideoZipItem[],
+  zipFileName = 'LCEdu_Proctoring_Videos.zip',
+  onProgress?: (done: number, total: number, statusText: string) => void
+): Promise<{ downloadedCount: number; failedCount: number }> {
+  if (!items || items.length === 0) {
+    return { downloadedCount: 0, failedCount: 0 };
+  }
+
+  const zip = new JSZip();
+  const workerUrl = getConfiguredR2WorkerUrl();
+  const idToken = workerUrl ? await getAuthIdToken() : null;
+
+  let downloadedCount = 0;
+  let failedCount = 0;
+
+  for (let i = 0; i < items.length; i++) {
+    const { examId, studentNdid, segment } = items[i];
+    onProgress?.(i, items.length, `Đang tải đoạn ${(segment.index ?? i) + 1} của ${studentNdid}...`);
+
+    try {
+      const headers: Record<string, string> = {};
+      if (workerUrl && idToken && segment.url.startsWith(workerUrl)) {
+        headers['Authorization'] = `Bearer ${idToken}`;
+      }
+      const res = await fetch(segment.url, { headers });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+
+      const folder = `${sanitizeStorageSegment(examId || 'EXAM')}/${sanitizeStorageSegment(studentNdid || 'STUDENT')}`;
+      const segNum = String((segment.index ?? i) + 1).padStart(3, '0');
+      const fileName = `doan_${segNum}_${segment.hasViolation ? 'VI_PHAM_' : ''}${segment.durationSec || 45}s.webm`;
+      zip.file(`${folder}/${fileName}`, blob);
+      downloadedCount += 1;
+    } catch {
+      failedCount += 1;
+    }
+  }
+
+  if (downloadedCount === 0) {
+    return { downloadedCount: 0, failedCount };
+  }
+
+  onProgress?.(items.length, items.length, 'Đang nén thành tệp .zip...');
+  const zipBlob = await zip.generateAsync({ type: 'blob' });
+  const blobUrl = URL.createObjectURL(zipBlob);
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  a.download = zipFileName.endsWith('.zip') ? zipFileName : `${zipFileName}.zip`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+
+  return { downloadedCount, failedCount };
+}
+
+/**
+ * Chụp 1 khung hình WebP siêu nhẹ (240x180, ~5-8KB) để truyền trực tiếp khi giáo viên đang mở xem.
+ */
+export function captureLightweightPreviewFrame(video: HTMLVideoElement | null): string | null {
+  try {
+    if (!video || video.readyState < 2) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 240;
+    canvas.height = 180;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(video, 0, 0, 240, 180);
+    return canvas.toDataURL('image/webp', 0.48);
+  } catch {
+    return null;
+  }
 }

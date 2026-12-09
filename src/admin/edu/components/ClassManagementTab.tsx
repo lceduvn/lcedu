@@ -1866,6 +1866,18 @@ export const ClassManagementTab: React.FC<ClassManagementTabProps> = ({
                                             submittedAt: sess.updatedAt || new Date().toISOString(),
                                             userAnswers: sess.answers || [],
                                             proctoringLogs: sess.logs || [],
+                                            examDate: sess.examDate,
+                                            startedAtMs: sess.startedAtMs,
+                                            startedAtText: sess.startedAtText,
+                                            submittedAtText: sess.lastHeartbeatAtText,
+                                            clientIp: sess.clientIp,
+                                            ipLocation: sess.ipLocation,
+                                            ipIsp: sess.ipIsp,
+                                            ipTimezone: sess.ipTimezone,
+                                            browserTimezone: sess.browserTimezone,
+                                            timezoneMismatch: sess.timezoneMismatch,
+                                            deviceSummary: sess.deviceSummary,
+                                            ipHistory: sess.ipHistory,
                                             attemptNumber: 1,
                                           })
                                         }

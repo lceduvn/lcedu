@@ -18,15 +18,29 @@ import {
   SlidersHorizontal,
   ExternalLink,
   Camera,
+  MapPin,
+  Globe,
+  Calendar,
+  Download,
 } from 'lucide-react';
+import { formatExamDateTimeParts } from './services/examAccessTelemetry';
+import {
+  computeMediaRetentionStatus,
+  downloadProctoringVideosAsZip,
+  type BatchVideoZipItem,
+} from './services/proctoringMediaStore';
 import {
   listenToAdminAuth,
   subscribeToQuizzesRealtime,
   canUserSeeQuizInList,
   subscribeLiveExamProgress,
   fetchSubmissionsByExam,
+  fetchProgressMediaSegments,
   computeCheatSuspicionAnalysis,
   sendTeacherProctoringCommand,
+  subscribeProctoringSystemFlags,
+  DEFAULT_PROCTORING_SYSTEM_FLAGS,
+  setTeacherWatchingSession,
 } from './services/firebaseService';
 import type {
   AdminUser,
@@ -34,6 +48,7 @@ import type {
   StudentSubmissionRecord,
   ToastMessage,
   ProctoringMediaSegment,
+  ProctoringSystemFlags,
 } from './types';
 import { AmbientCaroBackground } from '../../components/AmbientCaroBackground';
 import { LCFloatingModal } from '../../components/LCFloatingModal';
@@ -45,7 +60,29 @@ function getMonitorTimestampMs(val: any): number {
   if (typeof val === 'number') return val;
   if (typeof val?.toMillis === 'function') return val.toMillis();
   if (typeof val?.seconds === 'number') return val.seconds * 1000;
-  return 0;
+  const parsed = Date.parse(String(val));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function resolveDisplayDateTime(record: any): {
+  examDate: string;
+  startedAt: string;
+  endedOrUpdatedAt: string;
+} {
+  const updatedMs = getMonitorTimestampMs(
+    record?.submittedAt || record?.lastHeartbeatAt || record?.updatedAt
+  );
+  const updatedParts = updatedMs > 0 ? formatExamDateTimeParts(updatedMs) : null;
+  const examDate = record?.examDate || updatedParts?.examDate || 'Chưa rõ ngày';
+  const startedAt =
+    record?.startedAtText ||
+    (record?.startedAtMs ? formatExamDateTimeParts(record.startedAtMs).examDateTime : '');
+  const endedOrUpdatedAt =
+    record?.submittedAtText ||
+    record?.lastHeartbeatAtText ||
+    updatedParts?.examDateTime ||
+    '';
+  return { examDate, startedAt, endedOrUpdatedAt };
 }
 
 export const TeacherProctoringApp: React.FC = () => {
@@ -78,9 +115,12 @@ export const TeacherProctoringApp: React.FC = () => {
   // Live session detail inspector modal
   const [inspectingLiveSession, setInspectingLiveSession] = useState<any | null>(null);
   const [selectedLiveSegIdx, setSelectedLiveSegIdx] = useState(0);
+  const [systemFlags, setSystemFlags] = useState<ProctoringSystemFlags>(DEFAULT_PROCTORING_SYSTEM_FLAGS);
 
   // Submitted telemetry modal
   const [selectedSubmission, setSelectedSubmission] = useState<StudentSubmissionRecord | null>(null);
+  const [selectedSubIds, setSelectedSubIds] = useState<string[]>([]);
+  const [batchZipStatus, setBatchZipStatus] = useState<string>('');
 
   // Warning message prompt modal
   const [warnTarget, setWarnTarget] = useState<{ examId: string; studentNdid: string } | null>(null);
@@ -204,6 +244,37 @@ export const TeacherProctoringApp: React.FC = () => {
     };
   }, [selectedExamId]);
 
+  // Lắng nghe cấu hình hạn mức từ Owner
+  useEffect(() => {
+    let unsub: (() => void) | null = null;
+    let active = true;
+    subscribeProctoringSystemFlags((flags) => {
+      if (active) setSystemFlags(flags);
+    }).then((u) => {
+      if (active) unsub = u;
+      else u();
+    });
+    return () => {
+      active = false;
+      if (unsub) unsub();
+    };
+  }, []);
+
+  // Nhịp tim báo cho thí sinh biết giáo viên đang mở xem trực tiếp (để chỉ truyền live camera frame khi có người xem)
+  useEffect(() => {
+    if (!inspectingLiveSession || !selectedExamId || inspectingLiveSession.isSubmitted) return;
+    if (!systemFlags.enableLiveCameraFeed) return;
+    const targetNdid = inspectingLiveSession.studentNdid;
+    if (!targetNdid) return;
+
+    setTeacherWatchingSession(selectedExamId, targetNdid).catch(() => {});
+    const t = setInterval(() => {
+      setTeacherWatchingSession(selectedExamId, targetNdid).catch(() => {});
+    }, 10_000);
+
+    return () => clearInterval(t);
+  }, [inspectingLiveSession?.studentNdid, inspectingLiveSession?.isSubmitted, selectedExamId, systemFlags.enableLiveCameraFeed]);
+
   const handleRefreshSubmissions = async () => {
     if (!selectedExamId) return;
     setLoadingSubmissions(true);
@@ -298,7 +369,19 @@ export const TeacherProctoringApp: React.FC = () => {
     const q = searchCandidate.trim().toLowerCase();
     return liveSessions
       .filter((sess) => {
-        if (q && !String(sess.studentNdid || '').toLowerCase().includes(q)) return false;
+        if (q) {
+          const hay = [
+            sess.studentNdid,
+            sess.clientIp,
+            sess.ipLocation,
+            sess.examDate,
+            sess.startedAtText,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
         if (riskFilter === 'high') {
           const analysis = computeCheatSuspicionAnalysis(
             sess.logs || [],
@@ -321,11 +404,19 @@ export const TeacherProctoringApp: React.FC = () => {
     const q = searchCandidate.trim().toLowerCase();
     const totalQ = selectedExam?.questions?.length || 20;
     return submissions.filter((sub) => {
-      const matchName =
-        !q ||
-        String(sub.studentNdid || '').toLowerCase().includes(q) ||
-        String(sub.studentName || '').toLowerCase().includes(q);
-      if (!matchName) return false;
+      if (q) {
+        const hay = [
+          sub.studentNdid,
+          sub.studentName,
+          sub.clientIp,
+          sub.ipLocation,
+          sub.examDate,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       if (riskFilter === 'high') {
         const analysis = computeCheatSuspicionAnalysis(
           sub.proctoringLogs || [],
@@ -532,8 +623,8 @@ export const TeacherProctoringApp: React.FC = () => {
                     type="text"
                     value={searchCandidate}
                     onChange={(e) => setSearchCandidate(e.target.value)}
-                    placeholder="Tìm LCID thí sinh..."
-                    aria-label="Tìm LCID thí sinh"
+                    placeholder="Tìm LCID, IP, địa điểm, ngày thi..."
+                    aria-label="Tìm LCID, IP, địa điểm hoặc ngày thi"
                     className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -591,6 +682,8 @@ export const TeacherProctoringApp: React.FC = () => {
                       <tr>
                         <th className="px-4 py-3">Trạng thái</th>
                         <th className="px-4 py-3">Thí sinh (LCID)</th>
+                        <th className="px-4 py-3">Ngày &amp; Thời gian thi</th>
+                        <th className="px-4 py-3">IP &amp; Địa điểm truy cập</th>
                         <th className="px-4 py-3">Tiến độ &amp; Giờ còn lại</th>
                         <th className="px-4 py-3">Video Server</th>
                         <th className="px-4 py-3">Cảnh báo gần nhất</th>
@@ -609,6 +702,8 @@ export const TeacherProctoringApp: React.FC = () => {
                           sess.activeQuestions?.length || 20
                         );
                         const mediaCount = Array.isArray(sess.mediaSegments) ? sess.mediaSegments.length : 0;
+                        const dtInfo = resolveDisplayDateTime(sess);
+                        const ipSwitchCount = Array.isArray(sess.ipHistory) ? sess.ipHistory.length : 0;
 
                         return (
                           <tr
@@ -639,6 +734,37 @@ export const TeacherProctoringApp: React.FC = () => {
                             </td>
                             <td className="px-4 py-3 font-black text-slate-900">
                               {sess.studentNdid}
+                            </td>
+                            <td className="px-4 py-3 text-[11px] text-slate-600 whitespace-nowrap space-y-0.5">
+                              <div className="font-bold text-slate-800 flex items-center gap-1">
+                                <Calendar className="w-3 h-3 text-slate-400" />
+                                <span>{dtInfo.examDate}</span>
+                              </div>
+                              {dtInfo.startedAt && (
+                                <div className="font-mono text-[10px] text-slate-500">
+                                  Vào: {dtInfo.startedAt.split(' ')[1] || dtInfo.startedAt}
+                                </div>
+                              )}
+                              {dtInfo.endedOrUpdatedAt && (
+                                <div className="font-mono text-[10px] text-slate-400">
+                                  Cập nhật: {dtInfo.endedOrUpdatedAt.split(' ')[1] || dtInfo.endedOrUpdatedAt}
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-[11px] text-slate-700 max-w-[200px] space-y-0.5">
+                              <div className="font-mono font-bold text-slate-900 flex items-center gap-1 flex-wrap">
+                                <Globe className="w-3 h-3 text-blue-500 shrink-0" />
+                                <span>{sess.clientIp || 'Chưa rõ IP'}</span>
+                                {ipSwitchCount > 1 && (
+                                  <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-sans text-[9px] font-black">
+                                    Đổi IP ({ipSwitchCount})
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[10px] text-slate-500 flex items-center gap-1 truncate" title={sess.ipIsp || ''}>
+                                <MapPin className="w-3 h-3 text-rose-500 shrink-0" />
+                                <span className="truncate">{sess.ipLocation || 'Chưa xác định vị trí'}</span>
+                              </div>
                             </td>
                             <td className="px-4 py-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
                               {Array.isArray(sess.answers)
@@ -759,14 +885,90 @@ export const TeacherProctoringApp: React.FC = () => {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-slate-200">
+              <div className="space-y-3">
+                {/* Thanh tải nhiều video cùng lúc (.zip) */}
+                <div className="flex items-center justify-between flex-wrap gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                  <div className="flex items-center gap-2 text-xs">
+                    <label className="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={
+                          filteredSubmissions.length > 0 &&
+                          selectedSubIds.length === filteredSubmissions.length
+                        }
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedSubIds(filteredSubmissions.map((s) => s.id));
+                          } else {
+                            setSelectedSubIds([]);
+                          }
+                        }}
+                        className="rounded text-blue-600"
+                      />
+                      <span>Chọn tất cả ({selectedSubIds.length}/{filteredSubmissions.length})</span>
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={selectedSubIds.length === 0 || Boolean(batchZipStatus)}
+                    onClick={async () => {
+                      const chosen = filteredSubmissions.filter((s) => selectedSubIds.includes(s.id));
+                      if (chosen.length === 0) return;
+                      setBatchZipStatus('Đang gom danh sách video...');
+                      try {
+                        const allItems: BatchVideoZipItem[] = [];
+                        for (const sub of chosen) {
+                          let segs = Array.isArray(sub.proctoringMediaSegments)
+                            ? sub.proctoringMediaSegments
+                            : [];
+                          if (segs.length === 0 && sub.examId && sub.studentNdid) {
+                            segs = await fetchProgressMediaSegments(sub.examId, sub.studentNdid).catch(() => []);
+                          }
+                          segs.forEach((seg) => {
+                            allItems.push({
+                              examId: sub.examId || selectedExamId,
+                              studentNdid: sub.studentNdid,
+                              segment: seg,
+                            });
+                          });
+                        }
+                        if (allItems.length === 0) {
+                          addToast('Các bài nộp đã chọn chưa có đoạn video nào trên máy chủ.', true);
+                          return;
+                        }
+                        const res = await downloadProctoringVideosAsZip(
+                          allItems,
+                          `LCEdu_${selectedExamId}_${chosen.length}_hocsinh.zip`,
+                          (_done, _total, txt) => setBatchZipStatus(txt)
+                        );
+                        addToast(
+                          `Đã tải ${res.downloadedCount} đoạn video thành tệp .zip${
+                            res.failedCount > 0 ? ` (${res.failedCount} đoạn lỗi)` : ''
+                          }.`,
+                          res.downloadedCount === 0
+                        );
+                      } finally {
+                        setBatchZipStatus('');
+                      }
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{batchZipStatus || 'Tải video đã chọn (.zip)'}</span>
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto rounded-2xl border border-slate-200">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-extrabold text-[10px]">
                     <tr>
+                      <th className="px-3 py-3 w-8"></th>
                       <th className="px-4 py-3">Thí sinh (LCID)</th>
+                      <th className="px-4 py-3">Ngày &amp; Thời gian thi</th>
+                      <th className="px-4 py-3">IP &amp; Địa điểm truy cập</th>
                       <th className="px-4 py-3">Điểm</th>
-                      <th className="px-4 py-3">Thời gian làm</th>
-                      <th className="px-4 py-3">Số nhật ký</th>
+                      <th className="px-4 py-3">Thời lượng</th>
+                      <th className="px-4 py-3">Hạn xóa Video</th>
                       <th className="px-4 py-3">Nghi vấn AI</th>
                       <th className="px-4 py-3 text-right">Hồ sơ &amp; Video</th>
                     </tr>
@@ -779,15 +981,64 @@ export const TeacherProctoringApp: React.FC = () => {
                         sub.score10 || 0,
                         selectedExam?.questions?.length || sub.totalQuestions || 20
                       );
+                      const dtInfo = resolveDisplayDateTime(sub);
+                      const ret = computeMediaRetentionStatus(sub.proctoringMediaSegments);
+                      const isChecked = selectedSubIds.includes(sub.id);
                       return (
                         <tr key={sub.id || idx} className="hover:bg-slate-50/80">
+                          <td className="px-3 py-3">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedSubIds((prev) => [...prev, sub.id]);
+                                } else {
+                                  setSelectedSubIds((prev) => prev.filter((id) => id !== sub.id));
+                                }
+                              }}
+                              aria-label={`Chọn ${sub.studentNdid}`}
+                              className="rounded text-blue-600"
+                            />
+                          </td>
                           <td className="px-4 py-3 font-black text-slate-900">{sub.studentNdid}</td>
+                          <td className="px-4 py-3 text-[11px] text-slate-600 whitespace-nowrap space-y-0.5">
+                            <div className="font-bold text-slate-800">{dtInfo.examDate}</div>
+                            {(dtInfo.startedAt || dtInfo.endedOrUpdatedAt) && (
+                              <div className="font-mono text-[10px] text-slate-500">
+                                {dtInfo.startedAt ? `${dtInfo.startedAt.split(' ')[1] || dtInfo.startedAt} → ` : ''}
+                                {dtInfo.endedOrUpdatedAt ? dtInfo.endedOrUpdatedAt.split(' ')[1] || dtInfo.endedOrUpdatedAt : ''}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-[11px] max-w-[210px] space-y-0.5">
+                            <div className="font-mono font-bold text-slate-900">
+                              {sub.clientIp || 'Chưa rõ IP'}
+                            </div>
+                            <div className="text-[10px] text-slate-500 truncate" title={sub.ipIsp || ''}>
+                              {sub.ipLocation || 'Chưa xác định vị trí'}
+                            </div>
+                          </td>
                           <td className="px-4 py-3 font-black text-blue-600">{sub.score10}/10</td>
                           <td className="px-4 py-3 font-mono text-[11px] text-slate-600">
                             {Math.floor((sub.timeSpentSecs || 0) / 60)}p {(sub.timeSpentSecs || 0) % 60}s
                           </td>
-                          <td className="px-4 py-3 text-slate-700">
-                            {(sub.proctoringLogs || []).length} sự kiện
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            {ret.level === 'none' ? (
+                              <span className="text-[11px] text-slate-400">Không có video</span>
+                            ) : (
+                              <span
+                                className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${
+                                  ret.level === 'critical' || ret.level === 'expired'
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : ret.level === 'warning'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
+                                {ret.label}
+                              </span>
+                            )}
                           </td>
                           <td className="px-4 py-3">
                             <span
@@ -816,6 +1067,7 @@ export const TeacherProctoringApp: React.FC = () => {
                     })}
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
           </div>
@@ -977,6 +1229,173 @@ export const TeacherProctoringApp: React.FC = () => {
                       <span>Đình chỉ thi</span>
                     </button>
                   )}
+                </div>
+              </div>
+            )}
+
+            {/* Thông tin Ngày thi, Thời gian & Địa điểm IP */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-0.5">
+                <span className="text-[10px] font-bold text-slate-500 uppercase block">Ngày tháng năm thi</span>
+                <span className="font-black text-slate-900 block">
+                  {resolveDisplayDateTime(inspectingLiveSession).examDate}
+                </span>
+                <span className="text-[10px] font-mono text-slate-500 block">
+                  Vào: {resolveDisplayDateTime(inspectingLiveSession).startedAt || '—'}
+                </span>
+              </div>
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-0.5">
+                <span className="text-[10px] font-bold text-slate-500 uppercase block">Thời gian cập nhật</span>
+                <span className="font-mono font-bold text-slate-900 block">
+                  {resolveDisplayDateTime(inspectingLiveSession).endedOrUpdatedAt || '—'}
+                </span>
+                <span className="text-[10px] text-slate-500 block">
+                  Đã làm: {Math.floor((inspectingLiveSession.timeSpentSecs || 0) / 60)}p{' '}
+                  {(inspectingLiveSession.timeSpentSecs || 0) % 60}s
+                </span>
+              </div>
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-0.5">
+                <span className="text-[10px] font-bold text-slate-500 uppercase block">Địa chỉ IP truy cập</span>
+                <span className="font-mono font-black text-slate-900 block">
+                  {inspectingLiveSession.clientIp || 'Chưa xác định'}
+                </span>
+                <span className="text-[10px] text-slate-500 truncate block">
+                  {inspectingLiveSession.ipIsp || inspectingLiveSession.deviceSummary || '—'}
+                </span>
+              </div>
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-0.5">
+                <span className="text-[10px] font-bold text-slate-500 uppercase block">Địa điểm theo IP</span>
+                <span className="font-bold text-slate-900 block">
+                  {inspectingLiveSession.ipLocation || 'Chưa xác định vị trí'}
+                </span>
+                {inspectingLiveSession.timezoneMismatch && (
+                  <span className="text-[10px] font-extrabold text-rose-600 block">
+                    Lệch múi giờ IP và trình duyệt
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {Array.isArray(inspectingLiveSession.ipHistory) && inspectingLiveSession.ipHistory.length > 1 && (
+              <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs space-y-1">
+                <span className="font-black text-rose-800 block">
+                  Lịch sử thay đổi IP trong phiên ({inspectingLiveSession.ipHistory.length} IP):
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {inspectingLiveSession.ipHistory.map((h: any, hIdx: number) => (
+                    <span key={hIdx} className="px-2 py-0.5 rounded-lg bg-white border border-rose-200 font-mono text-[10px] text-rose-900">
+                      {h.ip} ({h.location}) • {h.seenAtText}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Camera Trực Tiếp & Bài Làm Trực Tiếp Thời Gian Thực */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Khung Camera Trực Tiếp */}
+              <div className="p-3.5 rounded-2xl bg-slate-950 text-white border border-slate-800 space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-extrabold flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                    Camera Thí Sinh Trực Tiếp
+                  </span>
+                  {inspectingLiveSession.livePreviewUpdatedAt && (
+                    <span className="text-[10px] font-mono text-slate-400">
+                      Cập nhật: {formatExamDateTimeParts(inspectingLiveSession.livePreviewUpdatedAt).examTime}
+                    </span>
+                  )}
+                </div>
+                {!systemFlags.enableLiveCameraFeed ? (
+                  <div className="h-44 rounded-xl bg-slate-900 flex items-center justify-center text-xs text-slate-400 px-4 text-center">
+                    Tính năng xem camera trực tiếp đang được Owner tắt để tiết kiệm hạn mức.
+                  </div>
+                ) : inspectingLiveSession.livePreviewFrame ? (
+                  <img
+                    src={inspectingLiveSession.livePreviewFrame}
+                    alt="Camera thí sinh trực tiếp"
+                    className="w-full h-44 object-contain rounded-xl bg-black"
+                  />
+                ) : (
+                  <div className="h-44 rounded-xl bg-slate-900 flex flex-col items-center justify-center text-xs text-slate-400 gap-1.5 px-4 text-center">
+                    <Camera className="w-6 h-6 text-slate-500" />
+                    <span>Đang chờ khung hình trực tiếp từ máy thí sinh...</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Khung Bài Làm Trực Tiếp */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 flex flex-col">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-extrabold text-slate-900">
+                    Bài Làm Trực Tiếp (Đang ở câu{' '}
+                    {typeof inspectingLiveSession.currentIndex === 'number'
+                      ? inspectingLiveSession.currentIndex + 1
+                      : 1}
+                    )
+                  </span>
+                  <span className="text-[10px] font-bold text-blue-600">
+                    {Array.isArray(inspectingLiveSession.answers)
+                      ? inspectingLiveSession.answers.filter(
+                          (a: any) => a !== null && a !== '' && (Array.isArray(a) ? a.length > 0 : true)
+                        ).length
+                      : 0}
+                    /{inspectingLiveSession.activeQuestions?.length || selectedExam?.questions?.length || 20} đã chọn
+                  </span>
+                </div>
+
+                {!systemFlags.enableLiveAnswersSync ? (
+                  <div className="flex-1 min-h-[160px] flex items-center justify-center text-xs text-slate-500 text-center">
+                    Đồng bộ bài làm trực tiếp đang được Owner tắt để tiết kiệm hạn mức.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 max-h-44 overflow-y-auto pr-1">
+                    {(inspectingLiveSession.activeQuestions || selectedExam?.questions || []).map(
+                      (_q: any, qIdx: number) => {
+                        const ans = Array.isArray(inspectingLiveSession.answers)
+                          ? inspectingLiveSession.answers[qIdx]
+                          : undefined;
+                        const isCurrent = inspectingLiveSession.currentIndex === qIdx;
+                        const letterMap = ['A', 'B', 'C', 'D', 'E', 'F'];
+                        let ansDisplay = '—';
+                        if (typeof ans === 'number') {
+                          ansDisplay = letterMap[ans] || String(ans);
+                        } else if (Array.isArray(ans) && ans.length > 0) {
+                          ansDisplay = ans.map((v: any) => (typeof v === 'number' ? letterMap[v] || v : v)).join(',');
+                        } else if (ans && typeof ans === 'object') {
+                          ansDisplay = 'Đã điền';
+                        } else if (typeof ans === 'string' && ans.trim()) {
+                          ansDisplay = ans.trim().slice(0, 8);
+                        }
+                        const hasAns = ansDisplay !== '—';
+                        return (
+                          <div
+                            key={qIdx}
+                            className={`p-1.5 rounded-xl border text-center ${
+                              isCurrent
+                                ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                                : hasAns
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                                : 'bg-white border-slate-200 text-slate-400'
+                            }`}
+                          >
+                            <div className="text-[10px] font-bold">Câu {qIdx + 1}</div>
+                            <div className="text-[11px] font-black truncate">{ansDisplay}</div>
+                          </div>
+                        );
+                      }
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {inspectingLiveSession.lastMediaError && (
+              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-extrabold block">Cảnh báo tải video lên máy chủ:</span>
+                  <span>{inspectingLiveSession.lastMediaError}</span>
                 </div>
               </div>
             )}

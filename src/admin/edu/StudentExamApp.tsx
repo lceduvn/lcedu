@@ -22,6 +22,7 @@ import { parseExamAny } from './engines';
 import { findStaticExamByPathOrId, fetchStaticQuizData } from './services/staticExamService';
 import { generateProctoringEvidenceId } from './services/proctoringWatermark';
 import { preloadProctoringModels } from './services/onDeviceProctoringModels';
+import { resolveClientAccessTelemetry, formatExamDateTimeParts } from './services/examAccessTelemetry';
 
 function getLocalAuthUser(): AdminUser | null {
   try {
@@ -669,6 +670,10 @@ export const StudentExamApp: React.FC = () => {
               const studentNdid = user?.ndid || 'Thí sinh tự do';
               const studentName = user?.fullname || user?.displayName || user?.ndid || 'Học sinh';
               const cloudSegments = await fetchProgressMediaSegments(quiz.id, studentNdid).catch(() => []);
+              const resolvedTel = subData.clientIp
+                ? null
+                : await resolveClientAccessTelemetry().catch(() => null);
+              const submittedDt = formatExamDateTimeParts(Date.now());
               await submitStudentExam({
                 examId: quiz.id,
                 examTitle: quiz.title || qData.title || 'Đề thi trực tuyến',
@@ -690,6 +695,18 @@ export const StudentExamApp: React.FC = () => {
                 testSamplingMode: subData.testSamplingMode,
                 examSessionId,
                 proctoringEvidenceId: proctoringEvidenceId || undefined,
+                examDate: subData.examDate || submittedDt.examDate,
+                startedAtMs: subData.startedAtMs,
+                startedAtText: subData.startedAtText,
+                submittedAtText: subData.submittedAtText || submittedDt.examDateTime,
+                clientIp: subData.clientIp || resolvedTel?.clientIp,
+                ipLocation: subData.ipLocation || resolvedTel?.ipLocation,
+                ipIsp: subData.ipIsp || resolvedTel?.ipIsp,
+                ipTimezone: subData.ipTimezone || resolvedTel?.ipTimezone,
+                browserTimezone: subData.browserTimezone || resolvedTel?.browserTimezone,
+                timezoneMismatch: subData.timezoneMismatch ?? resolvedTel?.timezoneMismatch,
+                deviceSummary: subData.deviceSummary || resolvedTel?.deviceSummary,
+                ipHistory: subData.ipHistory,
               });
               addToast('Đã lưu kết quả bài thi thành công vào hệ thống!', false);
             } catch (err: any) {

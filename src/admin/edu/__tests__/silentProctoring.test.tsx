@@ -9,10 +9,21 @@ vi.mock('../services/firebaseService', () => ({
   appendRealtimeProctoringLog: vi.fn().mockResolvedValue(undefined),
   recordExamBanStatus: vi.fn().mockResolvedValue(undefined),
   subscribeToStudentProctoringCommand: vi.fn().mockResolvedValue(() => {}),
+  subscribeProctoringSystemFlags: vi.fn().mockResolvedValue(() => {}),
+  DEFAULT_PROCTORING_SYSTEM_FLAGS: {
+    enableVideoUpload: true,
+    enableLiveCameraFeed: true,
+    enableLiveAnswersSync: true,
+    enableEyeGazeAnalysis: true,
+    enableAudioAnalysis: true,
+    enableRealtimeLogs: true,
+  },
+  updateLivePreviewFrame: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('../services/onDeviceProctoringModels', () => ({
   detectFacesOnVideo: vi.fn().mockReturnValue(null),
+  detectGazeOnVideo: vi.fn().mockReturnValue('center'),
   classifyAudioSamples: vi.fn().mockReturnValue({ isSpeech: false, label: '', score: 0 }),
   analyzeFrameLiveness: vi.fn().mockReturnValue({
     meanLuma: 120,
@@ -54,6 +65,7 @@ vi.mock('../services/proctoringMediaStore', () => ({
   uploadProctoringVideoSegment: vi.fn().mockResolvedValue(null),
   uploadProctoringSnapshotToServer: vi.fn().mockResolvedValue(null),
   flushPendingMediaSegments: vi.fn().mockResolvedValue(0),
+  captureLightweightPreviewFrame: vi.fn().mockReturnValue(null),
 }));
 
 const fullProctoringConfig: ExamProctoringConfig = {

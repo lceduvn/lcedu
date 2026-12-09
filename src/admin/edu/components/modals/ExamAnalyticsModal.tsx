@@ -500,9 +500,11 @@ export const ExamAnalyticsModal: React.FC<ExamAnalyticsModalProps> = ({
                   <tr>
                     <th className="px-4 py-3">Hạng</th>
                     <th className="px-4 py-3">Học sinh (NDID)</th>
+                    <th className="px-4 py-3">Ngày &amp; Giờ thi</th>
+                    <th className="px-4 py-3">IP &amp; Địa điểm</th>
                     <th className="px-4 py-3">Điểm số</th>
                     <th className="px-4 py-3">Số câu đúng</th>
-                    <th className="px-4 py-3">Thời gian</th>
+                    <th className="px-4 py-3">Thời lượng</th>
                     <th className="px-4 py-3">Tỉ lệ gian lận AI</th>
                     <th className="px-4 py-3 text-right">Chi tiết thao tác</th>
                   </tr>
@@ -524,6 +526,16 @@ export const ExamAnalyticsModal: React.FC<ExamAnalyticsModalProps> = ({
                         <td className="px-4 py-3 font-black text-slate-700">{badge}</td>
                         <td className="px-4 py-3 font-bold text-slate-900">
                           {sub.studentNdid}
+                        </td>
+                        <td className="px-4 py-3 text-[11px] text-slate-600 whitespace-nowrap">
+                          <div className="font-bold text-slate-800">{sub.examDate || 'Chưa rõ ngày'}</div>
+                          {sub.submittedAtText && (
+                            <div className="font-mono text-[10px] text-slate-500">{sub.submittedAtText}</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-[11px] max-w-[190px]">
+                          <div className="font-mono font-bold text-slate-900">{sub.clientIp || 'Chưa rõ IP'}</div>
+                          <div className="text-[10px] text-slate-500 truncate">{sub.ipLocation || 'Chưa xác định vị trí'}</div>
                         </td>
                         <td className="px-4 py-3 font-black text-blue-600 text-sm">
                           {sub.score10} / 10

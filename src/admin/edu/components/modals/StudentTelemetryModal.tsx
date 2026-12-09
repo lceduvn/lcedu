@@ -18,8 +18,18 @@ import {
   ListOrdered,
   HelpCircle,
   Video,
+  Calendar,
+  Globe,
+  MapPin,
+  Download,
 } from 'lucide-react';
 import { computeCheatSuspicionAnalysis, fetchProgressMediaSegments } from '../../services/firebaseService';
+import {
+  computeMediaRetentionStatus,
+  downloadProctoringVideosAsZip,
+  resolveAuthorizedMediaUrl,
+} from '../../services/proctoringMediaStore';
+import { formatExamDateTimeParts } from '../../services/examAccessTelemetry';
 import { normalizeShortDecimalAnswer } from '../../services/aiService';
 import { extractEvidenceIdFromFile } from '../../services/proctoringWatermark';
 import { LatexRenderer } from '../LatexRenderer';
@@ -45,6 +55,8 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [cloudSegments, setCloudSegments] = useState<ProctoringMediaSegment[]>([]);
   const [selectedSegIdx, setSelectedSegIdx] = useState<number>(0);
+  const [resolvedVideoUrl, setResolvedVideoUrl] = useState<string>('');
+  const [zipStatus, setZipStatus] = useState<string>('');
   const [loadingSegments, setLoadingSegments] = useState<boolean>(false);
   const [extractorResult, setExtractorResult] = useState<{
     evidenceId: string | null;
@@ -83,6 +95,25 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
       cancelled = true;
     };
   }, [isOpen, submission?.id, submission?.examId, submission?.studentNdid]);
+
+  useEffect(() => {
+    const rawUrl = cloudSegments[selectedSegIdx]?.url || '';
+    if (!rawUrl) {
+      setResolvedVideoUrl('');
+      return;
+    }
+    let cancelled = false;
+    resolveAuthorizedMediaUrl(rawUrl)
+      .then((u) => {
+        if (!cancelled) setResolvedVideoUrl(u);
+      })
+      .catch(() => {
+        if (!cancelled) setResolvedVideoUrl(rawUrl);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cloudSegments, selectedSegIdx]);
 
   if (!isOpen || !submission) return null;
 
@@ -156,6 +187,19 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
   const studentNdidRaw = submission.studentNdid || 'Học sinh';
   const userAnswers = submission.userAnswers || [];
 
+  const submittedMs =
+    typeof submission.submittedAt?.toMillis === 'function'
+      ? submission.submittedAt.toMillis()
+      : typeof submission.submittedAt?.seconds === 'number'
+      ? submission.submittedAt.seconds * 1000
+      : Date.parse(String(submission.submittedAt || ''));
+  const fallbackDt = Number.isFinite(submittedMs) && submittedMs > 0 ? formatExamDateTimeParts(submittedMs) : null;
+  const displayExamDate = submission.examDate || fallbackDt?.examDate || 'Chưa rõ ngày';
+  const displayStartedAt =
+    submission.startedAtText ||
+    (submission.startedAtMs ? formatExamDateTimeParts(submission.startedAtMs).examDateTime : '');
+  const displaySubmittedAt = submission.submittedAtText || fallbackDt?.examDateTime || '';
+
   const letterMap = ['A', 'B', 'C', 'D', 'E', 'F'];
 
   return (
@@ -192,9 +236,49 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
               <p className="text-xs text-slate-500 font-medium">
                 Đề: <strong>{submission.examTitle}</strong> • Điểm:{' '}
                 <strong className="text-blue-600">{submission.score10}/10đ</strong> (
-                {submission.correctCount || 0}/{effectiveTotal} câu đúng) • Thời gian:{' '}
+                {submission.correctCount || 0}/{effectiveTotal} câu đúng) • Thời gian làm:{' '}
                 {Math.floor((submission.timeSpentSecs || 0) / 60)}p {(submission.timeSpentSecs || 0) % 60}s
               </p>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[11px] text-slate-600">
+                <span className="inline-flex items-center gap-1 font-semibold">
+                  <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Ngày thi: <strong className="text-slate-800">{displayExamDate}</strong></span>
+                </span>
+                {displayStartedAt && (
+                  <span className="font-mono text-[10px]">
+                    Bắt đầu: {displayStartedAt}
+                  </span>
+                )}
+                {displaySubmittedAt && (
+                  <span className="font-mono text-[10px]">
+                    Nộp bài: {displaySubmittedAt}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-slate-700 bg-white px-2 py-0.5 rounded-md border border-slate-200">
+                  <Globe className="w-3 h-3 text-blue-500" />
+                  <span>IP: {submission.clientIp || 'Chưa xác định'}</span>
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700">
+                  <MapPin className="w-3 h-3 text-rose-500" />
+                  <span>{submission.ipLocation || 'Chưa xác định vị trí'}</span>
+                </span>
+              </div>
+              {(submission.ipIsp || submission.deviceSummary || (Array.isArray(submission.ipHistory) && submission.ipHistory.length > 1)) && (
+                <div className="flex flex-wrap items-center gap-2 mt-1 text-[10px] text-slate-500">
+                  {submission.ipIsp && <span>Nhà mạng: <strong>{submission.ipIsp}</strong></span>}
+                  {submission.deviceSummary && <span>• Thiết bị: {submission.deviceSummary}</span>}
+                  {submission.timezoneMismatch && (
+                    <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">
+                      Lệch múi giờ IP và trình duyệt
+                    </span>
+                  )}
+                  {Array.isArray(submission.ipHistory) && submission.ipHistory.length > 1 && (
+                    <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">
+                      Đổi IP {submission.ipHistory.length} lần trong phiên
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -609,10 +693,51 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
                 </div>
               ) : (
                 <div className="space-y-3">
+                  {(() => {
+                    const ret = computeMediaRetentionStatus(cloudSegments);
+                    const retCls =
+                      ret.level === 'critical' || ret.level === 'expired'
+                        ? 'bg-rose-50 border-rose-300 text-rose-800'
+                        : ret.level === 'warning'
+                        ? 'bg-amber-50 border-amber-300 text-amber-900'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-800';
+                    return (
+                      <div className={`p-3 rounded-xl border text-xs flex items-center justify-between flex-wrap gap-2 ${retCls}`}>
+                        <span className="font-bold flex items-center gap-1.5">
+                          <Clock className="w-4 h-4 shrink-0" />
+                          <span>{ret.label}</span>
+                        </span>
+                        <button
+                          type="button"
+                          disabled={Boolean(zipStatus)}
+                          onClick={async () => {
+                            setZipStatus('Đang chuẩn bị...');
+                            try {
+                              await downloadProctoringVideosAsZip(
+                                cloudSegments.map((seg) => ({
+                                  examId: submission.examId,
+                                  studentNdid: studentNdidRaw,
+                                  segment: seg,
+                                })),
+                                `LCEdu_${submission.examId}_${studentNdidRaw}.zip`,
+                                (_done, _total, txt) => setZipStatus(txt)
+                              );
+                            } finally {
+                              setZipStatus('');
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-extrabold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>{zipStatus || `Tải toàn bộ (${cloudSegments.length} đoạn .zip)`}</span>
+                        </button>
+                      </div>
+                    );
+                  })()}
                   <div className="bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 shadow-md">
                     <video
-                      key={cloudSegments[selectedSegIdx]?.url}
-                      src={cloudSegments[selectedSegIdx]?.url}
+                      key={resolvedVideoUrl || cloudSegments[selectedSegIdx]?.url}
+                      src={resolvedVideoUrl || cloudSegments[selectedSegIdx]?.url}
                       controls
                       playsInline
                       className="w-full max-h-[340px] mx-auto"
@@ -629,9 +754,9 @@ export const StudentTelemetryModal: React.FC<StudentTelemetryModalProps> = ({
                         {cloudSegments[selectedSegIdx]?.codec || 'webm'})
                       </span>
                     </div>
-                    {cloudSegments[selectedSegIdx]?.url && (
+                    {(resolvedVideoUrl || cloudSegments[selectedSegIdx]?.url) && (
                       <a
-                        href={cloudSegments[selectedSegIdx].url}
+                        href={resolvedVideoUrl || cloudSegments[selectedSegIdx].url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-blue-600 hover:bg-blue-50 font-bold text-[11px]"

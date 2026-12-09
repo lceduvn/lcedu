@@ -4,9 +4,18 @@ import {
   analyzeAudioSpectrumAndVad,
   analyzeFrameLiveness,
   isSuspiciousVirtualDeviceLabel,
+  extractGazeDirectionFromBlendshapes,
 } from '../services/onDeviceProctoringModels';
-import { pickOptimalRecorderConfig } from '../services/proctoringMediaStore';
+import {
+  pickOptimalRecorderConfig,
+  computeMediaRetentionStatus,
+} from '../services/proctoringMediaStore';
 import { computeCheatSuspicionAnalysis } from '../services/firebaseService';
+import {
+  formatExamDateTimeParts,
+  formatIpLocationLabel,
+  mergeClientIpHistory,
+} from '../services/examAccessTelemetry';
 
 describe('Proctoring Audio, Vision, Video Optimization & Anti-Tamper Scoring', () => {
   const originalMediaRecorder = (globalThis as any).MediaRecorder;
@@ -102,5 +111,103 @@ describe('Proctoring Audio, Vision, Video Optimization & Anti-Tamper Scoring', (
     expect(analysis.riskLevel).toBe('critical');
     expect(analysis.reasons.some((r) => r.includes('DevTools'))).toBe(true);
     expect(analysis.reasons.some((r) => r.includes('camera ảo'))).toBe(true);
+  });
+
+  it('formats full exam date/time parts, normalizes IP location, and flags IP change mid-session', () => {
+    const fixedMs = new Date(2026, 11, 7, 9, 5, 3).getTime();
+    const parts = formatExamDateTimeParts(fixedMs);
+    expect(parts.examDate).toBe('07/12/2026');
+    expect(parts.examTime).toBe('09:05:03');
+    expect(parts.examDateTime).toBe('07/12/2026 09:05:03');
+
+    expect(formatIpLocationLabel('Hà Nội', 'Hà Nội', 'Việt Nam')).toBe('Hà Nội, Việt Nam');
+
+    const first = mergeClientIpHistory([], {
+      clientIp: '14.161.10.20',
+      ipLocation: 'TP. Hồ Chí Minh, Việt Nam',
+      ipIsp: 'VNPT',
+      ipTimezone: 'Asia/Ho_Chi_Minh',
+      browserTimezone: 'Asia/Ho_Chi_Minh',
+      timezoneMismatch: false,
+      deviceSummary: 'Windows • Chrome',
+      userAgent: 'Mozilla/5.0',
+      resolvedAtMs: fixedMs,
+    }, fixedMs);
+    expect(first.ipChanged).toBe(false);
+    expect(first.history).toHaveLength(1);
+
+    const switched = mergeClientIpHistory(first.history, {
+      clientIp: '103.15.22.99',
+      ipLocation: 'Hà Nội, Việt Nam',
+      ipIsp: 'Viettel',
+      ipTimezone: 'Asia/Ho_Chi_Minh',
+      browserTimezone: 'Asia/Ho_Chi_Minh',
+      timezoneMismatch: false,
+      deviceSummary: 'Windows • Chrome',
+      userAgent: 'Mozilla/5.0',
+      resolvedAtMs: fixedMs + 60000,
+    }, fixedMs + 60000);
+    expect(switched.ipChanged).toBe(true);
+    expect(switched.previousIp).toBe('14.161.10.20');
+    expect(switched.history).toHaveLength(2);
+
+    const ipAnalysis = computeCheatSuspicionAnalysis(
+      [{ type: 'IP_CHANGED', detail: 'Changed IP', severity: 'high' }],
+      600,
+      8,
+      20
+    );
+    expect(ipAnalysis.suspicionRate).toBe(35);
+    expect(ipAnalysis.reasons.some((r) => r.includes('IP'))).toBe(true);
+  });
+
+  it('detects eye gaze directions from FaceLandmarker blendshapes cleanly', () => {
+    expect(
+      extractGazeDirectionFromBlendshapes([
+        { categoryName: 'eyeLookOutLeft', score: 0.71 },
+        { categoryName: 'eyeLookInRight', score: 0.65 },
+      ])
+    ).toBe('left');
+    expect(
+      extractGazeDirectionFromBlendshapes([
+        { categoryName: 'eyeLookOutRight', score: 0.68 },
+      ])
+    ).toBe('right');
+    expect(
+      extractGazeDirectionFromBlendshapes([
+        { categoryName: 'eyeLookUpLeft', score: 0.62 },
+      ])
+    ).toBe('up');
+    expect(
+      extractGazeDirectionFromBlendshapes([
+        { categoryName: 'eyeLookDownRight', score: 0.61 },
+      ])
+    ).toBe('down');
+    expect(
+      extractGazeDirectionFromBlendshapes([
+        { categoryName: 'eyeLookOutLeft', score: 0.12 },
+      ])
+    ).toBe('center');
+  });
+
+  it('computes 30-day retention warning thresholds accurately', () => {
+    const now = 1_700_000_000_000;
+    const dayMs = 24 * 60 * 60 * 1000;
+    const mkSeg = (expiresAtMs: number) => ({
+      index: 0,
+      url: 'https://r2.example.com/seg.webm',
+      path: 'proctoring-evidence/TEST/seg.webm',
+      sizeBytes: 1024,
+      durationSec: 45,
+      codec: 'vp9+opus',
+      uploadedAt: expiresAtMs - 30 * dayMs,
+      expiresAtMs,
+    });
+
+    expect(computeMediaRetentionStatus([], now).level).toBe('none');
+    expect(computeMediaRetentionStatus([mkSeg(now + 15 * dayMs)], now).level).toBe('ok');
+    expect(computeMediaRetentionStatus([mkSeg(now + 5 * dayMs)], now).level).toBe('warning');
+    expect(computeMediaRetentionStatus([mkSeg(now + 24 * 3600_000)], now).level).toBe('critical');
+    expect(computeMediaRetentionStatus([mkSeg(now - 1000)], now).level).toBe('expired');
   });
 });

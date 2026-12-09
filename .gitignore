@@ -11,5 +11,7 @@ HUONG_DAN_*.md
 .env.*.local
 env.json
 tools/astryx/
+.firebase/
+node_modules/.cache/
 
 

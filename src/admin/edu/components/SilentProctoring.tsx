@@ -1,12 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
-import type { ExamProctoringConfig } from '../types';
+import type { ExamProctoringConfig, ProctoringSystemFlags } from '../types';
 import {
   appendRealtimeProctoringLog,
   recordExamBanStatus,
   subscribeToStudentProctoringCommand,
+  subscribeProctoringSystemFlags,
+  DEFAULT_PROCTORING_SYSTEM_FLAGS,
+  updateLivePreviewFrame,
 } from '../services/firebaseService';
 import {
   detectFacesOnVideo,
+  detectGazeOnVideo,
   classifyAudioSamples,
   analyzeFrameLiveness,
   analyzeAudioSpectrumAndVad,
@@ -21,7 +25,9 @@ import {
   uploadProctoringVideoSegment,
   uploadProctoringSnapshotToServer,
   flushPendingMediaSegments,
+  captureLightweightPreviewFrame,
 } from '../services/proctoringMediaStore';
+import { formatExamDateTimeParts } from '../services/examAccessTelemetry';
 
 interface SilentProctoringProps {
   config?: ExamProctoringConfig;
@@ -40,6 +46,7 @@ interface SilentProctoringProps {
 export interface SilentProctoringLogItem {
   seq?: number;
   timestamp: string;
+  occurredAtMs?: number;
   type:
     | 'SCREEN_FULLSCREEN_EXIT'
     | 'TAB_SWITCH'
@@ -56,7 +63,9 @@ export interface SilentProctoringLogItem {
     | 'SYSTEM_TAMPER'
     | 'VIRTUAL_CAMERA'
     | 'MULTI_SCREEN'
-    | 'MIC_MUTED';
+    | 'MIC_MUTED'
+    | 'IP_CHANGED'
+    | 'EYE_GAZE_AWAY';
   detail: string;
   severity: 'low' | 'medium' | 'high';
   evidenceImage?: string;
@@ -116,7 +125,10 @@ export const SilentProctoring: React.FC<SilentProctoringProps> = ({
   const noFaceCountRef = useRef(0);
   const multipleFaceCountRef = useRef(0);
   const lookAwayCountRef = useRef(0);
+  const gazeAwayCountRef = useRef(0);
   const speakingCountRef = useRef(0);
+  const systemFlagsRef = useRef<ProctoringSystemFlags>(DEFAULT_PROCTORING_SYSTEM_FLAGS);
+  const watchingByTeacherAtRef = useRef<number>(0);
 
   // Fullscreen exit warning & ban states
   const [, setFullscreenExitCount] = useState(0);
@@ -209,10 +221,12 @@ export const SilentProctoring: React.FC<SilentProctoringProps> = ({
     }
 
     const captured = includeSnapshot ? captureViolationSnapshot() : undefined;
+    const dt = formatExamDateTimeParts(Date.now());
 
     const localItem: SilentProctoringLogItem = {
       seq,
-      timestamp: new Date().toLocaleTimeString('vi-VN'),
+      timestamp: dt.examDateTime,
+      occurredAtMs: dt.epochMs,
       type,
       detail,
       severity,
@@ -224,11 +238,12 @@ export const SilentProctoring: React.FC<SilentProctoringProps> = ({
     if (onViolationLogRef.current) onViolationLogRef.current(localItem);
 
     // Đẩy ảnh bằng chứng gốc lên Firebase Storage trước để tránh nhồi Base64 nặng làm tràn Firestore 1MB
-    if (examId && studentNdid) {
+    if (examId && studentNdid && systemFlagsRef.current.enableRealtimeLogs) {
       const syncToFirestore = (evidenceImageUrl?: string) => {
         const cloudItem: SilentProctoringLogItem = {
           seq,
           timestamp: localItem.timestamp,
+          occurredAtMs: localItem.occurredAtMs,
           type,
           detail,
           severity,
@@ -306,37 +321,71 @@ export const SilentProctoring: React.FC<SilentProctoringProps> = ({
     safeLockKeyboard();
   };
 
-  // 0. Lắng nghe lệnh điều khiển trực tiếp từ Giáo viên (Nhắc nhở / Thu bài / Đình chỉ)
+  // 0. Lắng nghe cấu hình hạn mức hệ thống từ Owner + Lệnh điều khiển trực tiếp từ Giáo viên
+  useEffect(() => {
+    let unsubFlags: (() => void) | null = null;
+    let active = true;
+    subscribeProctoringSystemFlags((flags) => {
+      if (active) systemFlagsRef.current = flags;
+    }).then((u) => {
+      if (active) unsubFlags = u;
+      else u();
+    });
+    return () => {
+      active = false;
+      if (unsubFlags) unsubFlags();
+    };
+  }, []);
+
   useEffect(() => {
     if (!isProctoringActive || !examId || !studentNdid) return;
 
     let unsub: (() => void) | null = null;
     let active = true;
 
-    subscribeToStudentProctoringCommand(examId, studentNdid, (cmd) => {
-      if (!active || !isMountedRef.current || isSubmittedRef.current) return;
+    subscribeToStudentProctoringCommand(
+      examId,
+      studentNdid,
+      (cmd) => {
+        if (!active || !isMountedRef.current || isSubmittedRef.current) return;
 
-      if (cmd.action === 'warn') {
-        const msg = cmd.message || 'Giáo viên đang nhắc nhở bạn tập trung làm bài đúng quy chế.';
-        setTeacherNotice(msg);
-        openWarning('Thông Báo Nhắc Nhở Từ Giáo Viên', msg, Boolean(config?.recordScreenLog && !document.fullscreenElement));
-      } else if (cmd.action === 'force_submit') {
-        const reason = cmd.message || 'Giáo viên đã thu bài thi trực tiếp từ trung tâm giám sát.';
-        addLog('EXAM_BANNED', reason, 'high', undefined, true);
-        if (onAutoSubmitExamRef.current) onAutoSubmitExamRef.current(reason);
-      } else if (cmd.action === 'ban') {
-        const reason = cmd.message || 'Bạn đã bị giáo viên đình chỉ thi do vi phạm quy chế giám sát.';
-        recordExamBanStatus(examId, studentNdid, cmd.banDurationMin, reason).catch(() => {});
-        addLog('EXAM_BANNED', reason, 'high', undefined, true);
-        if (onAutoSubmitExamRef.current) onAutoSubmitExamRef.current(reason);
+        if (cmd.action === 'warn') {
+          const msg = cmd.message || 'Giáo viên đang nhắc nhở bạn tập trung làm bài đúng quy chế.';
+          setTeacherNotice(msg);
+          openWarning('Thông Báo Nhắc Nhở Từ Giáo Viên', msg, Boolean(config?.recordScreenLog && !document.fullscreenElement));
+        } else if (cmd.action === 'force_submit') {
+          const reason = cmd.message || 'Giáo viên đã thu bài thi trực tiếp từ trung tâm giám sát.';
+          addLog('EXAM_BANNED', reason, 'high', undefined, true);
+          if (onAutoSubmitExamRef.current) onAutoSubmitExamRef.current(reason);
+        } else if (cmd.action === 'ban') {
+          const reason = cmd.message || 'Bạn đã bị giáo viên đình chỉ thi do vi phạm quy chế giám sát.';
+          recordExamBanStatus(examId, studentNdid, cmd.banDurationMin, reason).catch(() => {});
+          addLog('EXAM_BANNED', reason, 'high', undefined, true);
+          if (onAutoSubmitExamRef.current) onAutoSubmitExamRef.current(reason);
+        }
+      },
+      (watchingAtMs) => {
+        watchingByTeacherAtRef.current = watchingAtMs;
       }
-    }).then((u) => {
+    ).then((u) => {
       if (active) unsub = u;
       else u();
     });
 
+    // Chỉ truyền khung hình camera trực tiếp siêu nhẹ (~6KB) khi có giáo viên đang mở xem
+    const livePreviewTimer = setInterval(() => {
+      if (!active || !isMountedRef.current || isSubmittedRef.current) return;
+      if (!systemFlagsRef.current.enableLiveCameraFeed) return;
+      if (Date.now() - watchingByTeacherAtRef.current > 25_000) return;
+      const frame = captureLightweightPreviewFrame(videoRef.current);
+      if (frame) {
+        updateLivePreviewFrame(examId, studentNdid, frame).catch(() => {});
+      }
+    }, 2500);
+
     return () => {
       active = false;
+      clearInterval(livePreviewTimer);
       if (unsub) unsub();
     };
   }, [isProctoringActive, examId, studentNdid, config?.recordScreenLog]);
@@ -734,7 +783,7 @@ export const SilentProctoring: React.FC<SilentProctoringProps> = ({
                   const elapsedSec = Math.max(1, (Date.now() - segStartedAt) / 1000);
                   const hasViolation = hadViolationAtStart || segmentHasViolationRef.current;
 
-                  if (blob.size > 0) {
+                  if (blob.size > 0 && systemFlagsRef.current.enableVideoUpload) {
                     uploadProctoringVideoSegment({
                       examId,
                       studentNdid,
@@ -791,7 +840,7 @@ export const SilentProctoring: React.FC<SilentProctoringProps> = ({
                   audioCtx.close().catch(() => {});
                   return;
                 }
-                if (document.hidden) return;
+                if (document.hidden || !systemFlagsRef.current.enableAudioAnalysis) return;
 
                 analyser.getFloatTimeDomainData(timeBuf);
                 analyser.getByteFrequencyData(freqBuf);
@@ -1061,7 +1110,7 @@ export const SilentProctoring: React.FC<SilentProctoringProps> = ({
 
               if (res.headPose !== 'center' || res.isOffCenter) {
                 lookAwayCountRef.current += 1;
-                if (lookAwayCountRef.current === 3) {
+                if (lookAwayCountRef.current === 2) {
                   const poseLabel =
                     res.headPose === 'left'
                       ? 'quay đầu sang bên trái'
@@ -1079,9 +1128,44 @@ export const SilentProctoring: React.FC<SilentProctoringProps> = ({
                     res,
                     true
                   );
+                  openWarning(
+                    'Cảnh Báo Quay Người / Rời Mắt',
+                    `CẢNH BÁO GIÁM SÁT: Hệ thống phát hiện bạn đang ${poseLabel}. Vui lòng giữ tư thế nhìn thẳng vào màn hình thi!`
+                  );
                 }
               } else {
                 lookAwayCountRef.current = 0;
+
+                // Phân tích ánh mắt (FaceLandmarker blendshapes) khi thí sinh vẫn nhìn thẳng nhưng liếc mắt
+                if (systemFlagsRef.current.enableEyeGazeAnalysis) {
+                  const gaze = detectGazeOnVideo(videoRef.current, performance.now());
+                  if (gaze && gaze !== 'center') {
+                    gazeAwayCountRef.current += 1;
+                    if (gazeAwayCountRef.current === 3) {
+                      const gazeLabel =
+                        gaze === 'left'
+                          ? 'liếc mắt sang trái'
+                          : gaze === 'right'
+                          ? 'liếc mắt sang phải'
+                          : gaze === 'up'
+                          ? 'liếc mắt lên trên'
+                          : 'liếc mắt xuống dưới';
+                      addLog(
+                        'EYE_GAZE_AWAY',
+                        `Phát hiện dấu hiệu ${gazeLabel} liên tục khỏi vùng làm bài.`,
+                        'high',
+                        { gaze },
+                        true
+                      );
+                      openWarning(
+                        'Cảnh Báo Ánh Mắt Giám Sát',
+                        `CẢNH BÁO GIÁM SÁT: Hệ thống phát hiện ánh mắt của bạn đang ${gazeLabel}. Vui lòng tập trung nhìn vào đề thi trên màn hình!`
+                      );
+                    }
+                  } else {
+                    gazeAwayCountRef.current = 0;
+                  }
+                }
               }
             }
           }

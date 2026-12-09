@@ -1,0 +1,11 @@
+name = "lcedu-r2-proctoring"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "lcedu-vn"
+RETENTION_DAYS = "30"
+
+[[r2_buckets]]
+binding = "PROCTORING_BUCKET"
+bucket_name = "lcedu-proctoring-media"

@@ -51,6 +51,57 @@ function logFail(msg, detail = '') {
 
 let hasError = false;
 let totalChecked = 0;
+let totalCached = 0;
+
+// Incremental Cache: bỏ qua các file đã PASS và chưa thay đổi (mtimeMs + size)
+const forceFullCheck = process.argv.includes('--force') || process.argv.includes('--no-cache');
+const cacheFilePath = path.join(rootDir, 'node_modules', '.cache', 'lcedu-health-check.json');
+let healthCache = {};
+if (!forceFullCheck && fs.existsSync(cacheFilePath)) {
+  try {
+    healthCache = JSON.parse(fs.readFileSync(cacheFilePath, 'utf8')) || {};
+  } catch {
+    healthCache = {};
+  }
+}
+
+function getFileStamp(fullPath) {
+  try {
+    const st = fs.statSync(fullPath);
+    return { mtimeMs: st.mtimeMs, size: st.size };
+  } catch {
+    return null;
+  }
+}
+
+function isFileCached(relPath, fullPath) {
+  if (forceFullCheck) return false;
+  const entry = healthCache[relPath];
+  if (!entry || !entry.passed) return false;
+  const stamp = getFileStamp(fullPath);
+  if (!stamp) return false;
+  return entry.mtimeMs === stamp.mtimeMs && entry.size === stamp.size;
+}
+
+function markFilePassed(relPath, fullPath) {
+  const stamp = getFileStamp(fullPath);
+  if (stamp) {
+    healthCache[relPath] = { mtimeMs: stamp.mtimeMs, size: stamp.size, passed: true };
+  }
+}
+
+function markFileFailed(relPath) {
+  delete healthCache[relPath];
+}
+
+function saveHealthCache() {
+  try {
+    fs.mkdirSync(path.dirname(cacheFilePath), { recursive: true });
+    fs.writeFileSync(cacheFilePath, JSON.stringify(healthCache), 'utf8');
+  } catch {
+    // Bỏ qua nếu không ghi được cache
+  }
+}
 
 function getAllFiles(dirPath, extensions = [], excludeDirs = ['node_modules', '.git', 'dist', 'build', '.firebase', 'astryx', 'obsolete_legacy']) {
   let fileList = [];
@@ -97,12 +148,18 @@ let jsFailCount = 0;
 for (const file of jsFiles) {
   totalChecked++;
   const relPath = path.relative(rootDir, file).replace(/\\/g, '/');
+  if (isFileCached(relPath, file)) {
+    totalCached++;
+    continue;
+  }
   try {
     execSync(`node -c "${file}"`, { stdio: 'pipe' });
+    markFilePassed(relPath, file);
     logPass(relPath);
   } catch (err) {
     hasError = true;
     jsFailCount++;
+    markFileFailed(relPath);
     const errorOutput = err.stderr ? err.stderr.toString().trim() : err.message;
     logFail(`${relPath} có lỗi cú pháp!`, errorOutput);
   }
@@ -122,6 +179,10 @@ let tsFailCount = 0;
 for (const file of tsFiles) {
   totalChecked++;
   const relPath = path.relative(rootDir, file).replace(/\\/g, '/');
+  if (isFileCached(relPath, file)) {
+    totalCached++;
+    continue;
+  }
   const isTsx = file.endsWith('.tsx');
   try {
     const content = fs.readFileSync(file, 'utf8');
@@ -130,10 +191,12 @@ for (const file of tsFiles) {
       target: 'es2022',
       jsx: 'automatic',
     });
+    markFilePassed(relPath, file);
     // Không log từng file để tránh ngập tràn màn hình nếu pass
   } catch (err) {
     hasError = true;
     tsFailCount++;
+    markFileFailed(relPath);
     logFail(`${relPath} có lỗi cú pháp TypeScript/JSX!`, err.message);
   }
 }
@@ -352,12 +415,18 @@ for (const relJson of keyJsonFiles) {
   const fullJsonPath = path.join(rootDir, relJson);
   if (fs.existsSync(fullJsonPath)) {
     totalChecked++;
+    if (isFileCached(relJson, fullJsonPath)) {
+      totalCached++;
+      continue;
+    }
     try {
       const raw = fs.readFileSync(fullJsonPath, 'utf8');
       JSON.parse(raw);
+      markFilePassed(relJson, fullJsonPath);
       logPass(relJson);
     } catch (err) {
       hasError = true;
+      markFileFailed(relJson);
       logFail(`${relJson} bị lỗi cú pháp JSON!`, err.message);
     }
   }
@@ -479,11 +548,17 @@ if (fs.existsSync(versionTsPath)) {
 // ----------------------------------------------------
 // KẾT LUẬN TỔNG THỂ
 // ----------------------------------------------------
+saveHealthCache();
 console.log('\n----------------------------------------------------');
 if (hasError) {
   console.error(`${colors.red}${colors.bold}✖ PHÁT HIỆN LỖI TRONG HỆ THỐNG! ĐÃ TỰ ĐỘNG CHẶN QUÁ TRÌNH BUILD/DEPLOY.${colors.reset}\n`);
   process.exit(1);
 } else {
-  console.log(`${colors.green}${colors.bold}✔ TẤT CẢ ${totalChecked} HẠNG MỤC (JS, TS, TSX, RUST, HTML, JSON, RULES, CONFIG, VERSION) ĐỀU HỢP LỆ!${colors.reset}\n`);
+  const newlyChecked = totalChecked - totalCached;
+  console.log(`${colors.green}${colors.bold}✔ TẤT CẢ ${totalChecked} HẠNG MỤC (JS, TS, TSX, RUST, HTML, JSON, RULES, CONFIG, VERSION) ĐỀU HỢP LỆ!${colors.reset}`);
+  if (totalCached > 0) {
+    console.log(`${colors.dim}  ⚡ Cache: Bỏ qua ${totalCached} file chưa thay đổi, kiểm tra mới ${newlyChecked} hạng mục.${colors.reset}`);
+  }
+  console.log('');
   process.exit(0);
 }

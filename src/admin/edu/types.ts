@@ -348,6 +348,17 @@ export function resolveExamStructure(raw: any): ExamStructure | undefined {
   };
 }
 
+export interface ProctoringSystemFlags {
+  enableVideoUpload: boolean;
+  enableLiveCameraFeed: boolean;
+  enableLiveAnswersSync: boolean;
+  enableEyeGazeAnalysis: boolean;
+  enableAudioAnalysis: boolean;
+  enableRealtimeLogs: boolean;
+  updatedAt?: any;
+  updatedBy?: string;
+}
+
 export interface ProctoringMediaSegment {
   index: number;
   url: string;
@@ -356,6 +367,8 @@ export interface ProctoringMediaSegment {
   durationSec: number;
   codec: string;
   uploadedAt: number;
+  expiresAtMs?: number;
+  storageProvider?: 'r2' | 'firebase';
   hasViolation?: boolean;
 }
 
@@ -617,6 +630,7 @@ export interface StudentSubmissionRecord {
   userAnswers: any[];
   proctoringLogs: {
     timestamp: string;
+    occurredAtMs?: number;
     type: string;
     detail: string;
     severity: 'low' | 'medium' | 'high';
@@ -628,6 +642,25 @@ export interface StudentSubmissionRecord {
   examSessionId?: string;
   proctoringEvidenceId?: string;
   proctoringMediaSegments?: ProctoringMediaSegment[];
+  examDate?: string; // dd/MM/yyyy
+  startedAtMs?: number;
+  startedAtText?: string; // dd/MM/yyyy HH:mm:ss
+  submittedAtText?: string; // dd/MM/yyyy HH:mm:ss
+  clientIp?: string;
+  ipLocation?: string;
+  ipIsp?: string;
+  ipTimezone?: string;
+  browserTimezone?: string;
+  timezoneMismatch?: boolean;
+  deviceSummary?: string;
+  ipHistory?: {
+    ip: string;
+    location: string;
+    isp?: string;
+    timezone?: string;
+    seenAtText: string;
+    seenAtMs: number;
+  }[];
   attemptNumber: number;
   classId?: string;
   cheatSuspicionScore?: number; // 0 - 100
